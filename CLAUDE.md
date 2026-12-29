@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Todo o projeto — código, comentários, commits, documentos — é em **português do Brasil**.
 
-## Estado atual: Dias 1 a 3 da Fase 0 feitos, nada commitado
+## Estado atual: Dias 1 a 3 da Fase 0 feitos
 
 O app Next existe e roda. `npm run verificar:fase` passa: 127 testes unitários e 165 de integração.
 
@@ -15,8 +15,6 @@ Também feito, fora do plano da fase: `/admin/usuarios`, onde a administração 
 **Dízimo, em construção.** A especificação é `docs/sdd/001-dizimo.md`, e ela supera o PRD nesse módulo (sem envelope nem caderno, sem CPF, código do dizimista como matrícula). Etapa 1 pronta: `0006` a `0008`, `src/modules/{pessoas,dizimo}/dominio` e `tests/rls/dizimo.test.ts`. Falta das telas em diante. Autoria, totais e conteúdo de recibo são sempre montados pelo banco; a tela não os envia. A base real em `docs/base-dados/` nunca entra em teste nem em seed.
 
 Falta: **Dia 4** (produção — `supabase link`, `db push`, senha do `app_admin` por psql, Vercel) e **Dia 5** (backup rodando de verdade e a restauração registrada em `docs/runbook.md`, que é o critério de saída da fase). Os scripts de ops existem em `ops/` mas nunca foram executados contra dado real.
-
-**O repositório ainda tem zero commits.** Nada foi commitado.
 
 ### Divergências do plano que já estão no código
 
@@ -67,6 +65,15 @@ Defesa em profundidade: camada 1 (papel na aplicação), camada 2 (RLS no banco)
 - Nenhuma tabela sobe sem `enable row level security`, policies, índices e trigger de auditoria **no mesmo arquivo de migration**. Forward only: correção é migration nova.
 - Toda server action começa com `await exigirPapel(...)` na primeira linha, mesmo com RLS cobrindo.
 - **Nunca commitar ou dar push na `main`.** O trabalho é em `development` ou em branch de feature; `main` só recebe merge por PR. `scripts/protege-branch.sh` e `.husky/pre-push` bloqueiam, mas são contornáveis por `--no-verify` — a proteção real é a branch protection rule do GitHub.
+
+## Commits
+
+O husky cobra branch, segredo, lint, formato da mensagem e, no push, tipos e testes. O que ele não vê:
+
+- Um assunto por commit. O título precisa descrever tudo o que está dentro.
+- Migration, policy de RLS ou mudança em `lib/db/admin`: diga na descrição, porque exige revisão dedicada.
+- Linha de até 100 caracteres, na descrição também. Se um gancho recusar, pare e corrija: os arquivos continuam staged e entrariam no commit seguinte.
+- Dado de dizimista real nunca entra, nem um telefone solto em teste. A base vive em `docs/base-dados/`, fora do Git.
 
 ## Estrutura e as seis regras de dependência
 
