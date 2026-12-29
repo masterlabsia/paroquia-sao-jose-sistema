@@ -64,7 +64,7 @@ Defesa em profundidade: camada 1 (papel na aplicação), camada 2 (RLS no banco)
 - Nunca `force row level security` em `usuario_papel` — causa recursão `42P17` e derruba o login.
 - Nenhuma tabela sobe sem `enable row level security`, policies, índices e trigger de auditoria **no mesmo arquivo de migration**. Forward only: correção é migration nova.
 - Toda server action começa com `await exigirPapel(...)` na primeira linha, mesmo com RLS cobrindo.
-- **Nunca commitar ou dar push na `main`.** O trabalho é em `development` ou em branch de feature; `main` só recebe merge por PR. `scripts/protege-branch.sh` e `.husky/pre-push` bloqueiam, mas são contornáveis por `--no-verify` — a proteção real é a branch protection rule do GitHub.
+- **Nunca commitar, dar merge ou push na `main`.** Ela é a produção. PR de feature vai para `development`; `main` só recebe PR de `development`, sem repetir o CI. Os ganchos (`scripts/protege-branch.sh`, `.husky/pre-push`) bloqueiam, mas `--no-verify` e o botão de merge do GitHub passam: o plano grátis não tem branch protection em repositório privado.
 
 ## Commits
 
