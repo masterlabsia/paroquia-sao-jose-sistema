@@ -167,3 +167,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Um ticket por branch e por PR, com o ID da feature no título. Nunca faça commit direto na branch principal.
 - O merge é humano. O PR segue o modelo do repositório e traz a seção de evidência preenchida.
 - Requisito sem evidência é registrado em `validacao.md` como não verificado.
+
+## Agent skills
+
+### Issue tracker
+
+Issues no GitHub, pela CLI `gh`. A SPEC é feita com `/pxto-esteira:spec-pxto`, nunca com `/to-spec`. Veja `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Os cinco papéis padrão, cada um com a label de mesmo nome. Veja `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Contexto único. O glossário fica em `docs/GLOSSARY.md`, não na raiz. Veja `docs/agents/domain.md`.
