@@ -1,0 +1,152 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Todo o projeto — código, comentários, commits, documentos — é em **português do Brasil**.
+
+## Estado atual: Dias 1 a 3 da Fase 0 feitos, nada commitado
+
+O app Next existe e roda. `npm run verificar:fase` passa: 127 testes unitários e 165 de integração.
+
+Feito: scaffold (Next 16.3.2, React 19, Tailwind **4**), as nove migrations, `seed.sql` com dez contas de desenvolvimento, clients dos dois caminhos, guards, proxy de sessão, os oito manifestos, casca e login com os tokens do design system, ESLint com as seis regras de dependência, as duas suítes de teste, e o `docker-compose.yml` com os três profiles.
+
+Também feito, fora do plano da fase: `/admin/usuarios`, onde a administração pede papel, o pároco aprova ou retira, e cada papel mostra as telas que libera. O acesso continua sendo por **papel**, nunca por módulo avulso. O `0005` carimba autoria e impede retirar o último pároco ou o último admin.
+
+**Dízimo, em construção.** A especificação é `docs/sdd/001-dizimo.md`, e ela supera o PRD nesse módulo (sem envelope nem caderno, sem CPF, código do dizimista como matrícula). Etapa 1 pronta: `0006` a `0008`, `src/modules/{pessoas,dizimo}/dominio` e `tests/rls/dizimo.test.ts`. Falta das telas em diante. Autoria, totais e conteúdo de recibo são sempre montados pelo banco; a tela não os envia. A base real em `docs/base-dados/` nunca entra em teste nem em seed.
+
+Falta: **Dia 4** (produção — `supabase link`, `db push`, senha do `app_admin` por psql, Vercel) e **Dia 5** (backup rodando de verdade e a restauração registrada em `docs/runbook.md`, que é o critério de saída da fase). Os scripts de ops existem em `ops/` mas nunca foram executados contra dado real.
+
+**O repositório ainda tem zero commits.** Nada foi commitado.
+
+### Divergências do plano que já estão no código
+
+O plano continua valendo onde não é contrariado aqui. Estes cinco pontos ele erra, e o código está certo:
+
+| Tema                    | Plano diz                      | O que vale                                                                                                            |
+| ----------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Migration de storage    | `0003b_storage.sql`            | `0004_storage.sql`. A CLI exige `<dígitos>_nome.sql` e **pula** o `0003b` — com o `db reset` terminando em "Finished" |
+| Tokens do design system | mapear no `tailwind.config.ts` | Tailwind 4 não tem esse arquivo. Tokens em `@theme`, dentro de `src/app/globals.css`                                  |
+| Middleware              | `middleware.ts`                | Next 16 renomeou para `proxy.ts`, com `export function proxy`. Roda em **Node**, não em Edge                          |
+| Coleta dos manifestos   | `lib/auth/navegacao.ts` coleta | Isso violaria a regra 6 (lib nunca importa de modules). Quem coleta é `src/modules/registro.ts`                       |
+| Fechar RPC para `anon`  | inverter o default privilege   | **Não funciona** para funções. Só `revoke execute ... from public, anon` por função. Ver o comentário no `0001`       |
+
+## Precedência dos documentos — leia antes de tudo
+
+`docs/plano-fase-0.md` é a fonte da verdade e **supera** o PRD e o system design nos pontos abaixo. Seguir os documentos originais nesses trechos produz erro:
+
+| Tema                       | O que o documento antigo diz       | O que vale                                                                                                                                      |
+| -------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Role do caminho A          | criar `app_user sem BYPASSRLS`     | O caminho A **não tem role próprio**: é o `authenticated` nativo, via PostgREST. O `0001` serve para inverter os default privileges do Supabase |
+| Imutabilidade do audit_log | `revoke ... from public` basta     | Não basta. Exige revoke nominal (`anon`, `authenticated`, `service_role`) **mais** trigger de bloqueio                                          |
+| Aprovação de papel         | `usuario_papel.concedido_por`      | Faltava máquina de estado; o plano define `status`/`solicitado_por`/`aprovado_por`/`revogado_por`                                               |
+| Estrutura de código        | system design §6, camadas técnicas | Substituída pela §3 do plano: monólito modular por domínio                                                                                      |
+| Backend separado           | —                                  | ADR 007 (plano §3.8): um repositório, um deployable                                                                                             |
+
+Os demais documentos: `PRD-Paroquia-Sao-Jose.md` (requisitos, matriz RBAC, regras de negócio), `system-design-paroquia-sao-jose.md` (ADRs 001–006), `paroquia-sao-jose.dbml` (schema), e `Design system em escopo/` (19 telas, vocabulário e regras de domínio).
+
+**Aparência e componentes seguem a skill `design-paroquia`** (`.claude/skills/design-paroquia/`), o design system v3. Leia-a antes de criar ou alterar qualquer interface. Ela supera o `Design system em escopo/` em cor, escala, raio, sombra e tema — e o código já segue a v3.
+
+## A decisão arquitetural central: dois caminhos de acesso
+
+Entender isto antes de escrever qualquer acesso a dados.
+
+**Caminho A (padrão).** `supabase-js` com o JWT da sessão. O PostgREST aplica RLS de verdade. Cobre a maior parte do sistema. Se uma funcionalidade nova não tem motivo explícito para usar B, usa A.
+
+**Caminho B (exceção).** Drizzle + `postgres-js` com o role `app_admin`, para relatórios agregados, conciliação e jobs. Cinco regras não negociáveis: vive só em `lib/db/admin`; toda função com prefixo `adminQuery_`; nunca devolve dado individual sem autorização verificada na aplicação; toda função registra em `audit_log`; alterar o módulo exige revisão dedicada.
+
+`app_admin` **não tem BYPASSRLS** — o alcance vem de policies explícitas `to app_admin`, escritas tabela a tabela. É isso que faz o `revoke` no `audit_log` ser garantia real.
+
+Defesa em profundidade: camada 1 (papel na aplicação), camada 2 (RLS no banco), camada 3 (auditoria). No caminho B a camada 2 não existe, então 1 e 3 são obrigatórias e cobertas por teste.
+
+## Regras que não se quebram
+
+- Nunca expor a service key no cliente, nem em variável `NEXT_PUBLIC_`.
+- Nunca desabilitar RLS para resolver bug. Se a query não funciona, a policy está errada.
+- Nunca `update` ou `delete` em `audit_log`, para role nenhum.
+- Nunca `force row level security` em `usuario_papel` — causa recursão `42P17` e derruba o login.
+- Nenhuma tabela sobe sem `enable row level security`, policies, índices e trigger de auditoria **no mesmo arquivo de migration**. Forward only: correção é migration nova.
+- Toda server action começa com `await exigirPapel(...)` na primeira linha, mesmo com RLS cobrindo.
+- **Nunca commitar ou dar push na `main`.** O trabalho é em `development` ou em branch de feature; `main` só recebe merge por PR. `scripts/protege-branch.sh` e `.husky/pre-push` bloqueiam, mas são contornáveis por `--no-verify` — a proteção real é a branch protection rule do GitHub.
+
+## Estrutura e as seis regras de dependência
+
+```
+src/modules/<dominio>/
+  dominio/           puro e isomórfico; não importa Next, Supabase nem outro módulo
+  servidor/{dados,acoes}   'server-only' no topo de cada arquivo
+  cliente/ui/
+  modulo.ts          manifesto: rota, grupo, papéis, sensivel, selo
+src/lib/             infra cross-cutting, zero regra de negócio
+src/componentes/     primitivos do design system
+```
+
+Domínios: `pessoas` `sacramentos` `dizimo` `financeiro` `acao-social` `eventos` `processos` `admin`.
+
+1. `dominio/` não importa nada além de si mesmo.
+2. `cliente/` nunca importa de `servidor/`.
+3. `servidor/` importa `dominio/` e `lib/`, nunca `cliente/`.
+4. `app/` alcança só `cliente/ui` e `servidor/acoes`.
+5. Módulo A importa só o `dominio/` de módulo B. `pessoas` é upstream — a seta aponta num sentido só.
+6. `lib/` nunca importa de `modules/`.
+
+Impostas por `eslint-plugin-boundaries`, não por convenção. O manifesto de `modulo.ts` existe para que módulo novo não edite arquivo central (menu e lista de módulos sensíveis derivam dele).
+
+## Comandos
+
+Todos existem e passam. Node 22 é obrigatório (`nvm use`).
+
+```bash
+npm run dev                 # desenvolvimento no host (não em container)
+npm run tipos               # supabase gen types (caminho A) + drizzle-kit pull (caminho B)
+npm run typecheck           # tsc --noEmit
+npm run test:unit           # Vitest project "unit" — puro, sem Docker
+npm run test:integracao     # Vitest project "integracao" — exige Supabase local
+npm run test:e2e            # Playwright (tests/e2e) — exige Supabase local; reaproveita o `npm run dev` aberto
+npm run test:e2e:ui         # idem, com interface
+npm run verificar:fase      # lint + tipos + unit + integração + query de cobertura de RLS
+npx supabase start          # sobe ~10 containers; exige Docker rodando
+npx supabase db reset       # aplica todas as migrations do zero + seed
+npx supabase migration new <nome>
+npm run cobertura:rls       # despeja a cobertura de RLS para o runbook
+
+# O compose SEMPRE com --env-file: ele lê `.env` por padrão, e o projeto usa `.env.local`.
+docker compose --env-file .env.local --profile test up --exit-code-from testes
+docker compose --env-file .env.local --profile local-prod up --build
+```
+
+Duas armadilhas de execução fora do bundler do Next, ambas já resolvidas nos scripts: `server-only` lança sem a condição `--conditions=react-server`, e `.ts` na raiz é tratado como CJS (top-level await exige `.mts`).
+
+Rodar um teste só: `npx vitest run tests/rls/negativo.test.ts` (ou `-t "<nome do caso>"`).
+
+Duas suítes de propósito: `unit` roda em milissegundos sem Docker (é o que o `pre-push` usa); `integracao` sobe o stack. Não junte as duas — gancho lento vira `--no-verify`.
+
+## Pré-requisitos do ambiente
+
+Node **22** (o 20.9.0 instalado não satisfaz o Vite 7, base do Vitest). Docker Desktop precisa estar rodando. `pnpm` está quebrado nesta máquina (corepack) — usar npm. Supabase CLI como devDependency, via `npx` (instalação global por npm falha).
+
+## Armadilhas que já custaram análise
+
+- Todo projeto Supabase concede `all` a `anon` em tabela nova por default privilege. Esquecer `enable row level security` não dá erro — dá tabela pública. O `0001` inverte isso.
+- Toda função nova é chamável por RPC por `anon`, inclusive `security definer`. `revoke ... from public, anon` sempre.
+- `security definer` sem `set search_path = ''` é escalada por schema shadowing. Com ele, qualificar tudo, inclusive casts (`::public.papel_sistema`).
+- Em policy, envelopar em subquery: `(select public.tem_papel(...))`. Sem isso avalia por linha e estoura o `statement_timeout`.
+- `postgres-js` contra o pooler transacional (6543) exige `prepare: false`. E `set_config(..., true)` — `SET LOCAL` — senão o contexto vaza entre requisições no pool.
+- No middleware do `@supabase/ssr`, devolver o **mesmo** `NextResponse` onde os cookies foram escritos. Sempre `getUser()`, nunca `getSession()`.
+- `request.headers` no PostgREST traz o IP da Vercel, não do usuário: o server client injeta `x-ator-ip` e `x-ator-ua`.
+- `git rev-parse --abbrev-ref HEAD` devolve `HEAD` em repositório sem commit. Usar `git symbolic-ref --short HEAD`.
+
+## Vocabulário
+
+O design system fixa uma palavra por conceito, e ela vale no código e na UI: **dizimista, competência, lote, folha, dossiê, coordenada, estorno, ficha, cesta**. Competência é sempre o dia 1 do mês, nunca a data de pagamento. "Coordenada" é a tripla livro/folha/número do registro sacramental.
+
+Atenção a uma colisão herdada: no protótipo "dossiê" é a ficha do sacramento; no PRD é o checklist de documentos da Fase 2.5. Resolver antes de virar código (plano §10.1).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

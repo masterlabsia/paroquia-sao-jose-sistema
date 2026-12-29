@@ -1,0 +1,81 @@
+# ---------------------------------------------------------------
+# Deploy e editor
+# ---------------------------------------------------------------
+docs
+
+# ---------------------------------------------------------------
+# Dependências e build
+# ---------------------------------------------------------------
+node_modules/
+.pnp
+.pnp.*
+.turbo/
+/.next/
+/out/
+/build/
+*.tsbuildinfo
+next-env.d.ts
+
+# ---------------------------------------------------------------
+# Segredos
+# Anti-requisito nº 1 do PRD: a service key nunca entra no repositório.
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------------------------------------------------------------
+# Supabase CLI
+# ATENÇÃO: supabase/migrations/*.sql e supabase/seed.sql SÃO versionados.
+# Só o estado local efêmero da CLI é ignorado.
+# ---------------------------------------------------------------
+supabase/.temp/
+supabase/.branches/
+# Snippets do SQL Editor do Studio: estado local, por maquina.
+supabase/snippets/
+
+# ---------------------------------------------------------------
+# Backup e restauração
+# Artefato de backup contém dado pessoal sensível e dado financeiro.
+# Nunca no repositório, nem criptografado.
+# ---------------------------------------------------------------
+/backups/
+/restauracao/
+*.gpg
+*.dump
+*.sha256
+/backups/manifesto.json
+
+# ---------------------------------------------------------------
+# Testes e ferramentas
+# ---------------------------------------------------------------
+/coverage/
+/playwright-report/
+/test-results/
+.vitest/
+.eslintcache
+.husky/_/
+# O Vite escreve isto ao carregar vitest.config.mts e nem sempre limpa.
+*.timestamp-*.mjs
+
+# ---------------------------------------------------------------
+# Deploy e editor
+# ---------------------------------------------------------------
+.vercel
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.log
+
+# Preferencia de maquina, nao do projeto. As skills em .claude/skills/ SAO
+# versionadas: sao ferramenta do repositorio.
+.claude/settings.local.json
+
+# Bookkeeping do drizzle-kit pull. schema.ts E versionado; relations.ts e
+# apagado por scripts/corrige-schema-drizzle.mjs (ver src/lib/db/LEIAME.md).
+src/lib/db/meta/
+src/lib/db/*.sql

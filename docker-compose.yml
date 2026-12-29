@@ -1,0 +1,133 @@
+# Cobre o que a CLI do Supabase NÃO cobre (plano §7.2).
+#
+# O backend continua na CLI de propósito: `supabase start` JÁ é Docker — sobe
+# ~10 containers numa rede própria. Trocar isso por um compose caseiro de
+# Postgres + PostgREST quebraria justamente o que este projeto protege: os roles
+# `anon`/`authenticated`/`service_role`, o `authenticator` que o PostgREST
+# assume, e os default privileges que fazem tabela nova nascer exposta. Um
+# compose próprio não reproduz nada disso, e os testes passariam local para
+# falhar em produção.
+#
+# TODOS os serviços ficam atrás de profiles, para que um `docker compose up`
+# distraído não suba nada.
+#
+# SEMPRE com `--env-file .env.local`. O compose lê `.env` por padrão, e este
+# projeto usa `.env.local` (que é o que o Next carrega). Sem a flag, a
+# interpolação falha com "required variable ... is missing a value" — o que ao
+# menos é um erro alto, e não uma app subindo com a URL vazia:
+#
+#   docker compose --env-file .env.local --profile test up --exit-code-from testes
+#   docker compose --env-file .env.local --profile local-prod up --build
+
+name: paroquia-sao-jose
+
+networks:
+  supabase:
+    external: true
+    # = supabase_network_<project_id>. O `project_id` está FIXO em
+    # supabase/config.toml justamente por isto: ele tem como default o nome do
+    # diretório, e renomear a pasta quebraria o compose com um erro que não
+    # explica a causa.
+    name: supabase_network_paroquia-sao-jose
+
+services:
+  # ---------------------------------------------------------------------------
+  # Build de produção da app, contra o Supabase local. Paridade, não dia a dia.
+  # ---------------------------------------------------------------------------
+  app:
+    profiles: ['local-prod']
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Precisam ser build args: NEXT_PUBLIC_* é embutido no bundle em tempo
+        # de build. Ver o comentário no Dockerfile.
+        NEXT_PUBLIC_SUPABASE_URL: http://supabase_kong_paroquia-sao-jose:8000
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?defina no .env.local}
+    # A app entra na rede do Supabase e publica a 3000 no host.
+    #
+    # DUAS PONTAS, UMA VARIÁVEL — a limitação que decide esta configuração:
+    # `NEXT_PUBLIC_SUPABASE_URL` é usada pelo servidor (RSC e server actions,
+    # de dentro do container) E pelo navegador. De dentro, o endereço é
+    # `supabase_kong_paroquia-sao-jose:8000`; de fora, `127.0.0.1:54321`. Só
+    # existe uma variável, então uma das duas pontas tem de ceder.
+    #
+    # Aqui cede o navegador: na Fase 0 todo acesso ao Supabase é do servidor
+    # (o login é server action, as telas são RSC), então o serviço funciona
+    # ponta a ponta. Assim que um componente de cliente usar `supabase-js`,
+    # esta configuração deixa de servir para uso manual.
+    #
+    # E TUDO BEM: este serviço é PARIDADE, não o dia a dia. Ele prova que a
+    # imagem builda, sobe como não-root e responde — antes de a Vercel
+    # descobrir. Para usar o sistema no navegador, é `npm run dev` no host.
+    #
+    # `network_mode: host` resolveria as duas pontas de uma vez, e foi a
+    # primeira tentativa. NÃO funciona com Docker Desktop: o engine roda numa
+    # VM, então o bind acontece na rede da VM e nada aparece na 3000 do host —
+    # o container sobe, loga "Ready", e o curl recusa conexão.
+    networks: [supabase]
+    ports:
+      - '3000:3000'
+    environment:
+      # De dentro da rede o banco é o container, não a porta publicada.
+      DATABASE_URL_ADMIN: postgresql://app_admin:desenvolvimento@supabase_db_paroquia-sao-jose:5432/postgres
+      NODE_ENV: production
+
+  # ---------------------------------------------------------------------------
+  # Suíte de integração contra o stack local, em ambiente limpo.
+  # `docker compose --profile test up --exit-code-from testes`
+  # ---------------------------------------------------------------------------
+  testes:
+    profiles: ['test']
+    image: node:22-alpine
+    working_dir: /app
+    networks: [supabase]
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      # De DENTRO da rede, o gateway é o kong e o banco é o db — não as portas
+      # publicadas no host.
+      NEXT_PUBLIC_SUPABASE_URL: http://supabase_kong_paroquia-sao-jose:8000
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?defina no .env.local}
+      DATABASE_URL_ADMIN: postgresql://app_admin:desenvolvimento@supabase_db_paroquia-sao-jose:5432/postgres
+      DATABASE_URL_INTROSPECCAO: postgresql://postgres:postgres@supabase_db_paroquia-sao-jose:5432/postgres
+    command: sh -c "npm ci && npm run test:integracao"
+
+  # ---------------------------------------------------------------------------
+  # Backup e restauração (plano §7.4). Parametrizados por PGURI: o mesmo serviço
+  # atende local e CI, que só troca a URI.
+  # ---------------------------------------------------------------------------
+  backup:
+    profiles: ['ops']
+    build:
+      context: .
+      dockerfile: ops/Dockerfile
+    networks: [supabase]
+    environment:
+      # Session pooler na 5432, NUNCA a 6543: pg_dump usa prepared statements.
+      PGURI: ${PGURI:-postgresql://postgres:postgres@supabase_db_paroquia-sao-jose:5432/postgres}
+      GPG_PASSPHRASE: ${GPG_PASSPHRASE:-}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+    volumes:
+      - ./backups:/backups
+    command: ['/ops/backup.sh']
+
+  restaurar:
+    profiles: ['ops']
+    build:
+      context: .
+      dockerfile: ops/Dockerfile
+    networks: [supabase]
+    environment:
+      # Sem `:?` aqui: um guard obrigatório no compose faria até
+      # `docker compose config` falhar quando este profile nem está em uso.
+      # A exigência vive em restaurar.sh, que é quem sabe o que fazer sem eles.
+      PGURI: ${PGURI:-}
+      ARQUIVO: ${ARQUIVO:-}
+      GPG_PASSPHRASE: ${GPG_PASSPHRASE:-}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+    volumes:
+      - ./backups:/backups
+      - ./restauracao:/restauracao
+    command: ['/ops/restaurar.sh']

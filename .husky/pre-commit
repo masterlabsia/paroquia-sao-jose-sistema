@@ -1,0 +1,4 @@
+sh scripts/protege-branch.sh || exit 1
+
+# Rápido: só o que está staged. Segundos.
+npx lint-staged

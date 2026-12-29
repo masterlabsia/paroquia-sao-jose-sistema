@@ -1,0 +1,17 @@
+# Bloqueia push direto para branch protegida.
+# Lê o stdin do gancho ANTES de qualquer outra coisa: quem consome stdin primeiro, ganha.
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/master)
+      echo ""
+      echo "  Push direto para ${remote_ref#refs/heads/} está bloqueado."
+      echo "  Abra um Pull Request de development para main."
+      echo ""
+      exit 1
+      ;;
+  esac
+done
+
+# Tipos e testes puros. Não precisa de Docker nem do Supabase de pé.
+# A suíte de integração fica no CI de propósito: gancho lento vira --no-verify.
+npm run typecheck && npm run test:unit
