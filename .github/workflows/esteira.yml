@@ -1,0 +1,14 @@
+name: esteira
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  esteira:
+    uses: masterlabsia/pxto-esteira/.github/workflows/esteira-ci.yml@main
+    with:
+      install: npm ci
+      lint: npm run lint
+      typecheck: npm run typecheck
+      test: npm run test:unit
