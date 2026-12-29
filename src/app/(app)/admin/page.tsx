@@ -7,6 +7,19 @@ import { MODULOS } from '@/modules/registro'
 
 import { EmConstrucao } from '../em-construcao'
 
+const ATALHOS = [
+  {
+    href: '/admin/usuarios',
+    titulo: 'Usuários e acessos',
+    texto: 'Escolha o que cada pessoa pode ver e acompanhe os pedidos de aprovação.',
+  },
+  {
+    href: '/admin/paroquia',
+    titulo: 'Dados da paróquia',
+    texto: 'As chaves PIX do dízimo e quem registra o que a Secretaria recebe.',
+  },
+] as const
+
 export default async function Pagina() {
   // Primeira linha de toda rota e de toda server action, mesmo com RLS cobrindo.
   const papeis = await exigirPapel('paroco', 'conselho_economico', 'admin')
@@ -19,15 +32,18 @@ export default async function Pagina() {
   return (
     <div className="flex flex-col gap-6">
       <CabecalhoPagina titulo={modulo.rotulo} descricao={modulo.descricao} />
-      <Link
-        href="/admin/usuarios"
-        className="max-w-[560px] rounded-cartao border border-linha bg-superficie p-5 shadow-cartao transition-colors hover:border-linha-forte"
-      >
-        <span className="block text-subtitulo text-tinta">Usuários e acessos</span>
-        <span className="mt-1 block text-apoio text-tinta-fraca">
-          Escolha o que cada pessoa pode ver e acompanhe os pedidos de aprovação.
-        </span>
-      </Link>
+      <div className="grid gap-4 md:grid-cols-2">
+        {ATALHOS.map(({ href, titulo, texto }) => (
+          <Link
+            key={href}
+            href={href}
+            className="rounded-cartao border border-linha bg-superficie p-5 shadow-cartao transition-colors hover:border-linha-forte"
+          >
+            <span className="block text-subtitulo text-tinta">{titulo}</span>
+            <span className="mt-1 block text-apoio text-tinta-fraca">{texto}</span>
+          </Link>
+        ))}
+      </div>
     </div>
   )
 }

@@ -1,0 +1,93 @@
+import 'server-only'
+
+import { notFound } from 'next/navigation'
+
+import { exigirPapel } from '@/lib/auth/guards'
+import { obterUsuario } from '@/lib/auth/sessao'
+import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
+import { ehUuid } from '@/lib/uuid'
+
+import { competenciaDe, somarMeses } from '../../dominio/competencia'
+import { somarDias } from '../../dominio/data'
+import type { EstadoDoLote } from '../../dominio/mesa'
+import { missaSugerida } from '../../dominio/missa'
+import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
+import { buscarDizimista } from '../dados/dizimistas'
+import { buscarDadosPix, buscarEstado, buscarResumos } from '../dados/lotes'
+import { LEEM_CADASTRO, LEEM_LOTES, OPERAM_LOTES } from '../papeis'
+
+// Leitura para RSC e rota, sem 'use server': com a diretiva viraria endpoint público.
+
+/** A entrada do módulo. Cada papel vê a parte que lhe cabe. */
+export async function consultarInicio() {
+  const papeis = await exigirPapel(...LEEM_LOTES, 'conselho_economico')
+  const acesso = await acessoAosLotes(papeis)
+  const opera = acesso.pastoral || acesso.secretaria
+  const leLotes =
+    opera || (['paroco', 'admin', 'tesouraria'] as const).some((papel) => papeis.includes(papel))
+  return {
+    cadastro: LEEM_CADASTRO.some((papel) => papeis.includes(papel)),
+    opera,
+    abertos: leLotes ? await buscarResumos() : null,
+  }
+}
+
+/** `mes` vem do endereço, `aaaa-mm`. O que não for mês vira o atual. */
+export async function consultarLotes(mes: unknown) {
+  const papeis = await exigirPapel(...LEEM_LOTES)
+  const acesso = await exigirLeituraDeLotes(papeis)
+  const inicio =
+    typeof mes === 'string' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(mes)
+      ? `${mes}-01`
+      : competenciaDe(hojeNaParoquia())
+  return {
+    inicio,
+    opera: acesso.pastoral || acesso.secretaria,
+    lotes: await buscarResumos({ inicio, fim: somarDias(somarMeses(inicio, 1), -1) }),
+  }
+}
+
+export async function consultarAbertura() {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  const { pastoral } = await exigirOperacaoDeLotes(papeis)
+  const hoje = hojeNaParoquia()
+  return { pastoral, hoje, sugerida: missaSugerida(hoje, horaNaParoquia()) }
+}
+
+export async function consultarMesa(id: string, dizimistaId: unknown) {
+  const papeis = await exigirPapel(...LEEM_LOTES)
+  const acesso = await exigirLeituraDeLotes(papeis)
+  if (!ehUuid(id)) notFound()
+  const estado = await buscarEstado(id)
+  if (!estado) notFound()
+
+  const { abertoPorId, ...inicial } = estado
+  const eu = await obterUsuario()
+  const opera = acesso.pastoral || (acesso.secretaria && abertoPorId === eu!.id)
+  // M20: quem acabou de ser inscrito volta já escolhido.
+  const escolhido = opera && ehUuid(dizimistaId) ? await buscarDizimista(dizimistaId) : null
+  return {
+    inicial,
+    opera,
+    hoje: hojeNaParoquia(),
+    pix: await buscarDadosPix(),
+    escolhido: escolhido && {
+      id: escolhido.id,
+      codigo: escolhido.codigo,
+      nome: escolhido.nome,
+      telefone: escolhido.telefone,
+      bairro: escolhido.bairro,
+      aniversario: escolhido.aniversario,
+      ativo: escolhido.ativo,
+    },
+  }
+}
+
+/** N01: o que a mesa pergunta a cada 5 segundos. */
+export async function consultarEstado(id: string): Promise<EstadoDoLote> {
+  const papeis = await exigirPapel(...LEEM_LOTES)
+  await exigirLeituraDeLotes(papeis)
+  const estado = ehUuid(id) ? await buscarEstado(id) : null
+  if (!estado) notFound()
+  return { lote: estado.lote, registros: estado.registros }
+}

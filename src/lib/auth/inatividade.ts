@@ -4,6 +4,12 @@
 export const COOKIE_ATIVIDADE = 'psj_atividade'
 
 /**
+ * Vai em requisição que a tela faz sozinha, como a mesa do dízimo a cada 5
+ * segundos. Sem ele, um computador esquecido aberto nunca expiraria.
+ */
+export const CABECALHO_AUTOMATICO = 'x-psj-automatico'
+
+/**
  * O carimbo é gravado em dois lugares (login e proxy) e tem de ser o mesmo.
  *
  * `maxAge` de 400 dias, a validade do cookie de sessão do Supabase: sem ele o

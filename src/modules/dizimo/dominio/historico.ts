@@ -67,6 +67,11 @@ function descrever(linhas: readonly RegistroHistorico[]): string {
   }
   if (linhas.some((l) => l.entidade === 'dizimista' && l.acao === 'insert')) return 'Inscreveu'
 
+  const lote = linhas.find((l) => l.entidade === 'lote_lancamento')
+  if (lote?.acao === 'insert') return 'Abriu o lote'
+  if (lote?.campos.includes('status')) return 'Fechou o lote'
+  if (lote?.campos.includes('horario')) return 'Mudou o horário da missa'
+
   const campos = [...new Set(linhas.flatMap((l) => l.campos).map((c) => ROTULOS[c]))].filter(
     (c) => c !== undefined,
   )

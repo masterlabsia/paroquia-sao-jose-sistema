@@ -674,6 +674,18 @@ export type Database = {
         Returns: boolean
       }
       reimprimir_recibo: { Args: { p_recibo: string }; Returns: string }
+      resumo_dos_lotes: {
+        Args: { p_fim?: string; p_inicio?: string }
+        Returns: {
+          contribuicoes: number
+          data: string
+          horario: string
+          id: string
+          origem: Database['public']['Enums']['origem_lote']
+          status: Database['public']['Enums']['status_lote']
+          total: number
+        }[]
+      }
       secretaria_registra: { Args: never; Returns: boolean }
       sem_acento: { Args: { p_texto: string }; Returns: string }
       tem_papel: {

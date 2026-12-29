@@ -427,6 +427,37 @@ describe('o lote e as contribuições', () => {
   })
 })
 
+describe('0009: resumo dos lotes', () => {
+  it('soma sem os estornados, e só para quem lê contribuição', async () => {
+    const { id } = await inscrever()
+    const lote = await abrirLote()
+    await registrar(lote.id, id, { valor: 0.1 })
+    await registrar(lote.id, id, { valor: 0.2 })
+    const { data: errada } = await registrar(lote.id, id, { valor: 999 })
+    await c.pastoral_dizimo
+      .from('contribuicao')
+      .update({ motivo_estorno: 'valor digitado errado' })
+      .eq('id', errada.id)
+
+    const pedir = async (papel: PapelSistema, periodo = {}) => {
+      const { data, error } = await c[papel].rpc('resumo_dos_lotes', periodo)
+      expect(error, papel).toBeNull()
+      return (data as { id: string }[]).filter((l) => l.id === lote.id)
+    }
+    const mes = { p_inicio: '2001-01-01', p_fim: '2001-12-31' }
+    const leem = ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo']
+    for (const papel of TODOS_OS_PAPEIS) {
+      const esperado = leem.includes(papel) ? [{ contribuicoes: 2, total: 0.3 }] : []
+      expect(await pedir(papel, mes), papel).toMatchObject(esperado)
+      expect(await pedir(papel), papel).toHaveLength(esperado.length)
+    }
+
+    await fechar(lote.id, { p_dinheiro: 0.3 })
+    expect(await pedir('pastoral_dizimo')).toEqual([])
+    expect(await pedir('pastoral_dizimo', mes)).toHaveLength(1)
+  })
+})
+
 describe('M30: a chave da Secretaria', () => {
   let dizimista: string
   beforeAll(async () => {

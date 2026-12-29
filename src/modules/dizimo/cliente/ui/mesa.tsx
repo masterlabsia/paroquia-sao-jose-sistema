@@ -1,0 +1,227 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { Aviso } from '@/componentes/aviso'
+import { Botao } from '@/componentes/botao'
+import { CabecalhoPagina } from '@/componentes/cabecalho-pagina'
+import { Pilula } from '@/componentes/pilula'
+import { CABECALHO_AUTOMATICO } from '@/lib/auth/inatividade'
+
+import type { ItemDizimista } from '../../dominio/cadastro'
+import { competenciaDe } from '../../dominio/competencia'
+import type { EventoHistorico } from '../../dominio/historico'
+import {
+  corrigidoDepoisDeFechar,
+  diaDoLote,
+  nomeDoLote,
+  ROTULO_SITUACAO,
+  type DadosPix,
+  type EstadoDoLote,
+  type PedidoCorrecao,
+  type PedidoFechamento,
+  type PedidoRegistro,
+  type Registro,
+  type ResultadoMesa,
+} from '../../dominio/mesa'
+import type { BuscarDizimistas } from './busca-dizimista'
+import { CorrigirRegistro, type Correcao } from './corrigir-registro'
+import { CartaoPix } from './dados-pix'
+import { FecharLote } from './fechar-lote'
+import { HistoricoDoLote } from './historico-do-lote'
+import { MudarHorario } from './mudar-horario'
+import { RegistrarContribuicao } from './registrar-contribuicao'
+import { RegistrosDoLote } from './registros-do-lote'
+import { TotaisDoLote } from './totais-do-lote'
+
+export interface MesaProps {
+  inicial: EstadoDoLote
+  opera: boolean
+  hoje: string
+  pix: DadosPix
+  escolhido: ItemDizimista | null
+  acoes: {
+    buscar: BuscarDizimistas
+    registrar: (pedido: PedidoRegistro) => Promise<ResultadoMesa>
+    estornar: (id: string, motivo: string) => Promise<ResultadoMesa>
+    corrigir: (pedido: PedidoCorrecao) => Promise<ResultadoMesa>
+    fechar: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
+    mudarHorario: (lote: string, horario: string) => Promise<ResultadoMesa>
+    verHistorico: (id: string) => Promise<EventoHistorico[]>
+  }
+}
+
+/** N01: o que um computador registra aparece no outro em até 10 segundos. */
+const INTERVALO = 5000
+
+function useEstadoDoLote(inicial: EstadoDoLote) {
+  const [estado, setEstado] = useState(inicial)
+  const [semConexao, setSemConexao] = useState(false)
+  const vez = useRef(0)
+  const roteador = useRouter()
+  const endereco = `/dizimo/lotes/${inicial.lote.id}`
+
+  const atualizar = useCallback(async () => {
+    const minha = ++vez.current
+    try {
+      const resposta = await fetch(`${endereco}/estado`, {
+        headers: { [CABECALHO_AUTOMATICO]: '1' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10_000),
+      })
+      if (minha !== vez.current) return
+      if (resposta.status === 401) {
+        const { motivo } = (await resposta.json()) as { motivo: string | null }
+        const destino = new URLSearchParams({ proximo: endereco })
+        if (motivo) destino.set('motivo', motivo)
+        roteador.push(`/login?${destino}`)
+        return
+      }
+      if (!resposta.ok) throw new Error(String(resposta.status))
+      const novo = (await resposta.json()) as EstadoDoLote
+      if (minha !== vez.current) return
+      setEstado(novo)
+      setSemConexao(false)
+    } catch {
+      if (minha === vez.current) setSemConexao(true)
+    }
+  }, [endereco, roteador])
+
+  const aberto = estado.lote.situacao === 'aberto'
+  useEffect(() => {
+    if (!aberto) return
+    let vivo = true
+    let relogio: ReturnType<typeof setTimeout>
+    // Marca a próxima só depois da resposta: em rede lenta não se acumulam.
+    const agendar = () => {
+      relogio = setTimeout(async () => {
+        if (!document.hidden) await atualizar()
+        if (vivo) agendar()
+      }, INTERVALO)
+    }
+    const voltou = () => {
+      if (!document.hidden) void atualizar()
+    }
+    agendar()
+    document.addEventListener('visibilitychange', voltou)
+    return () => {
+      vivo = false
+      clearTimeout(relogio)
+      document.removeEventListener('visibilitychange', voltou)
+    }
+  }, [aberto, atualizar])
+
+  return { estado, semConexao, atualizar }
+}
+
+export function Mesa({ inicial, opera, hoje, pix, escolhido, acoes }: MesaProps) {
+  const { estado, semConexao, atualizar } = useEstadoDoLote(inicial)
+  const [mexendo, setMexendo] = useState<{ registro: Registro; modo: Correcao } | null>(null)
+  const [aberta, setAberta] = useState<'fechamento' | 'horario' | null>(null)
+  const { lote, registros } = estado
+  const registra = opera && lote.situacao === 'aberto'
+
+  // O dizimista recém-inscrito vem no endereço. Recarregar não o escolhe de novo.
+  useEffect(() => {
+    window.history.replaceState(null, '', window.location.pathname)
+  }, [])
+
+  return (
+    <div className="flex flex-col gap-6">
+      <CabecalhoPagina
+        titulo={nomeDoLote(lote)}
+        descricao={
+          <span className="flex flex-wrap items-center gap-2">
+            {diaDoLote(lote)} <Pilula>{ROTULO_SITUACAO[lote.situacao]}</Pilula>
+          </span>
+        }
+        acao={
+          registra ? (
+            <div className="flex flex-wrap gap-3">
+              {lote.origem === 'missa' ? (
+                <Botao variante="discreto" onClick={() => setAberta('horario')}>
+                  Mudar horário
+                </Botao>
+              ) : null}
+              <Botao variante="secundario" onClick={() => setAberta('fechamento')}>
+                Fechar lote
+              </Botao>
+            </div>
+          ) : null
+        }
+      />
+
+      {semConexao ? (
+        <Aviso tom="atencao" role="status">
+          Sem contato com o servidor. Os totais podem estar desatualizados. A tela tenta de novo
+          sozinha.
+        </Aviso>
+      ) : null}
+      {corrigidoDepoisDeFechar(estado) ? (
+        <Aviso tom="atencao">
+          Houve correção depois do fechamento. Os valores registrados já a incluem; o dinheiro
+          contado continua o do dia.
+        </Aviso>
+      ) : null}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {registra ? (
+            <RegistrarContribuicao
+              lote={lote}
+              hoje={hoje}
+              escolhido={escolhido}
+              aoBuscar={acoes.buscar}
+              aoRegistrar={acoes.registrar}
+              aoConcluir={() => void atualizar()}
+            />
+          ) : null}
+          <RegistrosDoLote
+            lote={lote}
+            registros={registros}
+            opera={opera}
+            aoMexer={(registro, modo) => setMexendo({ registro, modo })}
+          />
+          <HistoricoDoLote id={lote.id} aoVer={acoes.verHistorico} />
+        </div>
+        <div className="flex flex-col gap-6">
+          <TotaisDoLote lote={lote} registros={registros} />
+          {registra ? <CartaoPix {...pix} /> : null}
+        </div>
+      </div>
+
+      {mexendo ? (
+        <CorrigirRegistro
+          key={mexendo.registro.id + mexendo.modo}
+          registro={mexendo.registro}
+          modo={mexendo.modo}
+          mesBase={competenciaDe(lote.data)}
+          soPix={lote.origem === 'pix_direto'}
+          aoFechar={() => setMexendo(null)}
+          aoEstornar={acoes.estornar}
+          aoCorrigir={acoes.corrigir}
+          aoBuscar={acoes.buscar}
+          aoConcluir={() => void atualizar()}
+        />
+      ) : null}
+      {aberta === 'fechamento' && registra ? (
+        <FecharLote
+          lote={lote}
+          registros={registros}
+          aoCancelar={() => setAberta(null)}
+          aoFecharLote={acoes.fechar}
+          aoConcluir={atualizar}
+        />
+      ) : null}
+      {aberta === 'horario' && registra ? (
+        <MudarHorario
+          lote={lote}
+          aoFechar={() => setAberta(null)}
+          aoMudar={acoes.mudarHorario}
+          aoConcluir={() => void atualizar()}
+        />
+      ) : null}
+    </div>
+  )
+}

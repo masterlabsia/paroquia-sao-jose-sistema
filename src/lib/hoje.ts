@@ -13,3 +13,11 @@ export function dataHora(instante: string): string {
     .split(/,?\s+/)
   return `${data} às ${hora}`
 }
+
+/** A hora de agora na paróquia, `hh:mm`. */
+export const horaNaParoquia = (agora: Date = new Date()): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Sao_Paulo',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(agora)

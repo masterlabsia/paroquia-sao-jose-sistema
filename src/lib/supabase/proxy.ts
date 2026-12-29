@@ -4,6 +4,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 import {
+  CABECALHO_AUTOMATICO,
   COOKIE_ATIVIDADE,
   OPCOES_CARIMBO,
   expirouPorInatividade,
@@ -25,6 +26,14 @@ function redirecionarPreservandoCookies(destino: URL, resposta: NextResponse): N
     redirect.cookies.set(cookie)
   }
   return redirect
+}
+
+function recusarPreservandoCookies(motivo: string | null, resposta: NextResponse): NextResponse {
+  const recusa = NextResponse.json({ motivo }, { status: 401 })
+  for (const cookie of resposta.cookies.getAll()) {
+    recusa.cookies.set(cookie)
+  }
+  return recusa
 }
 
 export async function atualizarSessao(
@@ -67,9 +76,13 @@ export async function atualizarSessao(
   } = await supabase.auth.getUser()
 
   const caminho = request.nextUrl.pathname
+  // Tela que se atualiza sozinha. O cabeçalho só tira direitos de quem o manda:
+  // não renova o relógio e recebe 401 no lugar do login.
+  const automatica = request.headers.has(CABECALHO_AUTOMATICO)
 
   if (!user) {
     if (ehPublica(caminho)) return resposta
+    if (automatica) return recusarPreservandoCookies(null, resposta)
     const destino = new URL('/login', request.url)
     destino.searchParams.set('proximo', caminho)
     return redirecionarPreservandoCookies(destino, resposta)
@@ -96,6 +109,12 @@ export async function atualizarSessao(
     // aparelho; o `setAll` acima grava os cookies apagados em `resposta`.
     await supabase.auth.signOut({ scope: 'local' })
 
+    if (automatica) {
+      const recusa = recusarPreservandoCookies('inatividade', resposta)
+      recusa.cookies.delete(COOKIE_ATIVIDADE)
+      return recusa
+    }
+
     const destino = new URL('/login', request.url)
     destino.searchParams.set('motivo', 'inatividade')
     destino.searchParams.set('proximo', caminho)
@@ -106,7 +125,7 @@ export async function atualizarSessao(
 
   // Carimba em TODA navegação, não só nas sensíveis: quem passou 40 minutos em
   // Membros e só então abriu Financeiro não deve ser expulso.
-  resposta.cookies.set(COOKIE_ATIVIDADE, String(agora), OPCOES_CARIMBO)
+  if (!automatica) resposta.cookies.set(COOKIE_ATIVIDADE, String(agora), OPCOES_CARIMBO)
 
   return resposta
 }

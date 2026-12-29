@@ -5,6 +5,13 @@ import { anoDoCartao, dataNoAno, grupoDoAniversario, naSemana } from './aniversa
 import { competenciaDe, nomeDaCompetencia, somarMeses } from './competencia'
 import { porExtenso } from './extenso'
 import { diferencas, formaPelaSigla, totaisPorForma } from './lote'
+import {
+  corrigidoDepoisDeFechar,
+  nomeDoLote,
+  quemRegistrou,
+  type EstadoDoLote,
+  type Registro,
+} from './mesa'
 import { resumirHistorico, type RegistroHistorico } from './historico'
 import { missaSugerida } from './missa'
 
@@ -143,6 +150,69 @@ describe('N03: histórico', () => {
     expect(eventos.map((e) => e.texto)).toEqual([
       'Alterou: telefone, aniversário, pastorais',
       'Inscreveu',
+    ])
+  })
+})
+
+describe('a mesa', () => {
+  const registro = (dados: Partial<Registro> = {}): Registro => ({
+    id: '1',
+    dizimista: { id: 'd', codigo: 1, nome: 'Rosa Teste' },
+    competencia: '2027-01-01',
+    valor: 50,
+    forma: 'dinheiro',
+    dataPagamento: '2027-01-03',
+    quem: 'Ana',
+    em: '2027-01-03T12:10:00Z',
+    estornadoEm: null,
+    estornadoPor: null,
+    motivoEstorno: null,
+    corrige: false,
+    ...dados,
+  })
+
+  it('M04: dá nome ao lote', () => {
+    const missa = { origem: 'missa', data: '2027-01-03', horario: '09:00' } as const
+    expect(nomeDoLote(missa)).toBe('Missa de domingo, 9h')
+    expect(nomeDoLote({ ...missa, data: '2027-01-02', horario: '18:30' })).toBe(
+      'Missa de sábado, 18h30',
+    )
+    expect(nomeDoLote({ ...missa, origem: 'pix_direto', horario: null })).toBe('PIX direto')
+  })
+
+  it('M26: conta quem registrou, sem as estornadas', () => {
+    const lista = [
+      registro(),
+      registro({ quem: 'Rita' }),
+      registro({ quem: 'Rita' }),
+      registro({ estornadoEm: '2027-01-03T12:20:00Z' }),
+    ]
+    expect(quemRegistrou(lista)).toEqual([
+      { quem: 'Rita', total: 2 },
+      { quem: 'Ana', total: 1 },
+    ])
+  })
+
+  it('percebe correção feita depois do fechamento', () => {
+    const estado = (fechadoEm: string | null, r: Registro) =>
+      ({ lote: { fechadoEm }, registros: [r] }) as unknown as EstadoDoLote
+    expect(corrigidoDepoisDeFechar(estado(null, registro()))).toBe(false)
+    expect(corrigidoDepoisDeFechar(estado('2027-01-03T13:00:00+00:00', registro()))).toBe(false)
+    const estornada = registro({ estornadoEm: '2027-01-03T14:00:00Z' })
+    expect(corrigidoDepoisDeFechar(estado('2027-01-03T13:00:00+00:00', estornada))).toBe(true)
+  })
+
+  it('N03: histórico do lote em palavras', () => {
+    const linha = { quem: 'Ana', entidade: 'lote_lancamento', campos: [] as string[] }
+    const eventos = resumirHistorico([
+      { ...linha, ocorridoEm: '3', acao: 'update', campos: ['contado_dinheiro', 'status'] },
+      { ...linha, ocorridoEm: '2', acao: 'update', campos: ['horario'] },
+      { ...linha, ocorridoEm: '1', acao: 'insert' },
+    ])
+    expect(eventos.map((e) => e.texto)).toEqual([
+      'Fechou o lote',
+      'Mudou o horário da missa',
+      'Abriu o lote',
     ])
   })
 })

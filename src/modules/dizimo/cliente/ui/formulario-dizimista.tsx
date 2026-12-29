@@ -30,6 +30,8 @@ import { Parecidos } from './parecidos'
 export interface FormularioDizimistaProps {
   /** Ausente: é inscrição nova. */
   dizimista?: Dizimista
+  /** M20: veio da mesa. Salvar volta ao lote com a pessoa já escolhida. */
+  lote?: string
   aoSalvar: (formulario: FormData) => Promise<ResultadoCadastro>
   aoBuscarParecidos: (nome: string, telefone: string, ignorar?: string) => Promise<Parecido[]>
   aoConsultarCep: (cep: string) => Promise<Endereco | null>
@@ -90,6 +92,7 @@ function Secao({
 
 export function FormularioDizimista({
   dizimista: d,
+  lote,
   aoSalvar,
   aoBuscarParecidos,
   aoConsultarCep,
@@ -112,7 +115,11 @@ export function FormularioDizimista({
   })
   const vezCep = useRef(0)
   const vezParecidos = useRef(0)
-  const voltar = d ? `/dizimo/dizimistas/${d.id}` : '/dizimo/dizimistas'
+  const voltar = lote
+    ? `/dizimo/lotes/${lote}`
+    : d
+      ? `/dizimo/dizimistas/${d.id}`
+      : '/dizimo/dizimistas'
 
   const campo = (nome: CampoCadastro) => ({
     id: nome,
@@ -176,7 +183,11 @@ export function FormularioDizimista({
       setErros(resultado.erros ?? {})
       setErro(resultado.erro)
       if (resultado.id) {
-        roteador.push(`/dizimo/dizimistas/${resultado.id}?feito=${d ? 'salvo' : 'inscrito'}`)
+        roteador.push(
+          lote
+            ? `/dizimo/lotes/${lote}?dizimista=${resultado.id}`
+            : `/dizimo/dizimistas/${resultado.id}?feito=${d ? 'salvo' : 'inscrito'}`,
+        )
         return
       }
       requestAnimationFrame(() => resumo.current?.focus())
@@ -414,7 +425,13 @@ export function FormularioDizimista({
 
       <div className="flex flex-wrap gap-3">
         <Botao type="submit" disabled={pendente}>
-          {pendente ? 'Salvando…' : d ? 'Salvar cadastro' : 'Inscrever dizimista'}
+          {pendente
+            ? 'Salvando…'
+            : d
+              ? 'Salvar cadastro'
+              : lote
+                ? 'Inscrever e contribuir'
+                : 'Inscrever dizimista'}
         </Botao>
         <LinkBotao href={voltar} variante="secundario">
           Cancelar

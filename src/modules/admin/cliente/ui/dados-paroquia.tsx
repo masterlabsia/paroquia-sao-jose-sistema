@@ -1,0 +1,127 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+
+import { Aviso } from '@/componentes/aviso'
+import { Botao } from '@/componentes/botao'
+import { Campo } from '@/componentes/campo'
+import { Cartao } from '@/componentes/cartao'
+
+import {
+  LIMITE_PIX,
+  LIMITE_WHATSAPP,
+  type DadosDaParoquia,
+  type ResultadoParoquia,
+} from '../../dominio/paroquia'
+
+export interface DadosParoquiaProps {
+  dados: DadosDaParoquia
+  /** Só o pároco muda a chave da Secretaria. */
+  decide: boolean
+  aoSalvarPix: (chaves: string[], whatsapp: string) => Promise<ResultadoParoquia>
+  aoMudarChave: (ligada: boolean) => Promise<ResultadoParoquia>
+}
+
+function useSalvar() {
+  const [resultado, setResultado] = useState<ResultadoParoquia | null>(null)
+  const [pendente, iniciar] = useTransition()
+  const salvar = (acao: () => Promise<ResultadoParoquia>) =>
+    iniciar(async () =>
+      setResultado(
+        await acao().catch(() => ({
+          erro: 'Sem resposta do servidor. Confira a internet e tente de novo.',
+        })),
+      ),
+    )
+  const aviso = resultado && (
+    <Aviso tom={resultado.erro ? 'erro' : 'certo'} role={resultado.erro ? 'alert' : 'status'}>
+      {resultado.erro ?? 'Salvo.'}
+    </Aviso>
+  )
+  return { salvar, pendente, aviso }
+}
+
+export function DadosParoquia({ dados, decide, aoSalvarPix, aoMudarChave }: DadosParoquiaProps) {
+  const pix = useSalvar()
+  const chave = useSalvar()
+  const ligada = dados.secretariaRegistra
+
+  return (
+    <div className="flex max-w-[560px] flex-col gap-6">
+      <Cartao>
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(evento) => {
+            evento.preventDefault()
+            const formulario = new FormData(evento.currentTarget)
+            const ler = (campo: string) => String(formulario.get(campo) ?? '')
+            pix.salvar(() => aoSalvarPix([ler('pix_1'), ler('pix_2')], ler('whatsapp')))
+          }}
+        >
+          <div>
+            <h2 className="text-subtitulo text-tinta">Dados para PIX</h2>
+            <p className="mt-1 text-apoio text-tinta-fraca">
+              A mesa do dízimo mostra estes dados a quem quer contribuir por PIX. Confira bem: chave
+              errada manda o dinheiro para outra conta.
+            </p>
+          </div>
+          <Campo
+            rotulo="Chave PIX"
+            name="pix_1"
+            maxLength={LIMITE_PIX}
+            autoComplete="off"
+            defaultValue={dados.pix[0] ?? ''}
+          />
+          <Campo
+            rotulo="Outra chave PIX"
+            opcional
+            name="pix_2"
+            maxLength={LIMITE_PIX}
+            autoComplete="off"
+            defaultValue={dados.pix[1] ?? ''}
+          />
+          <Campo
+            rotulo="WhatsApp para o comprovante"
+            opcional
+            name="whatsapp"
+            type="tel"
+            maxLength={LIMITE_WHATSAPP}
+            autoComplete="off"
+            defaultValue={dados.whatsapp}
+          />
+          {pix.aviso}
+          <Botao type="submit" disabled={pix.pendente} className="self-start">
+            {pix.pendente ? 'Salvando…' : 'Salvar dados do PIX'}
+          </Botao>
+        </form>
+      </Cartao>
+
+      <Cartao className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-subtitulo text-tinta">Dízimo recebido na Secretaria</h2>
+          <p className="mt-1 text-corpo text-tinta">
+            {ligada
+              ? 'A própria Secretaria registra, e vê só os lotes que abriu.'
+              : 'A Secretaria entrega o papel, e a Pastoral do Dízimo registra.'}
+          </p>
+          <p className="mt-1 text-apoio text-tinta-fraca">
+            {decide
+              ? 'Mudar não altera lotes antigos, e dá para voltar atrás.'
+              : 'Só o pároco pode mudar isto.'}
+          </p>
+        </div>
+        {chave.aviso}
+        {decide ? (
+          <Botao
+            variante="secundario"
+            disabled={chave.pendente}
+            className="self-start"
+            onClick={() => chave.salvar(() => aoMudarChave(!ligada))}
+          >
+            {ligada ? 'Voltar o registro para a Pastoral' : 'Permitir que a Secretaria registre'}
+          </Botao>
+        ) : null}
+      </Cartao>
+    </div>
+  )
+}

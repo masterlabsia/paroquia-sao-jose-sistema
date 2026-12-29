@@ -1,0 +1,37 @@
+import { Voltar } from '@/componentes/voltar'
+import { Mesa } from '@/modules/dizimo/cliente/ui/mesa'
+import { buscarDizimistas } from '@/modules/dizimo/servidor/acoes/buscar-dizimistas'
+import { consultarMesa } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
+import {
+  corrigirContribuicao,
+  estornarContribuicao,
+  fecharLote,
+  mudarHorario,
+  registrarContribuicao,
+  verHistoricoDoLote,
+} from '@/modules/dizimo/servidor/acoes/operar-lote'
+
+export default async function Pagina({ params, searchParams }: PageProps<'/dizimo/lotes/[id]'>) {
+  const { id } = await params
+  const { dizimista } = await searchParams
+  const mesa = await consultarMesa(id, dizimista)
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Voltar href="/dizimo/lotes" para="Lotes" />
+      <Mesa
+        key={id}
+        {...mesa}
+        acoes={{
+          buscar: buscarDizimistas,
+          registrar: registrarContribuicao,
+          estornar: estornarContribuicao,
+          corrigir: corrigirContribuicao,
+          fechar: fecharLote,
+          mudarHorario,
+          verHistorico: verHistoricoDoLote,
+        }}
+      />
+    </div>
+  )
+}

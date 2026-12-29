@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { useId } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -12,7 +12,7 @@ interface Moldura {
   opcional?: boolean
 }
 
-export interface CampoProps extends InputHTMLAttributes<HTMLInputElement>, Moldura {
+export interface CampoProps extends ComponentProps<'input'>, Moldura {
   /** Coordenada, CPF, valor, data, hora e código vão em mono. */
   mono?: boolean
 }
@@ -83,10 +83,10 @@ export function Campo({
   )
 }
 
-export interface CampoSelecaoProps extends SelectHTMLAttributes<HTMLSelectElement>, Moldura {
+export interface CampoSelecaoProps extends ComponentProps<'select'>, Moldura {
   opcoes: readonly { valor: string; texto: string }[]
-  /** O texto da opção em branco. */
-  vazio?: string
+  /** O texto da opção em branco. `null`: não há opção em branco. */
+  vazio?: string | null
 }
 
 /** Lista nativa: abre com o teclado e, no celular, usa a do próprio aparelho. */
@@ -113,7 +113,7 @@ export function CampoSelecao({
         className={cn(CONTROLE, erro ? 'border-vermelho' : 'border-linha-forte', className)}
         {...props}
       >
-        <option value="">{vazio}</option>
+        {vazio === null ? null : <option value="">{vazio}</option>}
         {opcoes.map((opcao) => (
           <option key={opcao.valor} value={opcao.valor}>
             {opcao.texto}

@@ -29,5 +29,3 @@ export async function consultarParaEditar(id: string) {
 
 /** Para a página de inscrição, que não busca nada mas também não abre a todos. */
 export const exigirEscritaDeCadastro = () => exigirPapel(...ESCREVEM_CADASTRO)
-export const podeLerCadastro = (papeis: Awaited<ReturnType<typeof exigirPapel>>) =>
-  LEEM_CADASTRO.some((papel) => papeis.includes(papel))

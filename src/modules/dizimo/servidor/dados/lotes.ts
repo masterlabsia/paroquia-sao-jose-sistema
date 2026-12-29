@@ -1,0 +1,195 @@
+import 'server-only'
+
+import { criarClienteServidor } from '@/lib/supabase/server'
+
+import type { DataIso } from '../../dominio/data'
+import type { Forma } from '../../dominio/lote'
+import type { DadosPix, EstadoDoLote, Registro, ResumoLote } from '../../dominio/mesa'
+
+// Caminho A em tudo: a RLS decide o que cada papel recebe.
+
+/** `09:00:00`, do Postgres → `09:00`. */
+const hora = (valor: string | null) => valor?.slice(0, 5) ?? null
+
+/** Sem período: os abertos, de qualquer data. */
+export async function buscarResumos(periodo?: {
+  inicio: DataIso
+  fim: DataIso
+}): Promise<ResumoLote[]> {
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase.rpc(
+    'resumo_dos_lotes',
+    periodo ? { p_inicio: periodo.inicio, p_fim: periodo.fim } : {},
+  )
+  if (error) throw new Error(`Não foi possível carregar os lotes: ${error.message}`)
+  return data.map(({ status, horario, ...l }) => ({
+    ...l,
+    horario: hora(horario),
+    situacao: status,
+  }))
+}
+
+const PAGINA = 1000
+
+async function buscarContribuicoes(lote: string) {
+  const supabase = await criarClienteServidor()
+  const pagina = (inicio: number) =>
+    supabase
+      .from('contribuicao')
+      .select('*, dizimista(codigo, pessoa(nome))')
+      .eq('lote_id', lote)
+      .order('lancado_em', { ascending: false })
+      .order('competencia', { ascending: false })
+      .order('id')
+      .range(inicio, inicio + PAGINA - 1)
+
+  const todas = []
+  for (;;) {
+    const { data, error } = await pagina(todas.length)
+    if (error) throw new Error(`Não foi possível carregar as contribuições: ${error.message}`)
+    todas.push(...data)
+    if (data.length < PAGINA) return todas
+  }
+}
+
+/** A Tesouraria não lê `dizimista`: para ela, código e nome vêm da função própria. */
+async function nomesPeloBasico(ids: string[]) {
+  const nomes = new Map<string, { codigo: number; nome: string }>()
+  const supabase = await criarClienteServidor()
+  // Aos poucos: a lista de ids vai no endereço, que tem tamanho máximo.
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabase.rpc('dizimistas_basico').in('id', ids.slice(i, i + 100))
+    if (error) throw new Error(`Não foi possível carregar os nomes: ${error.message}`)
+    for (const { id, codigo, nome } of data) nomes.set(id, { codigo, nome })
+  }
+  return nomes
+}
+
+export async function buscarEstado(
+  id: string,
+): Promise<(EstadoDoLote & { abertoPorId: string }) | null> {
+  const supabase = await criarClienteServidor()
+  const [consulta, equipe, linhas] = await Promise.all([
+    supabase.from('lote_lancamento').select().eq('id', id).maybeSingle(),
+    supabase.rpc('nomes_da_equipe'),
+    buscarContribuicoes(id),
+  ])
+  const erro = consulta.error ?? equipe.error
+  if (erro) throw new Error(`Não foi possível abrir o lote: ${erro.message}`)
+  const l = consulta.data
+  if (!l) return null
+
+  const semNome = [...new Set(linhas.filter((c) => !c.dizimista).map((c) => c.dizimista_id))]
+  const basico = semNome.length > 0 ? await nomesPeloBasico(semNome) : new Map()
+  const nomes = new Map(equipe.data!.map((p) => [p.id, p.nome]))
+  const nomeDe = (conta: string) => nomes.get(conta) ?? 'Sem nome'
+
+  return {
+    abertoPorId: l.aberto_por,
+    lote: {
+      id: l.id,
+      origem: l.origem,
+      data: l.data,
+      horario: hora(l.horario),
+      situacao: l.status,
+      recebidoPor: l.recebido_por,
+      abertoPor: nomeDe(l.aberto_por),
+      abertoEm: l.aberto_em,
+      fechadoPor: l.fechado_por && nomeDe(l.fechado_por),
+      fechadoEm: l.fechado_em,
+      contado: {
+        dinheiro: l.contado_dinheiro,
+        debito: l.contado_debito,
+        credito: l.contado_credito,
+      },
+      justificativa: l.justificativa,
+    },
+    registros: linhas.map((c): Registro => {
+      const pessoa = c.dizimista?.pessoa
+        ? { codigo: c.dizimista.codigo, nome: c.dizimista.pessoa.nome }
+        : (basico.get(c.dizimista_id) ?? { codigo: 0, nome: 'Sem acesso ao nome' })
+      return {
+        id: c.id,
+        dizimista: { id: c.dizimista_id, ...pessoa },
+        competencia: c.competencia,
+        valor: c.valor,
+        forma: c.forma,
+        dataPagamento: c.data_pagamento,
+        quem: nomeDe(c.lancado_por),
+        em: c.lancado_em,
+        estornadoEm: c.estornado_em,
+        estornadoPor: c.estornado_por && nomeDe(c.estornado_por),
+        motivoEstorno: c.motivo_estorno,
+        corrige: c.substitui_id !== null,
+      }
+    }),
+  }
+}
+
+export async function buscarLoteDaMissa(data: DataIso, horario: string): Promise<string | null> {
+  const supabase = await criarClienteServidor()
+  const { data: lote, error } = await supabase
+    .from('lote_lancamento')
+    .select('id')
+    .eq('origem', 'missa')
+    .eq('data', data)
+    .eq('horario', horario)
+    .maybeSingle()
+  if (error) throw new Error(`Não foi possível procurar o lote: ${error.message}`)
+  return lote?.id ?? null
+}
+
+/** N04: outra igual no mesmo dia. O próprio envio não conta: pode ser reenvio. */
+export async function buscarRepetida(pedido: {
+  dizimista: string
+  valor: number
+  forma: Forma
+  data: DataIso
+  envio: string
+}): Promise<{ quem: string; em: string } | null> {
+  const supabase = await criarClienteServidor()
+  const [igual, equipe] = await Promise.all([
+    supabase
+      .from('contribuicao')
+      .select('lancado_por, lancado_em')
+      .eq('dizimista_id', pedido.dizimista)
+      .eq('valor', pedido.valor)
+      .eq('forma', pedido.forma)
+      .eq('data_pagamento', pedido.data)
+      .is('estornado_em', null)
+      .neq('envio_id', pedido.envio)
+      .order('lancado_em', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase.rpc('nomes_da_equipe'),
+  ])
+  const erro = igual.error ?? equipe.error
+  if (erro) throw new Error(`Não foi possível conferir repetidas: ${erro.message}`)
+  if (!igual.data) return null
+  return {
+    quem: equipe.data!.find((p) => p.id === igual.data!.lancado_por)?.nome ?? 'Sem nome',
+    em: igual.data.lancado_em,
+  }
+}
+
+export async function buscarHistoricoDoLote(id: string) {
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase.rpc('historico_do_registro', {
+    p_entidade: 'lote_lancamento',
+    p_id: id,
+  })
+  if (error) throw new Error(`Não foi possível abrir o histórico: ${error.message}`)
+  return data.map(({ ocorrido_em, ...l }) => ({ ocorridoEm: ocorrido_em, ...l }))
+}
+
+/** M21. Trocar a chave é editar a paróquia, sem versão nova do sistema. */
+export async function buscarDadosPix(): Promise<DadosPix> {
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase.from('paroquia').select('contato').limit(1).maybeSingle()
+  if (error) throw new Error(`Não foi possível carregar os dados da paróquia: ${error.message}`)
+  const contato = (data?.contato ?? {}) as { pix?: unknown; whatsapp?: unknown }
+  return {
+    chaves: Array.isArray(contato.pix) ? contato.pix.filter((c) => typeof c === 'string') : [],
+    whatsapp: typeof contato.whatsapp === 'string' ? contato.whatsapp : null,
+  }
+}

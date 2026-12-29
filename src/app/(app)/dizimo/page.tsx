@@ -1,38 +1,60 @@
 import Link from 'next/link'
 
 import { CabecalhoPagina } from '@/componentes/cabecalho-pagina'
-import { exigirPapel } from '@/lib/auth/guards'
-import { podeLerCadastro } from '@/modules/dizimo/servidor/acoes/consultar-dizimistas'
+import { LinkBotao } from '@/componentes/link-botao'
+import { ListaLotes } from '@/modules/dizimo/cliente/ui/lista-lotes'
+import { consultarInicio } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
 import { MODULOS } from '@/modules/registro'
 
 import { EmConstrucao } from '../em-construcao'
 
-export default async function Pagina() {
-  // Primeira linha de toda rota e de toda server action, mesmo com RLS cobrindo.
-  const papeis = await exigirPapel(
-    'paroco',
-    'secretaria',
-    'tesouraria',
-    'pastoral_dizimo',
-    'conselho_economico',
-    'admin',
+function Atalho({ href, titulo, texto }: { href: string; titulo: string; texto: string }) {
+  return (
+    <Link
+      href={href}
+      className="rounded-cartao border border-linha bg-superficie p-5 shadow-cartao transition-colors hover:border-linha-forte"
+    >
+      <span className="block text-subtitulo text-tinta">{titulo}</span>
+      <span className="mt-1 block text-apoio text-tinta-fraca">{texto}</span>
+    </Link>
   )
-  // Tesouraria e Conselho entram pelos valores, e essas telas ainda não existem.
-  if (!podeLerCadastro(papeis)) return <EmConstrucao modulo="dizimo" />
+}
+
+export default async function Pagina() {
+  const { cadastro, opera, abertos } = await consultarInicio()
+  // O Conselho entra pelos totais do mês, e essa tela ainda não existe.
+  if (!cadastro && !abertos) return <EmConstrucao modulo="dizimo" />
 
   const modulo = MODULOS.find((m) => m.id === 'dizimo')!
   return (
-    <div className="flex flex-col gap-6">
-      <CabecalhoPagina titulo={modulo.rotulo} descricao={modulo.descricao} />
-      <Link
-        href="/dizimo/dizimistas"
-        className="max-w-[560px] rounded-cartao border border-linha bg-superficie p-5 shadow-cartao transition-colors hover:border-linha-forte"
-      >
-        <span className="block text-subtitulo text-tinta">Dizimistas</span>
-        <span className="mt-1 block text-apoio text-tinta-fraca">
-          Busque por nome ou código, veja o cadastro e o histórico de cada pessoa.
-        </span>
-      </Link>
+    <div className="flex flex-col gap-8">
+      <CabecalhoPagina
+        titulo={modulo.rotulo}
+        descricao={modulo.descricao}
+        acao={opera ? <LinkBotao href="/dizimo/lotes/novo">Abrir lote</LinkBotao> : null}
+      />
+      {abertos && abertos.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-subtitulo text-tinta">Lotes abertos</h2>
+          <ListaLotes lotes={abertos} />
+        </section>
+      ) : null}
+      <div className="grid gap-4 md:grid-cols-2">
+        {cadastro ? (
+          <Atalho
+            href="/dizimo/dizimistas"
+            titulo="Dizimistas"
+            texto="Busque por nome ou código, veja o cadastro e o histórico de cada pessoa."
+          />
+        ) : null}
+        {abertos ? (
+          <Atalho
+            href="/dizimo/lotes"
+            titulo="Lotes"
+            texto="O que foi registrado e contado em cada missa, na Secretaria e por PIX."
+          />
+        ) : null}
+      </div>
     </div>
   )
 }

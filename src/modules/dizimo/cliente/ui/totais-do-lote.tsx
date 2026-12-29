@@ -1,0 +1,75 @@
+import { Cartao } from '@/componentes/cartao'
+import { Valor } from '@/componentes/valor'
+import { dataHora } from '@/lib/hoje'
+
+import { diferencas, FORMAS, ROTULO_FORMA, totaisPorForma } from '../../dominio/lote'
+import { quemRegistrou, type EstadoDoLote } from '../../dominio/mesa'
+
+const linha = 'flex items-baseline justify-between gap-4 border-t border-linha py-2 text-corpo'
+
+/** Com o lote aberto, a soma ao vivo. Fechado, é o Resumo da Missa (M25). */
+export function TotaisDoLote({ lote, registros }: EstadoDoLote) {
+  const totais = totaisPorForma(registros)
+  const fechado = lote.situacao !== 'aberto'
+  const quantas = registros.filter((r) => r.estornadoEm === null).length
+  const difere = new Map(
+    fechado ? diferencas(totais, lote.contado).map((d) => [d.forma, d.diferenca]) : [],
+  )
+
+  return (
+    <Cartao aria-label="Totais do lote">
+      <h2 className="text-rotulo text-tinta-fraca">
+        {quantas === 1 ? '1 contribuição' : `${quantas} contribuições`}
+      </h2>
+      <p className="mt-1 text-heroi text-tinta">
+        <Valor>{totais.total}</Valor>
+      </p>
+      <dl className="mt-4">
+        {FORMAS.map((forma) => {
+          const contado = forma === 'pix' ? null : lote.contado[forma]
+          const diferenca = forma === 'pix' ? undefined : difere.get(forma)
+          return (
+            <div key={forma} className={linha}>
+              <dt className="text-tinta">
+                {ROTULO_FORMA[forma]}
+                {fechado && contado !== null && contado !== undefined ? (
+                  <span className="block text-micro text-tinta-fraca">
+                    Contado: <Valor>{contado}</Valor>
+                    {diferenca === undefined ? ', bateu' : null}
+                  </span>
+                ) : null}
+                {diferenca === undefined ? null : (
+                  <span className="block text-micro text-ambar">
+                    {diferenca < 0 ? 'Faltou' : 'Sobrou'} <Valor>{Math.abs(diferenca)}</Valor>
+                  </span>
+                )}
+              </dt>
+              <dd>
+                <Valor>{totais[forma]}</Valor>
+              </dd>
+            </div>
+          )
+        })}
+      </dl>
+      <div className="border-t border-linha pt-3 text-micro text-tinta-fraca">
+        <p>
+          Aberto por {lote.abertoPor} em {dataHora(lote.abertoEm)}
+        </p>
+        {lote.recebidoPor ? <p>Recebido na Secretaria por {lote.recebidoPor}</p> : null}
+        {quemRegistrou(registros).map(({ quem, total }) => (
+          <p key={quem}>
+            {quem} registrou {total}
+          </p>
+        ))}
+        {lote.fechadoEm ? (
+          <p>
+            Fechado por {lote.fechadoPor} em {dataHora(lote.fechadoEm)}
+          </p>
+        ) : null}
+        {lote.justificativa ? (
+          <p className="mt-2 text-apoio text-tinta">Justificativa: {lote.justificativa}</p>
+        ) : null}
+      </div>
+    </Cartao>
+  )
+}

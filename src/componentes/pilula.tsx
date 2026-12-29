@@ -11,6 +11,7 @@ const VERDE = [
   'Confirmado',
   'Rezado',
   'Suficiente',
+  'Fechado',
 ]
 const AMBAR = ['Pendente', 'Em análise', 'Aguardando', 'Divergente', 'Previsto', 'Repor']
 const VERMELHO = ['Inadimplente', 'Rejeitado', 'Estornado', 'Cancelado', 'Vencido', 'Faltando']

@@ -1,0 +1,284 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+
+import { exigirPapel } from '@/lib/auth/guards'
+import { lerValor } from '@/lib/dinheiro'
+import type { TablesInsert } from '@/lib/db/tipos-supabase'
+import { hojeNaParoquia } from '@/lib/hoje'
+import { criarClienteServidor } from '@/lib/supabase/server'
+import { ehUuid } from '@/lib/uuid'
+
+import { somarMeses } from '../../dominio/competencia'
+import { dataExiste, type DataIso } from '../../dominio/data'
+import { resumirHistorico, type EventoHistorico } from '../../dominio/historico'
+import { FORMAS, type Forma } from '../../dominio/lote'
+import {
+  MAXIMO_MESES,
+  MINIMO_MOTIVO,
+  ORIGENS,
+  type OrigemLote,
+  type PedidoCorrecao,
+  type PedidoFechamento,
+  type PedidoRegistro,
+  type ResultadoMesa,
+} from '../../dominio/mesa'
+import { exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
+import { buscarHistoricoDoLote, buscarLoteDaMissa, buscarRepetida } from '../dados/lotes'
+import { LEEM_LOTES, OPERAM_LOTES } from '../papeis'
+
+// Os argumentos vêm do navegador: o tipo do TypeScript não vale nada aqui.
+// A autoria (`aberto_por`, `lancado_por`) falta de propósito nos inserts: o banco
+// carimba a da sessão e recusa quem tentar enviá-la.
+const INVALIDO: ResultadoMesa = { erro: 'Pedido inválido. Recarregue a página e tente de novo.' }
+
+const texto = (valor: unknown, limite = 500) =>
+  typeof valor === 'string' ? valor.trim().slice(0, limite) : ''
+const ehData = (valor: unknown): valor is DataIso =>
+  typeof valor === 'string' &&
+  /^20\d{2}-\d{2}-\d{2}$/.test(valor) &&
+  dataExiste(...(valor.split('-').map(Number) as [number, number, number]))
+const ehCompetencia = (valor: unknown): valor is DataIso => ehData(valor) && valor.endsWith('-01')
+const ehForma = (valor: unknown): valor is Forma => FORMAS.includes(valor as Forma)
+const ehObjeto = (valor: unknown): valor is object => typeof valor === 'object' && valor !== null
+
+function traduzir(erro: { code?: string }): ResultadoMesa {
+  switch (erro.code) {
+    case 'PS002':
+      return {
+        erro: 'O contado não bate com o que está registrado agora. Confira a diferença e escreva a justificativa.',
+      }
+    case 'PS003':
+      return { erro: 'Este lote já foi fechado, talvez no outro computador. Nada foi gravado.' }
+    case 'PS004':
+      return { erro: 'Este registro já foi estornado, talvez no outro computador.' }
+    case 'P0002':
+      return { erro: 'Não encontrei este registro. Recarregue a página.' }
+    case '42501':
+      return { erro: 'Seu acesso não permite fazer isto neste lote.' }
+    default:
+      // A mensagem do Postgres pode citar a linha recusada: só o código vai ao log.
+      console.error('operar-lote:', erro.code)
+      return { erro: 'Não foi possível salvar. Tente de novo em alguns instantes.' }
+  }
+}
+
+export async function abrirLote(pedido: {
+  origem: string
+  data: string
+  horario: string
+  recebidoPor: string
+}): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  const { pastoral } = await exigirOperacaoDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ORIGENS.includes(pedido.origem as OrigemLote)) return INVALIDO
+  const origem = pedido.origem as OrigemLote
+  if (!pastoral && origem !== 'secretaria') return INVALIDO
+
+  if (!ehData(pedido.data)) return { erros: { data: 'Escolha a data.' } }
+  if (pedido.data > hojeNaParoquia()) return { erros: { data: 'Esta data ainda não chegou.' } }
+  const horario = origem === 'missa' ? texto(pedido.horario) : null
+  if (horario !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)) {
+    return { erros: { horario: 'Escolha o horário da missa.' } }
+  }
+
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase
+    .from('lote_lancamento')
+    .insert({
+      origem,
+      data: pedido.data,
+      horario,
+      recebido_por: origem === 'secretaria' ? texto(pedido.recebidoPor, 150) || null : null,
+    } as TablesInsert<'lote_lancamento'>)
+    .select('id')
+    .single()
+
+  if (error?.code === '23505') {
+    // O outro computador abriu antes. É o mesmo lote: entra nele.
+    const id = await buscarLoteDaMissa(pedido.data, horario!)
+    return id ? { id } : INVALIDO
+  }
+  if (error) return traduzir(error)
+  revalidatePath('/dizimo', 'layout')
+  return { id: data.id }
+}
+
+export async function mudarHorario(lote: string, horario: string): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehUuid(lote)) return INVALIDO
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(texto(horario))) {
+    return { erros: { horario: 'Escolha o horário da missa.' } }
+  }
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase
+    .from('lote_lancamento')
+    .update({ horario })
+    .eq('id', lote)
+    .eq('origem', 'missa')
+    .select('id')
+  if (error?.code === '23505') {
+    return { erros: { horario: 'Já existe um lote desta missa. Registre nele.' } }
+  }
+  if (error) return traduzir(error)
+  if (data.length === 0) return traduzir({ code: 'P0002' })
+  revalidatePath('/dizimo', 'layout')
+  return { id: lote }
+}
+
+export async function registrarContribuicao(pedido: PedidoRegistro): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.lote) || !ehUuid(pedido.envio)) return INVALIDO
+
+  const { dizimista, forma, competencia, data, meses } = pedido
+  const valor = lerValor(texto(pedido.valor))
+  const erros: ResultadoMesa['erros'] = {}
+  if (!ehUuid(dizimista)) erros.dizimista = 'Escolha a pessoa na lista.'
+  if (!valor) erros.valor = 'Escreva o valor. Exemplo: 50,00.'
+  if (!ehForma(forma)) erros.forma = 'Escolha a forma.'
+  if (!ehCompetencia(competencia)) erros.competencia = 'Escolha o mês.'
+  if (!Number.isInteger(meses) || meses < 1 || meses > MAXIMO_MESES)
+    erros.meses = 'Escolha quantos.'
+  if (!ehData(data)) erros.data = 'Escolha a data.'
+  else if (data > hojeNaParoquia()) erros.data = 'Esta data ainda não chegou.'
+  if (Object.keys(erros).length > 0 || !valor || !ehForma(forma)) return { erros }
+
+  if (pedido.confirmado !== true) {
+    const repetida = await buscarRepetida({ dizimista, valor, forma, data, envio: pedido.envio })
+    if (repetida) return { repetida }
+  }
+
+  const supabase = await criarClienteServidor()
+  // Um comando só: ou entram todos os meses, ou nenhum.
+  const { error } = await supabase.from('contribuicao').insert(
+    Array.from(
+      { length: meses },
+      (_, i) =>
+        ({
+          lote_id: pedido.lote,
+          dizimista_id: dizimista,
+          competencia: somarMeses(competencia, i),
+          valor,
+          forma,
+          data_pagamento: data,
+          envio_id: pedido.envio,
+        }) as TablesInsert<'contribuicao'>,
+    ),
+  )
+  if (error?.code === '23505') {
+    // Reenvio: a primeira tentativa gravou e a resposta se perdeu.
+    const { count } = await supabase
+      .from('contribuicao')
+      .select('id', { count: 'exact', head: true })
+      .eq('envio_id', pedido.envio)
+      .eq('lote_id', pedido.lote)
+      .eq('dizimista_id', dizimista)
+      .eq('valor', valor)
+      .eq('forma', forma)
+    return count === meses
+      ? {}
+      : {
+          envioUsado: true,
+          erro: 'A tentativa anterior foi gravada, com outros dados. Confira na lista antes de registrar de novo.',
+        }
+  }
+  return error ? traduzir(error) : {}
+}
+
+function lerMotivo(valor: unknown) {
+  const motivo = texto(valor)
+  return motivo.length >= MINIMO_MOTIVO ? motivo : null
+}
+const MOTIVO_CURTO = `Escreva o motivo com pelo menos ${MINIMO_MOTIVO} letras.`
+
+export async function estornarContribuicao(id: string, motivo: string): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehUuid(id)) return INVALIDO
+  const lido = lerMotivo(motivo)
+  if (!lido) return { erros: { motivo: MOTIVO_CURTO } }
+
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase
+    .from('contribuicao')
+    .update({ motivo_estorno: lido })
+    .eq('id', id)
+    .select('id')
+  if (error) return traduzir(error)
+  return data.length === 0 ? traduzir({ code: 'P0002' }) : {}
+}
+
+/** Estorno e novo registro numa transação só. */
+export async function corrigirContribuicao(pedido: PedidoCorrecao): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.contribuicao) || !ehUuid(pedido.envio)) return INVALIDO
+
+  const { dizimista, forma, competencia } = pedido
+  const valor = lerValor(texto(pedido.valor))
+  const motivo = lerMotivo(pedido.motivo)
+  const erros: ResultadoMesa['erros'] = {}
+  if (!ehUuid(dizimista)) erros.dizimista = 'Escolha a pessoa na lista.'
+  if (!valor) erros.valor = 'Escreva o valor. Exemplo: 50,00.'
+  if (!ehForma(forma)) erros.forma = 'Escolha a forma.'
+  if (!ehCompetencia(competencia)) erros.competencia = 'Escolha o mês.'
+  if (!motivo) erros.motivo = MOTIVO_CURTO
+  if (Object.keys(erros).length > 0 || !valor || !motivo || !ehForma(forma)) return { erros }
+
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('corrigir_contribuicao', {
+    p_contribuicao: pedido.contribuicao,
+    p_motivo: motivo,
+    p_envio: pedido.envio,
+    p_dizimista: dizimista,
+    p_competencia: competencia,
+    p_valor: valor,
+    p_forma: forma,
+  })
+  return error ? traduzir(error) : {}
+}
+
+export async function fecharLote(pedido: PedidoFechamento): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.lote)) return INVALIDO
+
+  const erros: ResultadoMesa['erros'] = {}
+  const contado = { dinheiro: null, debito: null, credito: null } as Record<
+    'dinheiro' | 'debito' | 'credito',
+    number | null
+  >
+  for (const forma of ['dinheiro', 'debito', 'credito'] as const) {
+    const escrito = texto(pedido[forma])
+    // Vazio é "não informado", e só o cartão pode. Quem exige o dinheiro é o banco,
+    // que sabe se o lote é de PIX.
+    if (!escrito) continue
+    contado[forma] = lerValor(escrito)
+    if (contado[forma] === null) erros[forma] = 'Escreva o valor. Exemplo: 350,00.'
+  }
+  if (Object.keys(erros).length > 0) return { erros }
+
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('fechar_lote', {
+    p_lote: pedido.lote,
+    p_dinheiro: contado.dinheiro ?? undefined,
+    p_debito: contado.debito ?? undefined,
+    p_credito: contado.credito ?? undefined,
+    p_justificativa: texto(pedido.justificativa) || undefined,
+  })
+  if (error?.code === '23514') {
+    return { erros: { dinheiro: 'Escreva o dinheiro contado. Se não houve, escreva 0.' } }
+  }
+  if (error) return traduzir(error)
+  revalidatePath('/dizimo', 'layout')
+  return {}
+}
+
+/** Sob demanda: numa missa cheia são centenas de linhas que quase ninguém abre. */
+export async function verHistoricoDoLote(id: string): Promise<EventoHistorico[]> {
+  const papeis = await exigirPapel(...LEEM_LOTES)
+  await exigirLeituraDeLotes(papeis)
+  return ehUuid(id) ? resumirHistorico(await buscarHistoricoDoLote(id)) : []
+}
