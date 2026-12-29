@@ -1,0 +1,52 @@
+import { cn } from '@/lib/utils'
+
+// Vocabulário de status do design system §4. A cor acompanha a palavra, nunca
+// a substitui — "status nunca só por cor" é piso de acessibilidade da fase.
+const VERDE = [
+  'Adimplente',
+  'Aceito',
+  'Conciliado',
+  'Entregue',
+  'Liquidado',
+  'Confirmado',
+  'Rezado',
+  'Suficiente',
+]
+const AMBAR = ['Pendente', 'Em análise', 'Aguardando', 'Divergente', 'Previsto', 'Repor']
+const VERMELHO = ['Inadimplente', 'Rejeitado', 'Estornado', 'Cancelado', 'Vencido', 'Faltando']
+
+function tomDe(texto: string): string {
+  if (VERDE.includes(texto)) return 'bg-verde-fraco text-verde'
+  if (AMBAR.includes(texto)) return 'bg-ambar-fraco text-ambar'
+  if (VERMELHO.includes(texto)) return 'bg-vermelho-fraco text-vermelho'
+  return 'bg-azul-fraco text-azul'
+}
+
+export function Pilula({ children, className }: { children: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center rounded-pilula px-2 py-1 text-micro',
+        tomDe(children),
+        className,
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+/** Cápsula mono: coordenada, CPF, código. */
+export function Capsula({ children, className }: { children: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center rounded-pilula border border-linha bg-rebaixo px-2 py-1',
+        'font-mono text-micro tabular-nums text-tinta',
+        className,
+      )}
+    >
+      {children}
+    </span>
+  )
+}

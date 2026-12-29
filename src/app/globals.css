@@ -1,0 +1,193 @@
+@import 'tailwindcss';
+@import 'shadcn/tailwind.css';
+
+/* ===========================================================================
+   Design system v3. Convenção, anatomia dos componentes e regras de uso na
+   skill `design-paroquia` (.claude/skills/design-paroquia/).
+   Tailwind 4: os tokens vivem em @theme, aqui. NÃO existe tailwind.config.ts.
+   Token novo entra nos DOIS temas e em `src/lib/utils.ts` se for de texto,
+   raio ou sombra. Contraste: `node .claude/skills/design-paroquia/scripts/verificar.mjs`.
+   =========================================================================== */
+
+/* O tema escuro é a classe `dark` no <html>, não a preferência do sistema. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* -- Superfícies: do fundo para a frente -- */
+  --color-papel: #f7f7f8; /* fundo da aplicação */
+  --color-superficie: #ffffff; /* cartão, menu, campo, modal */
+  --color-rebaixo: #f1f1f3; /* cabeçalho de tabela, trilho de barra e de alternador */
+  --color-realce: #ebebee; /* hover e item ativo do menu */
+
+  /* -- Texto -- */
+  --color-tinta: #18181b; /* principal */
+  --color-tinta-fraca: #52525b; /* apoio, rótulo */
+  --color-tinta-sutil: #65656e; /* legenda, unidade, rótulo de grupo */
+
+  /* -- Linhas -- */
+  --color-linha: #e4e4e8; /* borda de cartão, régua: decorativa */
+  --color-linha-forte: #85858f; /* borda de campo e botão: precisa de 3:1 */
+
+  /* -- Ação -- */
+  --color-azul: #27406e;
+  --color-azul-escuro: #1b2e51; /* hover do primário */
+  --color-azul-fraco: #e8ecf4;
+  --color-azul-sobre: #ffffff; /* texto EM CIMA do azul. Nunca `text-white` */
+
+  /* -- Status -- */
+  --color-verde: #1f6b4a;
+  --color-verde-fraco: #e3f0e9;
+  --color-ambar: #7d5010;
+  --color-ambar-fraco: #f8eedc;
+  --color-vermelho: #a32d2d;
+  --color-vermelho-fraco: #f8e9e9;
+
+  /* -- Gráfico: nesta ordem, no máximo cinco -- */
+  --color-serie-1: #3f62a3;
+  --color-serie-2: #b0702a;
+  --color-serie-3: #2f8f83;
+  --color-serie-4: #8059a8;
+  --color-serie-5: #73737d;
+
+  /* -- Tipografia -- */
+  --font-sans: var(--fonte-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--fonte-mono), ui-monospace, monospace;
+
+  --text-heroi: 1.75rem; /* 28: número de destaque, saudação */
+  --text-heroi--line-height: 1.2;
+  --text-heroi--letter-spacing: -0.02em;
+  --text-heroi--font-weight: 600;
+  --text-titulo: 1.5rem; /* 24: título de página, um por tela */
+  --text-titulo--line-height: 1.3;
+  --text-titulo--letter-spacing: -0.015em;
+  --text-titulo--font-weight: 600;
+  --text-seccao: 1.125rem; /* 18: título de modal e de estado vazio */
+  --text-seccao--line-height: 1.4;
+  --text-seccao--font-weight: 600;
+  --text-subtitulo: 1rem; /* 16: título de cartão */
+  --text-subtitulo--line-height: 1.4;
+  --text-subtitulo--font-weight: 600;
+  --text-corpo: 1rem; /* 16: texto, célula, campo */
+  --text-corpo--line-height: 1.5;
+  --text-apoio: 0.9375rem; /* 15: descrição, ajuda, item de menu */
+  --text-apoio--line-height: 1.5;
+  --text-rotulo: 0.875rem; /* 14: rótulo, botão, aba */
+  --text-rotulo--line-height: 1.4;
+  --text-rotulo--font-weight: 500;
+  --text-micro: 0.8125rem; /* 13: pílula, cabeçalho de coluna. O piso */
+  --text-micro--line-height: 1.4;
+  --text-micro--font-weight: 500;
+
+  /* -- Raio -- */
+  --radius-cartao: 12px; /* cartão, modal */
+  --radius-campo: 8px; /* campo, botão, item de menu, faixa */
+  --radius-pilula: 6px; /* pílula, cápsula, barra */
+
+  /* -- Elevação: só estas duas -- */
+  --shadow-cartao: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-painel: 0 4px 12px -6px rgb(0 0 0 / 0.12), 0 20px 48px -12px rgb(0 0 0 / 0.25);
+
+  --default-transition-duration: 150ms;
+
+  /* -- Ponte para o shadcn (src/componentes/ui). Só lá se usam estes nomes -- */
+  --color-background: var(--color-papel);
+  --color-foreground: var(--color-tinta);
+  --color-popover: var(--color-superficie);
+  --color-popover-foreground: var(--color-tinta);
+  --color-muted: var(--color-rebaixo);
+  --color-muted-foreground: var(--color-tinta-fraca);
+  --color-accent: var(--color-realce);
+  --color-accent-foreground: var(--color-tinta);
+  --color-border: var(--color-linha);
+  --color-input: var(--color-linha-forte);
+  --color-ring: var(--color-azul);
+  --color-destructive: var(--color-vermelho);
+}
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-papel: #0f1012;
+  --color-superficie: #17181b;
+  --color-rebaixo: #1e1f23;
+  --color-realce: #26282d;
+
+  --color-tinta: #f3f4f6;
+  --color-tinta-fraca: #a9abb4;
+  --color-tinta-sutil: #9395a0;
+
+  --color-linha: #2a2c31;
+  --color-linha-forte: #70737e;
+
+  --color-azul: #9db7ec;
+  --color-azul-escuro: #b9ccf3;
+  --color-azul-fraco: #1f2a40;
+  --color-azul-sobre: #0f1726;
+
+  --color-verde: #74d3a2;
+  --color-verde-fraco: #172a20;
+  --color-ambar: #ecc063;
+  --color-ambar-fraco: #2e2616;
+  --color-vermelho: #f49a9f;
+  --color-vermelho-fraco: #351c1f;
+
+  --color-serie-1: #7f9fdf;
+  --color-serie-2: #d99a55;
+  --color-serie-3: #4fb8aa;
+  --color-serie-4: #b08fd8;
+  --color-serie-5: #9395a0;
+
+  --shadow-cartao: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-painel: 0 4px 12px -6px rgb(0 0 0 / 0.4), 0 20px 48px -12px rgb(0 0 0 / 0.7);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-papel);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    font-size: var(--text-corpo);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Foco visível em TODO interativo. Piso de acessibilidade da fase. */
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-azul);
+    outline-offset: 2px;
+  }
+
+  /* Alvo de toque: 44px no desktop, 48px no celular. */
+  :where(button, a[role='button'], input[type='submit']) {
+    min-height: 44px;
+  }
+
+  @media (pointer: coarse) {
+    :where(button, a[role='button'], input[type='submit']) {
+      min-height: 48px;
+    }
+  }
+
+  /* Toda coluna numérica com tabular-nums. */
+  :where(td, th).numero,
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* `prefers-reduced-motion` respeitado — piso de acessibilidade. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
