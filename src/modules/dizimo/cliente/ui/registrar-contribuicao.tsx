@@ -20,9 +20,11 @@ import {
   type PedidoRegistro,
   type ResultadoMesa,
 } from '../../dominio/mesa'
+import { COOKIE_RECIBO, lerEscolhaRecibo, type EscolhaRecibo } from '../../dominio/recibo'
 import { BuscaDizimista, type BuscarDizimistas } from './busca-dizimista'
 import { CamposContribuicao, enviarComEnter } from './campos-contribuicao'
 import { contextoDoItem } from './contexto-item'
+import { guardarPreferencia } from './preferencia'
 
 export interface RegistrarContribuicaoProps {
   lote: Lote
@@ -32,12 +34,21 @@ export interface RegistrarContribuicaoProps {
   aoBuscar: BuscarDizimistas
   aoRegistrar: (pedido: PedidoRegistro) => Promise<ResultadoMesa>
   aoConcluir: () => void
+  /** M06: começa como na última vez, neste computador. */
+  escolhaRecibo: EscolhaRecibo
+  aoPedirRecibo: (envio: string, cupom: boolean) => void
 }
 
 const QUANTOS = Array.from({ length: MAXIMO_MESES }, (_, i) => ({
   valor: String(i + 1),
   texto: i === 0 ? 'Só este' : `${i + 1} meses seguidos`,
 }))
+
+const RECIBOS: { valor: EscolhaRecibo; texto: string }[] = [
+  { valor: 'nao', texto: 'Não imprimir' },
+  { valor: 'sim', texto: 'Imprimir' },
+  { valor: 'cupom', texto: 'Imprimir com cupom' },
+]
 
 export function RegistrarContribuicao({
   lote,
@@ -46,6 +57,8 @@ export function RegistrarContribuicao({
   aoBuscar,
   aoRegistrar,
   aoConcluir,
+  escolhaRecibo,
+  aoPedirRecibo,
 }: RegistrarContribuicaoProps) {
   const soPix = lote.origem === 'pix_direto'
   const mesBase = competenciaDe(lote.data)
@@ -54,6 +67,7 @@ export function RegistrarContribuicao({
   const [pessoa, setPessoa] = useState(escolhido)
   const [dados, setDados] = useState(emBranco)
   const [meses, setMeses] = useState('1')
+  const [recibo, setRecibo] = useState(escolhaRecibo)
   // Fica de um registro para o outro: um maço de papéis costuma ser do mesmo dia.
   const [data, setData] = useState(lote.data)
   const [resultado, setResultado] = useState<ResultadoMesa>({})
@@ -67,23 +81,19 @@ export function RegistrarContribuicao({
   // Dois Enter seguidos chegam antes de `pendente` desligar o botão.
   const enviando = useRef(false)
 
-  const focar = (campo: () => HTMLElement | null | undefined) =>
-    requestAnimationFrame(() => campo()?.focus())
-  const focarValor = () =>
-    focar(() => formulario.current?.querySelector<HTMLElement>('[name=valor]'))
-
-  // Só ao abrir: a mesa começa pronta para digitar.
+  // O cursor acompanha a etapa: escolher a pessoa, depois o valor. Num efeito,
+  // porque só aqui o campo certo já existe na tela, por mais lento que seja o
+  // computador. Quem digita sem olhar perderia o que escreveu.
+  const escolhida = pessoa?.id
   useEffect(() => {
-    if (busca.current) busca.current.focus()
-    else formulario.current?.querySelector<HTMLElement>('[name=valor]')?.focus()
-  }, [])
+    if (escolhida) formulario.current?.querySelector<HTMLElement>('[name=valor]')?.focus()
+    else busca.current?.focus()
+  }, [escolhida])
 
   function escolher(nova: ItemDizimista | null) {
     setPessoa(nova)
     setResultado({})
     setUltimo(undefined)
-    if (nova) focarValor()
-    else focar(() => busca.current)
   }
 
   function salvar(confirmado: boolean) {
@@ -112,12 +122,12 @@ export function RegistrarContribuicao({
         return
       }
       envio.current = undefined
+      if (recibo !== 'nao') aoPedirRecibo(pedido.envio, recibo === 'cupom')
       const total = (emCentavos(lerValor(dados.valor) ?? 0) * Number(meses)) / 100
       setUltimo(`Registrado: ${pessoa.nome}, código ${pessoa.codigo}, ${reais(total)}.`)
       setPessoa(null)
       setDados(emBranco)
       setMeses('1')
-      focar(() => busca.current)
       aoConcluir()
     })
   }
@@ -197,6 +207,19 @@ export function RegistrarContribuicao({
                   : undefined
               }
               onChange={(evento) => setMeses(evento.target.value)}
+              onKeyDown={enviarComEnter}
+            />
+            <CampoSelecao
+              rotulo="Recibo"
+              ajuda={recibo === 'cupom' ? 'O cupom vai para a procissão, sem o valor.' : undefined}
+              opcoes={RECIBOS}
+              vazio={null}
+              value={recibo}
+              onChange={(evento) => {
+                const escolha = lerEscolhaRecibo(evento.target.value)
+                setRecibo(escolha)
+                guardarPreferencia(COOKIE_RECIBO, escolha)
+              }}
               onKeyDown={enviarComEnter}
             />
             {lote.origem === 'missa' ? null : (

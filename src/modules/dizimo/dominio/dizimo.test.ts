@@ -12,6 +12,14 @@ import {
   type EstadoDoLote,
   type Registro,
 } from './mesa'
+import {
+  agruparPorEnvio,
+  lerEscolhaRecibo,
+  lerPapel,
+  linhasDoExtrato,
+  nomeDosMeses,
+  type ContribuicaoDaPessoa,
+} from './recibo'
 import { resumirHistorico, type RegistroHistorico } from './historico'
 import { missaSugerida } from './missa'
 
@@ -168,6 +176,7 @@ describe('a mesa', () => {
     estornadoPor: null,
     motivoEstorno: null,
     corrige: false,
+    envio: 'e',
     ...dados,
   })
 
@@ -214,5 +223,47 @@ describe('a mesa', () => {
       'Mudou o horário da missa',
       'Abriu o lote',
     ])
+  })
+})
+
+describe('recibos', () => {
+  const uma: ContribuicaoDaPessoa = {
+    envio: 'a',
+    competencia: '2027-02-01',
+    valor: 0.1,
+    forma: 'pix',
+    data: '2027-01-03',
+    estornada: false,
+  }
+
+  it('vários meses de uma vez são uma linha só; o mês estornado fica à parte', () => {
+    const grupos = agruparPorEnvio([
+      uma,
+      { ...uma, competencia: '2027-01-01', valor: 0.2 },
+      { ...uma, competencia: '2027-03-01', estornada: true },
+      { ...uma, envio: 'b' },
+    ])
+    expect(grupos.map((g) => [g.envio, g.meses.length, g.total, g.estornada])).toEqual([
+      ['a', 2, 0.3, false],
+      ['a', 1, 0.1, true],
+      ['b', 1, 0.1, false],
+    ])
+    expect(nomeDosMeses(grupos[0]!.meses)).toBe('janeiro de 2027 a fevereiro de 2027')
+    expect(nomeDosMeses(grupos[2]!.meses)).toBe('fevereiro de 2027')
+  })
+
+  it('M24: o extrato aponta só a forma que não bateu', () => {
+    const linhas = linhasDoExtrato(
+      { dinheiro: 50, debito: 20, credito: 0, pix: 10 },
+      { dinheiro: 45, debito: 20 },
+    )
+    expect(linhas.map((l) => l.diferenca)).toEqual([-5, null, null, null])
+  })
+
+  it('preferência adulterada no cookie volta ao padrão', () => {
+    expect(lerPapel('a4')).toBe('a4')
+    expect(lerPapel('x')).toBe('bobina')
+    expect(lerEscolhaRecibo('cupom')).toBe('cupom')
+    expect(lerEscolhaRecibo(undefined)).toBe('nao')
   })
 })

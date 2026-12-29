@@ -19,7 +19,7 @@ describe('lerValor', () => {
   )
 
   it('escreve em reais', () => {
-    expect(reais(1234.5)).toBe('R$ 1.234,50')
-    expect(reais(-10)).toBe('-R$ 10,00')
+    expect(reais(1234.5)).toBe('R$\u00a01.234,50')
+    expect(reais(-10)).toBe('-R$\u00a010,00')
   })
 })

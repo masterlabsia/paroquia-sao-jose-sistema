@@ -6,13 +6,13 @@ Todo o projeto — código, comentários, commits, documentos — é em **portug
 
 ## Estado atual: Dias 1 a 3 da Fase 0 feitos
 
-O app Next existe e roda. `npm run verificar:fase` passa: 159 testes unitários e 166 de integração.
+O app Next existe e roda. `npm run verificar:fase` passa: 162 testes unitários e 166 de integração.
 
 Feito: scaffold (Next 16.3.2, React 19, Tailwind **4**), as dez migrations, `seed.sql` com dez contas de desenvolvimento, clients dos dois caminhos, guards, proxy de sessão, os oito manifestos, casca e login com os tokens do design system, ESLint com as seis regras de dependência, as duas suítes de teste, e o `docker-compose.yml` com os três profiles.
 
 Também feito, fora do plano da fase: `/admin/usuarios`, onde a administração pede papel, o pároco aprova ou retira, e cada papel mostra as telas que libera. O acesso continua sendo por **papel**, nunca por módulo avulso. O `0005` carimba autoria e impede retirar o último pároco ou o último admin.
 
-**Dízimo, em construção.** A especificação é `docs/sdd/001-dizimo.md`, e ela supera o PRD nesse módulo (sem envelope nem caderno, sem CPF, código do dizimista como matrícula). Etapa 1 pronta: `0006` a `0008`, `src/modules/{pessoas,dizimo}/dominio` e `tests/rls/dizimo.test.ts`. Etapa 2 pronta: `/dizimo/dizimistas` (lista, busca, inscrição, ficha com histórico) e `npm run importar:dizimistas`, que só grava no banco local. Etapa 3 pronta: `/dizimo/lotes` (a mesa, em dois computadores), `0009` e `/admin/paroquia` (chaves PIX e a chave da Secretaria). Falta dos recibos (etapa 4) em diante. Tela que se atualiza sozinha manda `CABECALHO_AUTOMATICO`: sem ele, a sessão nunca expira por inatividade. Autoria, totais e conteúdo de recibo são sempre montados pelo banco; a tela não os envia. A base real em `docs/base-dados/` nunca entra em teste nem em seed.
+**Dízimo, em construção.** A especificação é `docs/sdd/001-dizimo.md`, e ela supera o PRD nesse módulo (sem envelope nem caderno, sem CPF, código do dizimista como matrícula). Etapa 1 pronta: `0006` a `0008`, `src/modules/{pessoas,dizimo}/dominio` e `tests/rls/dizimo.test.ts`. Etapa 2 pronta: `/dizimo/dizimistas` (lista, busca, inscrição, ficha com histórico) e `npm run importar:dizimistas`, que só grava no banco local. Etapa 3 pronta: `/dizimo/lotes` (a mesa, em dois computadores), `0009` e `/admin/paroquia` (chaves PIX e a chave da Secretaria). Etapa 4 pronta: `/dizimo/recibos/[id]`, impresso por um quadro invisível (`use-recibo.tsx`) sem sair da mesa; reimprimir é sempre 2ª via registrada. Falta do painel (etapa 5) em diante. Tela que se atualiza sozinha manda `CABECALHO_AUTOMATICO`: sem ele, a sessão nunca expira por inatividade. Autoria, totais e conteúdo de recibo são sempre montados pelo banco; a tela não os envia. A base real em `docs/base-dados/` nunca entra em teste nem em seed.
 
 Falta: **Dia 4** (produção — `supabase link`, `db push`, senha do `app_admin` por psql, Vercel) e **Dia 5** (backup rodando de verdade e a restauração registrada em `docs/runbook.md`, que é o critério de saída da fase). Os scripts de ops existem em `ops/` mas nunca foram executados contra dado real.
 

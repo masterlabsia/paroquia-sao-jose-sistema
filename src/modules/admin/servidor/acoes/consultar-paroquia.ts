@@ -21,6 +21,8 @@ export async function consultarParoquia(): Promise<{
       pix: Array.isArray(pix) ? pix.filter((c) => typeof c === 'string') : [],
       whatsapp: typeof whatsapp === 'string' ? whatsapp : '',
       secretariaRegistra: paroquia.secretariaRegistra,
+      reciboCabecalho: paroquia.reciboCabecalho,
+      reciboMensagem: paroquia.reciboMensagem,
     },
     // A chave da Secretaria é só do pároco, e o banco recusa os demais.
     decide: papeis.includes('paroco'),

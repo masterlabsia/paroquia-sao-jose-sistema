@@ -4,6 +4,7 @@ import { DadosParoquia } from '@/modules/admin/cliente/ui/dados-paroquia'
 import {
   mudarChaveDaSecretaria,
   salvarDadosPix,
+  salvarTextosDoRecibo,
 } from '@/modules/admin/servidor/acoes/alterar-paroquia'
 import { consultarParoquia } from '@/modules/admin/servidor/acoes/consultar-paroquia'
 
@@ -15,13 +16,14 @@ export default async function Pagina() {
       <Voltar href="/admin" para="Administração" />
       <CabecalhoPagina
         titulo="Dados da paróquia"
-        descricao="As chaves PIX do dízimo e quem registra o que a Secretaria recebe."
+        descricao="As chaves PIX do dízimo, os textos do recibo e quem registra o que a Secretaria recebe."
       />
       <DadosParoquia
         dados={dados}
         decide={decide}
         aoSalvarPix={salvarDadosPix}
         aoMudarChave={mudarChaveDaSecretaria}
+        aoSalvarRecibo={salvarTextosDoRecibo}
       />
     </div>
   )

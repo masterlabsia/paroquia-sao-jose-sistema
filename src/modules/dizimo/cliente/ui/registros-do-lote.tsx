@@ -19,11 +19,18 @@ export interface RegistrosDoLoteProps {
   registros: Registro[]
   opera: boolean
   aoMexer: (registro: Registro, modo: Correcao) => void
+  aoPedirRecibo: (registro: Registro) => void
 }
 
 const VISIVEIS = 20
 
-export function RegistrosDoLote({ lote, registros, opera, aoMexer }: RegistrosDoLoteProps) {
+export function RegistrosDoLote({
+  lote,
+  registros,
+  opera,
+  aoMexer,
+  aoPedirRecibo,
+}: RegistrosDoLoteProps) {
   const [todos, setTodos] = useState(false)
   if (registros.length === 0) {
     return (
@@ -89,6 +96,15 @@ export function RegistrosDoLote({ lote, registros, opera, aoMexer }: RegistrosDo
                     <span className="flex justify-end max-sm:flex-col">
                       <Botao
                         variante="discreto"
+                        className="px-3"
+                        aria-label={`Recibo da contribuição de ${r.dizimista.nome}`}
+                        onClick={() => aoPedirRecibo(r)}
+                      >
+                        Recibo
+                      </Botao>
+                      <Botao
+                        variante="discreto"
+                        className="px-3"
                         aria-label={`Corrigir a contribuição de ${r.dizimista.nome}`}
                         onClick={() => aoMexer(r, 'corrigir')}
                       >
@@ -96,6 +112,7 @@ export function RegistrosDoLote({ lote, registros, opera, aoMexer }: RegistrosDo
                       </Botao>
                       <Botao
                         variante="discreto"
+                        className="px-3"
                         aria-label={`Estornar a contribuição de ${r.dizimista.nome}`}
                         onClick={() => aoMexer(r, 'estornar')}
                       >

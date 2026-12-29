@@ -15,6 +15,9 @@ export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TE
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('app.origem', 'teste:limpeza', true)`
+      // Antes de tudo: impede inscrição no meio da conta do código, lá embaixo, e
+      // põe em fila duas limpezas ao mesmo tempo. No fim, uma esperava a outra.
+      await tx`lock table public.dizimista in access exclusive mode`
       const pessoas = (
         await tx<{ id: string }[]>`
           select id from public.pessoa where nome like ${prefixo + '%'}`
@@ -35,9 +38,7 @@ export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TE
                  where id = any(${dizimistas}::uuid[])`
       await tx`delete from public.dizimista where id = any(${dizimistas}::uuid[])`
       await tx`delete from public.pessoa where id = any(${pessoas}::uuid[])`
-      // Os testes gastam códigos. Volta para o seguinte ao maior que ficou; a
-      // trava impede que outra inscrição pegue número no meio da conta.
-      await tx`lock table public.dizimista in access exclusive mode`
+      // Os testes gastam códigos. Volta para o seguinte ao maior que ficou.
       const [resto] = await tx<{ proximo: number }[]>`
         select coalesce(max(codigo), 0) + 1 as proximo from public.dizimista`
       await tx.unsafe(

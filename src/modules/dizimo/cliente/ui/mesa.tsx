@@ -25,15 +25,18 @@ import {
   type Registro,
   type ResultadoMesa,
 } from '../../dominio/mesa'
+import type { EscolhaRecibo, PedidoRecibo, ResultadoRecibo } from '../../dominio/recibo'
 import type { BuscarDizimistas } from './busca-dizimista'
 import { CorrigirRegistro, type Correcao } from './corrigir-registro'
 import { CartaoPix } from './dados-pix'
 import { FecharLote } from './fechar-lote'
 import { HistoricoDoLote } from './historico-do-lote'
 import { MudarHorario } from './mudar-horario'
+import { RecibosDoLote, type RecibosDoLoteProps } from './recibos-do-lote'
 import { RegistrarContribuicao } from './registrar-contribuicao'
 import { RegistrosDoLote } from './registros-do-lote'
 import { TotaisDoLote } from './totais-do-lote'
+import { useRecibo } from './use-recibo'
 
 export interface MesaProps {
   inicial: EstadoDoLote
@@ -41,6 +44,8 @@ export interface MesaProps {
   hoje: string
   pix: DadosPix
   escolhido: ItemDizimista | null
+  escolhaRecibo: EscolhaRecibo
+  recibos: Pick<RecibosDoLoteProps, 'papel' | 'podeEntregar' | 'entrega'>
   acoes: {
     buscar: BuscarDizimistas
     registrar: (pedido: PedidoRegistro) => Promise<ResultadoMesa>
@@ -49,6 +54,7 @@ export interface MesaProps {
     fechar: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
     mudarHorario: (lote: string, horario: string) => Promise<ResultadoMesa>
     verHistorico: (id: string) => Promise<EventoHistorico[]>
+    emitirRecibo: (pedido: PedidoRecibo) => Promise<ResultadoRecibo>
   }
 }
 
@@ -115,7 +121,19 @@ function useEstadoDoLote(inicial: EstadoDoLote) {
   return { estado, semConexao, atualizar }
 }
 
-export function Mesa({ inicial, opera, hoje, pix, escolhido, acoes }: MesaProps) {
+export function Mesa({
+  inicial,
+  opera,
+  hoje,
+  pix,
+  escolhido,
+  escolhaRecibo,
+  recibos,
+  acoes,
+}: MesaProps) {
+  const recibo = useRecibo()
+  const emitirDevolucao = (envio: string, cupom: boolean) =>
+    recibo.emitir(() => acoes.emitirRecibo({ modelo: 'devolucao', envio, cupom }))
   const { estado, semConexao, atualizar } = useEstadoDoLote(inicial)
   const [mexendo, setMexendo] = useState<{ registro: Registro; modo: Correcao } | null>(null)
   const [aberta, setAberta] = useState<'fechamento' | 'horario' | null>(null)
@@ -174,19 +192,24 @@ export function Mesa({ inicial, opera, hoje, pix, escolhido, acoes }: MesaProps)
               escolhido={escolhido}
               aoBuscar={acoes.buscar}
               aoRegistrar={acoes.registrar}
+              escolhaRecibo={escolhaRecibo}
+              aoPedirRecibo={emitirDevolucao}
               aoConcluir={() => void atualizar()}
             />
           ) : null}
+          {recibo.saida}
           <RegistrosDoLote
             lote={lote}
             registros={registros}
             opera={opera}
             aoMexer={(registro, modo) => setMexendo({ registro, modo })}
+            aoPedirRecibo={(registro) => emitirDevolucao(registro.envio, false)}
           />
           <HistoricoDoLote id={lote.id} aoVer={acoes.verHistorico} />
         </div>
         <div className="flex flex-col gap-6">
           <TotaisDoLote lote={lote} registros={registros} />
+          <RecibosDoLote lote={lote} {...recibos} aoEmitir={acoes.emitirRecibo} />
           {registra ? <CartaoPix {...pix} /> : null}
         </div>
       </div>

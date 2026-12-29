@@ -52,6 +52,8 @@ export interface Registro {
   motivoEstorno: string | null
   /** Esta entrou no lugar de uma estornada. */
   corrige: boolean
+  /** O mesmo em todos os meses registrados de uma vez. */
+  envio: string
 }
 
 export interface EstadoDoLote {

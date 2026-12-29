@@ -29,11 +29,11 @@ export function Menu(props: MenuProps) {
 
   return (
     <>
-      <div className="sticky top-0 h-screen w-[260px] shrink-0 border-r border-linha max-md:hidden">
+      <div className="sticky top-0 h-screen w-[260px] shrink-0 border-r border-linha max-md:hidden print:hidden">
         <Conteudo {...props} />
       </div>
 
-      <div className="flex items-center justify-between border-b border-linha bg-superficie px-4 py-2 md:hidden">
+      <div className="flex items-center justify-between border-b border-linha bg-superficie px-4 py-2 md:hidden print:hidden">
         <span className="text-subtitulo text-tinta">Paróquia São José</span>
         <Dialog.Root open={aberto} onOpenChange={setAberto}>
           <Dialog.Trigger asChild>

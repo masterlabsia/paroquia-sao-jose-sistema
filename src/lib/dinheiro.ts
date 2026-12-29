@@ -5,7 +5,9 @@ const FORMATO = new Intl.NumberFormat('pt-BR', {
 
 /** 1234.5 → "1.234,50", sem o "R$": quem o escreve é `Valor` ou `reais`. */
 export const numeroBr = (valor: number) => FORMATO.format(valor)
-export const reais = (valor: number) => `${valor < 0 ? '-' : ''}R$ ${numeroBr(Math.abs(valor))}`
+// Espaço que não quebra: o "R$" não fica sozinho no fim da linha.
+export const reais = (valor: number) =>
+  `${valor < 0 ? '-' : ''}R$\u00a0${numeroBr(Math.abs(valor))}`
 
 const MAXIMO = 1_000_000
 

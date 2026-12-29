@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 
 import { exigirPapel } from '@/lib/auth/guards'
@@ -11,9 +12,11 @@ import { competenciaDe, somarMeses } from '../../dominio/competencia'
 import { somarDias } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
 import { missaSugerida } from '../../dominio/missa'
+import { COOKIE_PAPEL, COOKIE_RECIBO, lerEscolhaRecibo, lerPapel } from '../../dominio/recibo'
 import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarDizimista } from '../dados/dizimistas'
 import { buscarDadosPix, buscarEstado, buscarResumos } from '../dados/lotes'
+import { buscarOriginal } from '../dados/recibos'
 import { LEEM_CADASTRO, LEEM_LOTES, OPERAM_LOTES } from '../papeis'
 
 // Leitura para RSC e rota, sem 'use server': com a diretiva viraria endpoint público.
@@ -63,6 +66,7 @@ export async function consultarMesa(id: string, dizimistaId: unknown) {
 
   const { abertoPorId, ...inicial } = estado
   const eu = await obterUsuario()
+  const jarra = await cookies()
   const opera = acesso.pastoral || (acesso.secretaria && abertoPorId === eu!.id)
   // M20: quem acabou de ser inscrito volta já escolhido.
   const escolhido = opera && ehUuid(dizimistaId) ? await buscarDizimista(dizimistaId) : null
@@ -71,6 +75,13 @@ export async function consultarMesa(id: string, dizimistaId: unknown) {
     opera,
     hoje: hojeNaParoquia(),
     pix: await buscarDadosPix(),
+    escolhaRecibo: lerEscolhaRecibo(jarra.get(COOKIE_RECIBO)?.value),
+    recibos: {
+      papel: lerPapel(jarra.get(COOKIE_PAPEL)?.value),
+      podeEntregar: opera || papeis.includes('tesouraria'),
+      // Para quem não pode ver a entrega, a RLS devolve vazio.
+      entrega: await buscarOriginal({ modelo: 'entrega_especie', lote: id }),
+    },
     escolhido: escolhido && {
       id: escolhido.id,
       codigo: escolhido.codigo,

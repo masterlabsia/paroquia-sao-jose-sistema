@@ -8,6 +8,8 @@ import { Campo } from '@/componentes/campo'
 import { Cartao } from '@/componentes/cartao'
 
 import {
+  LIMITE_CABECALHO,
+  LIMITE_MENSAGEM,
   LIMITE_PIX,
   LIMITE_WHATSAPP,
   type DadosDaParoquia,
@@ -20,6 +22,7 @@ export interface DadosParoquiaProps {
   decide: boolean
   aoSalvarPix: (chaves: string[], whatsapp: string) => Promise<ResultadoParoquia>
   aoMudarChave: (ligada: boolean) => Promise<ResultadoParoquia>
+  aoSalvarRecibo: (cabecalho: string, mensagem: string) => Promise<ResultadoParoquia>
 }
 
 function useSalvar() {
@@ -41,7 +44,14 @@ function useSalvar() {
   return { salvar, pendente, aviso }
 }
 
-export function DadosParoquia({ dados, decide, aoSalvarPix, aoMudarChave }: DadosParoquiaProps) {
+export function DadosParoquia({
+  dados,
+  decide,
+  aoSalvarPix,
+  aoMudarChave,
+  aoSalvarRecibo,
+}: DadosParoquiaProps) {
+  const recibo = useSalvar()
   const pix = useSalvar()
   const chave = useSalvar()
   const ligada = dados.secretariaRegistra
@@ -92,6 +102,52 @@ export function DadosParoquia({ dados, decide, aoSalvarPix, aoMudarChave }: Dado
           {pix.aviso}
           <Botao type="submit" disabled={pix.pendente} className="self-start">
             {pix.pendente ? 'Salvando…' : 'Salvar dados do PIX'}
+          </Botao>
+        </form>
+      </Cartao>
+
+      <Cartao>
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(evento) => {
+            evento.preventDefault()
+            const formulario = new FormData(evento.currentTarget)
+            const ler = (campo: string) => String(formulario.get(campo) ?? '')
+            recibo.salvar(() => aoSalvarRecibo(ler('cabecalho'), ler('mensagem')))
+          }}
+        >
+          <div>
+            <h2 className="text-subtitulo text-tinta">Textos do recibo</h2>
+            <p className="mt-1 text-apoio text-tinta-fraca">
+              Valem para os próximos recibos. Os que já saíram ficam como estão.
+            </p>
+          </div>
+          <Campo
+            rotulo="Abaixo do nome da paróquia"
+            opcional
+            name="cabecalho"
+            maxLength={LIMITE_CABECALHO}
+            autoComplete="off"
+            ajuda="Exemplo: o endereço e o telefone da Secretaria."
+            defaultValue={dados.reciboCabecalho}
+          />
+          <Campo
+            rotulo="Mensagem no fim"
+            opcional
+            name="mensagem"
+            maxLength={LIMITE_MENSAGEM}
+            autoComplete="off"
+            ajuda="Exemplo: um versículo ou um agradecimento."
+            defaultValue={dados.reciboMensagem}
+          />
+          {recibo.aviso}
+          <Botao
+            type="submit"
+            variante="secundario"
+            disabled={recibo.pendente}
+            className="self-start"
+          >
+            {recibo.pendente ? 'Salvando…' : 'Salvar textos do recibo'}
           </Botao>
         </form>
       </Cartao>

@@ -121,6 +121,7 @@ export async function buscarEstado(
         estornadoPor: c.estornado_por && nomeDe(c.estornado_por),
         motivoEstorno: c.motivo_estorno,
         corrige: c.substitui_id !== null,
+        envio: c.envio_id,
       }
     }),
   }

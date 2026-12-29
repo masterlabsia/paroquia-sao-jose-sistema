@@ -4,7 +4,9 @@ import { exigirPapel } from '@/lib/auth/guards'
 import { ehUuid } from '@/lib/uuid'
 
 import { resumirHistorico } from '../../dominio/historico'
+import { agruparPorEnvio } from '../../dominio/recibo'
 import { buscarDizimista, buscarHistorico, buscarPagina } from '../dados/dizimistas'
+import { buscarContribuicoesDaPessoa } from '../dados/recibos'
 import { ESCREVEM_CADASTRO, escreveCadastro, LEEM_CADASTRO } from '../papeis'
 
 // Leitura para RSC, sem 'use server': com a diretiva viraria endpoint público.
@@ -17,9 +19,23 @@ export async function consultarDizimistas() {
 export async function consultarFicha(id: string) {
   const papeis = await exigirPapel(...LEEM_CADASTRO)
   if (!ehUuid(id)) return null
-  const [dizimista, historico] = await Promise.all([buscarDizimista(id), buscarHistorico(id)])
+  // A Secretaria não vê se alguém contribuiu, nem com a chave ligada (SDD, seção 7).
+  const veContribuicoes = (['pastoral_dizimo', 'paroco', 'admin'] as const).some((papel) =>
+    papeis.includes(papel),
+  )
+  const [dizimista, historico, contribuicoes] = await Promise.all([
+    buscarDizimista(id),
+    buscarHistorico(id),
+    veContribuicoes ? buscarContribuicoesDaPessoa(id) : null,
+  ])
   if (!dizimista) return null
-  return { dizimista, historico: resumirHistorico(historico), escreve: escreveCadastro(papeis) }
+  return {
+    dizimista,
+    historico: resumirHistorico(historico),
+    escreve: escreveCadastro(papeis),
+    contribuicoes: contribuicoes && agruparPorEnvio(contribuicoes),
+    emiteRecibo: papeis.includes('pastoral_dizimo'),
+  }
 }
 
 export async function consultarParaEditar(id: string) {

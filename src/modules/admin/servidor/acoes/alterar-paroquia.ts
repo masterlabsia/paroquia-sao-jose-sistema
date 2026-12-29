@@ -5,7 +5,13 @@ import { revalidatePath } from 'next/cache'
 import { exigirPapel } from '@/lib/auth/guards'
 import { criarClienteServidor } from '@/lib/supabase/server'
 
-import { LIMITE_PIX, LIMITE_WHATSAPP, type ResultadoParoquia } from '../../dominio/paroquia'
+import {
+  LIMITE_CABECALHO,
+  LIMITE_MENSAGEM,
+  LIMITE_PIX,
+  LIMITE_WHATSAPP,
+  type ResultadoParoquia,
+} from '../../dominio/paroquia'
 import { buscarParoquia } from '../dados/paroquia'
 
 const FALHOU: ResultadoParoquia = {
@@ -38,6 +44,31 @@ export async function salvarDadosPix(
     return FALHOU
   }
   revalidatePath('/', 'layout')
+  return {}
+}
+
+/** Vale para os próximos: recibo já emitido fica como saiu. */
+export async function salvarTextosDoRecibo(
+  cabecalho: string,
+  mensagem: string,
+): Promise<ResultadoParoquia> {
+  await exigirPapel('paroco', 'admin')
+  const paroquia = await buscarParoquia()
+  if (!paroquia) return FALHOU
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase
+    .from('paroquia')
+    .update({
+      recibo_cabecalho: texto(cabecalho, LIMITE_CABECALHO) || null,
+      recibo_mensagem: texto(mensagem, LIMITE_MENSAGEM) || null,
+    })
+    .eq('id', paroquia.id)
+    .select('id')
+  if (error || data.length === 0) {
+    console.error('salvar-textos-recibo:', error?.code)
+    return FALHOU
+  }
+  revalidatePath('/admin/paroquia')
   return {}
 }
 

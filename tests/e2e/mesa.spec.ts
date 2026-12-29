@@ -1,36 +1,15 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { limparDizimo } from '../setup/limpeza-dizimo'
 import { CONTA_DO_PAPEL } from '../setup/matriz-rbac'
-import { menu, preencherLogin } from './apoio'
+import { abrirLote as abrir, entrar } from './apoio'
 
 const PREFIXO = 'Teste Mesa'
 const NOME = `${PREFIXO} Joaquim ${Date.now()}`
 // Domingo de 2002: longe de qualquer lote de quem desenvolve.
 const DOMINGO = '2002-02-03'
 const lotes: string[] = []
-
-async function entrar(browser: Browser, email: string) {
-  const page = await (await browser.newContext()).newPage()
-  await page.goto('/login')
-  await preencherLogin(page, email)
-  await expect(menu(page)).toBeVisible()
-  return page
-}
-
-async function abrirLote(page: Page, horario: string) {
-  await page.goto('/dizimo/lotes/novo')
-  // De novo até as missas do domingo aparecerem: a lista só acompanha a data
-  // depois de o React assumir a página.
-  await expect(async () => {
-    await page.getByLabel('Data da missa').fill('')
-    await page.getByLabel('Data da missa').fill(DOMINGO)
-    await page.getByLabel('Horário', { exact: true }).selectOption(horario, { timeout: 1000 })
-  }).toPass()
-  await page.getByRole('button', { name: 'Abrir lote' }).click()
-  await page.waitForURL(/\/dizimo\/lotes\/[0-9a-f-]{36}$/)
-  return page.url().split('/').at(-1)!
-}
+const abrirLote = (page: Page, horario: string) => abrir(page, DOMINGO, horario)
 
 test.beforeAll(async () => {
   const { config } = await import('dotenv')
@@ -66,7 +45,7 @@ test('plantão em dois computadores, do lote aberto ao fechado', async ({ browse
   await mesa1.keyboard.press('Tab')
   await mesa1.keyboard.type('DH')
   await mesa1.keyboard.press('Enter')
-  await expect(mesa1.getByText(/^Registrado: .*R\$ 50,00\.$/)).toBeVisible()
+  await expect(mesa1.getByText(/^Registrado: .*R\$\s50,00\.$/)).toBeVisible()
   await expect(mesa1.getByLabel('Nome ou código')).toBeFocused()
 
   // N01: aparece no outro sem recarregar.

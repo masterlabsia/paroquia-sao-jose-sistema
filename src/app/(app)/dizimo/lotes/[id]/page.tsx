@@ -2,6 +2,7 @@ import { Voltar } from '@/componentes/voltar'
 import { Mesa } from '@/modules/dizimo/cliente/ui/mesa'
 import { buscarDizimistas } from '@/modules/dizimo/servidor/acoes/buscar-dizimistas'
 import { consultarMesa } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
+import { emitirRecibo } from '@/modules/dizimo/servidor/acoes/emitir-recibo'
 import {
   corrigirContribuicao,
   estornarContribuicao,
@@ -30,6 +31,7 @@ export default async function Pagina({ params, searchParams }: PageProps<'/dizim
           fechar: fecharLote,
           mudarHorario,
           verHistorico: verHistoricoDoLote,
+          emitirRecibo,
         }}
       />
     </div>

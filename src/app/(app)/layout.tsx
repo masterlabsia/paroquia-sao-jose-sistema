@@ -17,7 +17,7 @@ export default async function LayoutApp({ children }: LayoutProps<'/'>) {
   const principal = papelPrincipal(papeis)
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="flex min-h-screen flex-col md:flex-row print:block print:min-h-0">
       <Menu
         grupos={menuPorGrupo(MODULOS, papeis)}
         nome={nome}
@@ -26,7 +26,7 @@ export default async function LayoutApp({ children }: LayoutProps<'/'>) {
         aoSair={sair}
         aoAlternarTema={alternarTema}
       />
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-8">
+      <main className="min-w-0 flex-1 px-4 py-6 md:px-8 print:p-0">
         <div className="mx-auto w-full max-w-[1200px]">{children}</div>
       </main>
     </div>

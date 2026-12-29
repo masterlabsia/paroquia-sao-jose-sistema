@@ -179,6 +179,27 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Papel é branco com tinta preta nos dois temas. Térmica não tem cinza: o que
+     não for preto sai falhado. */
+  .folha-recibo {
+    color-scheme: light;
+    --color-tinta: #000000;
+    --color-tinta-fraca: #000000;
+    --color-linha: #000000;
+    background-color: #ffffff;
+    color: #000000;
+  }
+
+  @media print {
+    /* Altura mínima de tela viraria papel em branco saindo da bobina. */
+    html,
+    body {
+      height: auto !important;
+      min-height: 0 !important;
+      background-color: #ffffff;
+    }
+  }
+
   /* `prefers-reduced-motion` respeitado — piso de acessibilidade. */
   @media (prefers-reduced-motion: reduce) {
     *,
