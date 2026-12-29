@@ -1,0 +1,600 @@
+import { randomUUID } from 'node:crypto'
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import postgres from 'postgres'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import type { PapelSistema } from '@/lib/auth/papeis'
+import { adminQuery_resumoDizimo } from '@/lib/db/admin/consultas'
+
+import { clienteDoPapel } from '../setup/clientes'
+import { limparDizimo, PREFIXO_TESTE } from '../setup/limpeza-dizimo'
+import { TODOS_OS_PAPEIS } from '../setup/matriz-rbac'
+
+// SDD 001. Os lotes ficam em 2001, longe de qualquer dado de quem desenvolve, e
+// são apagados no fim.
+
+const lotes: string[] = []
+const c = {} as Record<PapelSistema, SupabaseClient>
+let sequencia = 0
+
+const nome = (sufixo: string) => `${PREFIXO_TESTE} ${sufixo}`
+
+async function inscrever(dados: Record<string, unknown> = {}, quem = c.pastoral_dizimo) {
+  const { data, error } = await quem.rpc('inscrever_dizimista', {
+    p_dados: { nome: nome('José'), telefone: '21988880000', ...dados },
+  })
+  if (error) throw error
+  return data[0] as { id: string; codigo: number }
+}
+
+async function abrirLote(origem = 'missa', quem = c.pastoral_dizimo) {
+  const dia = ++sequencia
+  const { data, error } = await quem
+    .from('lote_lancamento')
+    .insert({
+      origem,
+      data: new Date(Date.UTC(2001, 0, dia)).toISOString().slice(0, 10),
+      horario: origem === 'missa' ? '09:00' : null,
+    })
+    .select()
+    .single()
+  if (error) throw error
+  lotes.push(data.id)
+  return data as { id: string; data: string; aberto_por: string }
+}
+
+const registrar = (
+  lote: string,
+  dizimista: string,
+  dados: Record<string, unknown> = {},
+  quem = c.pastoral_dizimo,
+) =>
+  quem
+    .from('contribuicao')
+    .insert({
+      lote_id: lote,
+      dizimista_id: dizimista,
+      competencia: '2001-01-01',
+      valor: 100,
+      forma: 'dinheiro',
+      data_pagamento: '2001-01-07',
+      envio_id: randomUUID(),
+      ...dados,
+    })
+    .select()
+    .single()
+
+const fechar = (lote: string, dados: Record<string, unknown> = {}, quem = c.pastoral_dizimo) =>
+  quem.rpc('fechar_lote', { p_lote: lote, ...dados })
+
+const chave = (quem: SupabaseClient, ligada: boolean) =>
+  quem
+    .from('paroquia')
+    .update({ secretaria_registra_dizimo: ligada })
+    .not('id', 'is', null)
+    .select('secretaria_registra_dizimo')
+
+beforeAll(async () => {
+  for (const papel of TODOS_OS_PAPEIS) c[papel] = await clienteDoPapel(papel)
+  await limparDizimo([])
+})
+afterAll(() => limparDizimo(lotes))
+
+describe('M13 a M17: inscrição', () => {
+  it('salva só com nome e telefone, e recusa sem um dos dois', async () => {
+    const { codigo } = await inscrever()
+    expect(codigo).toBeGreaterThan(0)
+    await expect(inscrever({ telefone: ' ' })).rejects.toMatchObject({ code: '23502' })
+    await expect(inscrever({ nome: '' })).rejects.toBeTruthy()
+  })
+
+  it('duas mesas ao mesmo tempo nunca geram o mesmo código', async () => {
+    const feitos = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => inscrever({}, i % 2 ? c.pastoral_dizimo : c.secretaria)),
+    )
+    expect(new Set(feitos.map((d) => d.codigo)).size).toBe(12)
+  })
+
+  it('só Pastoral e Secretaria inscrevem', async () => {
+    for (const papel of TODOS_OS_PAPEIS) {
+      if (papel === 'pastoral_dizimo' || papel === 'secretaria') continue
+      await expect(inscrever({}, c[papel]), papel).rejects.toMatchObject({ code: '42501' })
+    }
+  })
+
+  it('ninguém escreve direto nas tabelas nem escolhe o código', async () => {
+    const { id } = await inscrever()
+    const direto = (dados: object) => c.pastoral_dizimo.from('dizimista').update(dados).eq('id', id)
+    expect((await direto({ mirim: true })).error?.code).toBe('42501')
+    // Coluna `generated always`: recusada antes mesmo do privilégio.
+    expect((await direto({ codigo: 1 })).error?.code).toBe('428C9')
+    const interna = await c.pastoral_dizimo.rpc('gravar_dizimista', { p_id: id, p_dados: {} })
+    expect(interna.error).not.toBeNull()
+  })
+
+  it('grava só o que veio, limpa vazio e recusa campo desconhecido', async () => {
+    const { id } = await inscrever({ email: 'a@b.co', endereco: { bairro: 'Taquara', cep: '' } })
+    const gravar = (p_dados: object) =>
+      c.pastoral_dizimo.rpc('atualizar_dizimista', { p_id: id, p_dados })
+    const ler = async () =>
+      (await c.pastoral_dizimo.from('dizimista').select('*, pessoa(*)').eq('id', id).single()).data
+
+    expect((await gravar({ nascimento_dia: 29, nascimento_mes: 2 })).error).toBeNull()
+    let atual = await ler()
+    expect(atual.pessoa).toMatchObject({
+      email: 'a@b.co',
+      endereco: { bairro: 'Taquara' },
+      nascimento_dia: 29,
+      nascimento_ano: null,
+    })
+
+    expect((await gravar({ email: '' })).error).toBeNull()
+    atual = await ler()
+    expect(atual.pessoa.email).toBeNull()
+
+    expect((await gravar({ cpf: '1' })).error?.code).toBe('22023')
+    expect((await gravar({ endereco: { cpf: '1' } })).error?.code).toBe('23514')
+    expect((await gravar({ telefone: null })).error?.code).toBe('23502')
+    expect((await gravar({ nascimento_dia: 31, nascimento_mes: 2 })).error).not.toBeNull()
+    expect((await gravar({ nascimento_mes: null })).error).not.toBeNull()
+  })
+
+  it('mirim guarda o responsável, e deixar de ser mirim apaga', async () => {
+    const { id } = await inscrever({ mirim: true, responsavel_nome: 'Ana' })
+    const ler = async () =>
+      (await c.secretaria.from('dizimista').select().eq('id', id).single()).data
+    expect(await ler()).toMatchObject({ mirim: true, responsavel_nome: 'Ana' })
+    await c.secretaria.rpc('atualizar_dizimista', { p_id: id, p_dados: { mirim: false } })
+    expect(await ler()).toMatchObject({ mirim: false, responsavel_nome: null })
+  })
+
+  it('M16: o aviso de privacidade é carimbado pelo banco', async () => {
+    const { id } = await inscrever({ aviso_versao: '1' })
+    const { data } = await c.pastoral_dizimo
+      .from('dizimista')
+      .select('pessoa(aviso_em, aviso_por)')
+      .eq('id', id)
+      .single()
+    const { data: eu } = await c.pastoral_dizimo.auth.getUser()
+    expect(data!.pessoa).toMatchObject({ aviso_por: eu.user!.id })
+  })
+
+  it('M09: busca sem acento', async () => {
+    await inscrever({ nome: nome('Conceição') })
+    const { data } = await c.pastoral_dizimo
+      .from('pessoa')
+      .select('nome')
+      .like('nome_busca', '%automatizado conceicao%')
+    expect(data).toHaveLength(1)
+  })
+})
+
+describe('quem vê o quê, com dado na tabela', () => {
+  let lote: string
+  let dizimista: string
+
+  beforeAll(async () => {
+    dizimista = (await inscrever({ nome: nome('Visível') })).id
+    lote = (await abrirLote()).id
+    expect((await registrar(lote, dizimista)).error).toBeNull()
+  })
+
+  const contar = async (papel: PapelSistema, tabela: string, coluna: string, valor: string) =>
+    ((await c[papel].from(tabela).select('id').eq(coluna, valor)).data ?? []).length
+
+  for (const papel of TODOS_OS_PAPEIS) {
+    const veCadastro = ['paroco', 'admin', 'secretaria', 'pastoral_dizimo'].includes(papel)
+    const veValores = ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'].includes(papel)
+
+    it(`${papel}: cadastro ${veCadastro ? 'sim' : 'não'}, valores ${veValores ? 'sim' : 'não'}`, async () => {
+      expect(await contar(papel, 'dizimista', 'id', dizimista)).toBe(veCadastro ? 1 : 0)
+      const { data } = await c[papel].from('pessoa').select('id').eq('nome', nome('Visível'))
+      expect(data ?? []).toHaveLength(veCadastro ? 1 : 0)
+      expect(await contar(papel, 'lote_lancamento', 'id', lote)).toBe(veValores ? 1 : 0)
+      expect(await contar(papel, 'contribuicao', 'lote_id', lote)).toBe(veValores ? 1 : 0)
+    })
+  }
+
+  it('Tesouraria lê só código e nome', async () => {
+    const { data } = await c.tesouraria.rpc('dizimistas_basico')
+    const linha = data.find((d: { id: string }) => d.id === dizimista)
+    expect(Object.keys(linha).sort()).toEqual(['codigo', 'id', 'nome'])
+    expect((await c.secretaria.rpc('dizimistas_basico')).data).toEqual([])
+    expect((await c.conselho_economico.rpc('dizimistas_basico')).data).toEqual([])
+  })
+
+  it('só a Pastoral abre lote e registra', async () => {
+    for (const papel of TODOS_OS_PAPEIS.filter((p) => p !== 'pastoral_dizimo')) {
+      await expect(abrirLote('missa', c[papel]), papel).rejects.toMatchObject({ code: '42501' })
+      expect((await registrar(lote, dizimista, {}, c[papel])).error, papel).not.toBeNull()
+    }
+  })
+
+  it('o Conselho lê a auditoria sem identificar o fiel', async () => {
+    const { data } = await c.conselho_economico
+      .from('audit_log')
+      .select()
+      .in('entidade', ['pessoa', 'dizimista', 'contribuicao'])
+      .order('id', { ascending: false })
+      .limit(200)
+    expect(data!.length).toBeGreaterThan(0)
+    const texto = JSON.stringify(data)
+    expect(texto).not.toContain(PREFIXO_TESTE)
+    expect(texto).not.toContain('21988880000')
+    expect(texto.toLowerCase()).not.toContain('automatizado')
+    for (const linha of data!.filter((l) => l.entidade === 'dizimista')) {
+      expect(linha.payload_diff ?? {}).not.toHaveProperty('codigo')
+    }
+  })
+
+  it('o Conselho recebe só totais por mês, e a consulta fica registrada', async () => {
+    const { data: eu } = await c.conselho_economico.auth.getUser()
+    const linhas = await adminQuery_resumoDizimo(eu.user!.id, 2001)
+    expect(linhas.length).toBeGreaterThan(0)
+    expect(Object.keys(linhas[0]!).sort()).toEqual(['competencia', 'contribuintes', 'total'])
+    const { data } = await c.conselho_economico
+      .from('audit_log')
+      .select('ator_id')
+      .eq('ator_origem', 'app:resumo-dizimo')
+      .limit(1)
+    expect(data).toEqual([{ ator_id: eu.user!.id }])
+  })
+})
+
+describe('o lote e as contribuições', () => {
+  let dizimista: string
+  beforeAll(async () => {
+    dizimista = (await inscrever()).id
+  })
+
+  it('M11: a autoria vem da sessão, e não se escolhe', async () => {
+    const lote = await abrirLote()
+    const { data: eu } = await c.pastoral_dizimo.auth.getUser()
+    const feito = await registrar(lote.id, dizimista)
+    expect(feito.data.lancado_por).toBe(eu.user!.id)
+    const { data: outro } = await c.admin.auth.getUser()
+    const forjado = await registrar(lote.id, dizimista, { lancado_por: outro.user!.id })
+    expect(forjado.error?.code).toBe('42501')
+  })
+
+  it('uma missa, um lote', async () => {
+    const lote = await abrirLote()
+    const repetido = await c.pastoral_dizimo
+      .from('lote_lancamento')
+      .insert({ origem: 'missa', data: lote.data, horario: '09:00' })
+    expect(repetido.error?.code).toBe('23505')
+  })
+
+  it('N04: o mesmo envio não grava duas vezes, mas aceita vários meses', async () => {
+    const lote = await abrirLote()
+    const envio_id = randomUUID()
+    const [a, b] = await Promise.all([
+      registrar(lote.id, dizimista, { envio_id }),
+      registrar(lote.id, dizimista, { envio_id }),
+    ])
+    expect([a.error?.code, b.error?.code].filter(Boolean)).toEqual(['23505'])
+    const outroMes = await registrar(lote.id, dizimista, { envio_id, competencia: '2001-02-01' })
+    expect(outroMes.error).toBeNull()
+  })
+
+  it('recusa valor zero, competência fora do dia 1 e data futura', async () => {
+    const lote = await abrirLote()
+    for (const errado of [
+      { valor: 0 },
+      { competencia: '2001-01-02' },
+      { data_pagamento: '2099-01-01' },
+    ]) {
+      expect((await registrar(lote.id, dizimista, errado)).error?.code).toBe('23514')
+    }
+  })
+
+  it('contribuição não se altera nem se apaga; estorna uma vez', async () => {
+    const lote = await abrirLote()
+    const { data: feita } = await registrar(lote.id, dizimista)
+    const alvo = () => c.pastoral_dizimo.from('contribuicao')
+    expect((await alvo().update({ valor: 1 }).eq('id', feita.id)).error?.code).toBe('42501')
+    expect((await alvo().delete().eq('id', feita.id)).error?.code).toBe('42501')
+    expect((await alvo().update({ motivo_estorno: 'curto' }).eq('id', feita.id)).error?.code).toBe(
+      '23514',
+    )
+    const estornar = () =>
+      alvo().update({ motivo_estorno: 'valor digitado errado' }).eq('id', feita.id)
+    expect((await estornar()).error).toBeNull()
+    expect((await estornar()).error?.code).toBe('PS004')
+  })
+
+  it('M24: bateu fecha; não bateu pede justificativa; fechado não muda', async () => {
+    const certo = await abrirLote()
+    await registrar(certo.id, dizimista)
+    await registrar(certo.id, dizimista, { forma: 'debito', valor: 50 })
+    expect((await fechar(certo.id)).error?.code).toBe('23514')
+    expect((await fechar(certo.id, { p_dinheiro: 100 })).data).toBe('fechado')
+    expect((await registrar(certo.id, dizimista)).error?.code).toBe('PS003')
+    expect((await fechar(certo.id, { p_dinheiro: 1 })).error?.code).toBe('PS003')
+
+    const errado = await abrirLote()
+    await registrar(errado.id, dizimista)
+    expect((await fechar(errado.id, { p_dinheiro: 90 })).error?.code).toBe('PS002')
+    const justificado = { p_dinheiro: 90, p_justificativa: 'faltou uma nota de dez' }
+    expect((await fechar(errado.id, justificado)).data).toBe('divergente')
+  })
+
+  it('quem chama não decide que um lote com diferença está "fechado"', async () => {
+    const lote = await abrirLote()
+    await registrar(lote.id, dizimista)
+    const forcado = await c.pastoral_dizimo
+      .from('lote_lancamento')
+      .update({ status: 'fechado', contado_dinheiro: 5 })
+      .eq('id', lote.id)
+    expect(forcado.error?.code).toBe('PS002')
+  })
+
+  it('N01: ninguém registra no meio do fechamento', async () => {
+    const lote = await abrirLote()
+    const resultados = await Promise.all([
+      ...Array.from({ length: 10 }, () => registrar(lote.id, dizimista, { valor: 10 })),
+      fechar(lote.id, { p_dinheiro: 0, p_justificativa: 'fechamento concorrente' }),
+      ...Array.from({ length: 10 }, () => registrar(lote.id, dizimista, { valor: 10 })),
+    ])
+    const { data: final } = await c.pastoral_dizimo
+      .from('lote_lancamento')
+      .select('fechado_em, status')
+      .eq('id', lote.id)
+      .single()
+    const { data: linhas } = await c.pastoral_dizimo
+      .from('contribuicao')
+      .select('id')
+      .eq('lote_id', lote.id)
+    // O que foi aceito está lá; o recusado foi por lote fechado; e a situação
+    // corresponde às linhas, não a um retrato velho delas.
+    const recusas = resultados.filter((r) => r.error).map((r) => r.error!.code)
+    expect(new Set(recusas).size === 0 || recusas.every((x) => x === 'PS003')).toBe(true)
+    expect(linhas).toHaveLength(20 - recusas.length)
+    expect(final!.status).toBe(linhas!.length === 0 ? 'fechado' : 'divergente')
+  })
+
+  it('N01: o fechamento espera o registro em andamento e o inclui na soma', async () => {
+    const lote = await abrirLote()
+    const { data: eu } = await c.pastoral_dizimo.auth.getUser()
+    const claims = JSON.stringify({ sub: eu.user!.id, role: 'authenticated' })
+    const conexao = () => postgres(process.env.DATABASE_URL_INTROSPECCAO!, { max: 1 })
+    const [mesa1, mesa2] = [conexao(), conexao()]
+    const entrar = async (tx: postgres.TransactionSql) => {
+      await tx`select set_config('request.jwt.claims', ${claims}, true)`
+      await tx`set local role authenticated`
+    }
+    try {
+      let fechamento: Promise<string> | undefined
+      let terminou = false
+      await mesa1.begin(async (tx) => {
+        await entrar(tx)
+        await tx`insert into public.contribuicao
+          (lote_id, dizimista_id, competencia, valor, forma, data_pagamento, envio_id)
+          values (${lote.id}, ${dizimista}, '2001-01-01', 10, 'dinheiro', '2001-01-07', gen_random_uuid())`
+
+        // A mesa 2 fecha antes de a mesa 1 confirmar. Se não esperasse, somaria
+        // zero contra 10 contados e recusaria com PS002.
+        fechamento = mesa2.begin(async (tx2) => {
+          await entrar(tx2)
+          const [linha] = await tx2`select public.fechar_lote(${lote.id}, 10) as situacao`
+          terminou = true
+          return linha!.situacao as string
+        })
+        await new Promise((r) => setTimeout(r, 400))
+        expect(terminou).toBe(false)
+      })
+      expect(await fechamento).toBe('fechado')
+    } finally {
+      await Promise.all([mesa1.end(), mesa2.end()])
+    }
+  })
+
+  it('correção estorna e registra junto, mesmo em lote fechado', async () => {
+    const lote = await abrirLote()
+    const { data: feita } = await registrar(lote.id, dizimista)
+    await fechar(lote.id, { p_dinheiro: 100 })
+    const corrigir = (p_valor: number) =>
+      c.pastoral_dizimo.rpc('corrigir_contribuicao', {
+        p_contribuicao: feita.id,
+        p_motivo: 'era para outra pessoa',
+        p_envio: randomUUID(),
+        p_dizimista: dizimista,
+        p_competencia: '2001-01-01',
+        p_valor,
+        p_forma: 'dinheiro',
+      })
+    // O novo registro falha: o estorno não pode ficar sozinho.
+    expect((await corrigir(0)).error?.code).toBe('23514')
+    const antes = await c.pastoral_dizimo
+      .from('contribuicao')
+      .select('estornado_em')
+      .eq('id', feita.id)
+      .single()
+    expect(antes.data!.estornado_em).toBeNull()
+
+    const { data: nova, error } = await corrigir(100)
+    expect(error).toBeNull()
+    const { data } = await c.pastoral_dizimo.from('contribuicao').select().eq('id', nova).single()
+    expect(data.substitui_id).toBe(feita.id)
+  })
+
+  it('M32: lote de PIX direto só recebe PIX e fecha sem contar dinheiro', async () => {
+    const lote = await abrirLote('pix_direto')
+    expect((await registrar(lote.id, dizimista)).error?.code).toBe('23514')
+    expect((await registrar(lote.id, dizimista, { forma: 'pix' })).error).toBeNull()
+    expect((await fechar(lote.id)).data).toBe('fechado')
+  })
+})
+
+describe('M30: a chave da Secretaria', () => {
+  let dizimista: string
+  beforeAll(async () => {
+    dizimista = (await inscrever()).id
+  })
+
+  it('só o pároco vira; administração e Secretaria não', async () => {
+    expect((await chave(c.admin, true)).error?.code).toBe('42501')
+    expect((await chave(c.secretaria, true)).data ?? []).toEqual([])
+    expect((await chave(c.paroco, true)).data).toEqual([{ secretaria_registra_dizimo: true }])
+    expect((await chave(c.paroco, false)).error).toBeNull()
+  })
+
+  it('desligada: o banco recusa. Ligada: registra e vê só os próprios lotes', async () => {
+    await expect(abrirLote('secretaria', c.secretaria)).rejects.toMatchObject({ code: '42501' })
+
+    await chave(c.paroco, true)
+    const daPastoral = await abrirLote()
+    await registrar(daPastoral.id, dizimista)
+    const dela = await abrirLote('secretaria', c.secretaria)
+    expect((await registrar(dela.id, dizimista, {}, c.secretaria)).error).toBeNull()
+    expect((await registrar(daPastoral.id, dizimista, {}, c.secretaria)).error).not.toBeNull()
+    await expect(abrirLote('missa', c.secretaria)).rejects.toMatchObject({ code: '42501' })
+
+    const vistos = await c.secretaria.from('lote_lancamento').select('id')
+    expect(vistos.data).toEqual([{ id: dela.id }])
+    const contribuicoes = await c.secretaria.from('contribuicao').select('lote_id')
+    expect(contribuicoes.data).toEqual([{ lote_id: dela.id }])
+    expect((await fechar(dela.id, { p_dinheiro: 100 }, c.secretaria)).data).toBe('fechado')
+
+    await chave(c.paroco, false)
+    expect((await c.secretaria.from('contribuicao').select('id')).data).toEqual([])
+  })
+
+  it('fase inicial: a Pastoral registra o que a Secretaria recebeu', async () => {
+    const lote = await abrirLote('secretaria')
+    const { error } = await c.pastoral_dizimo
+      .from('lote_lancamento')
+      .update({ recebido_por: 'Marta' })
+      .eq('id', lote.id)
+    expect(error).toBeNull()
+    expect((await registrar(lote.id, dizimista)).error).toBeNull()
+  })
+})
+
+describe('recibos', () => {
+  const emitir = (dados: Record<string, unknown>, quem = c.pastoral_dizimo) =>
+    quem.rpc('emitir_recibo', dados)
+  const ler = async (id: string, quem = c.pastoral_dizimo) =>
+    (await quem.from('recibo').select().eq('id', id).single()).data
+
+  it('R1: soma os meses, guarda como foi impresso e tira 2ª via igual', async () => {
+    const { id, codigo } = await inscrever({ nome: nome('Recibo') })
+    const lote = await abrirLote()
+    const p_envio = randomUUID()
+    await registrar(lote.id, id, { envio_id: p_envio })
+    await registrar(lote.id, id, { envio_id: p_envio, competencia: '2001-02-01', valor: 50 })
+
+    const { data: original } = await emitir({ p_modelo: 'devolucao', p_envio, p_cupom: true })
+    const recibo = await ler(original)
+    expect(recibo.conteudo).toMatchObject({ codigo, nome: nome('Recibo'), total: 150, cupom: true })
+    expect(recibo.conteudo.meses).toHaveLength(2)
+
+    const outroOriginal = await emitir({ p_modelo: 'devolucao', p_envio })
+    expect(outroOriginal.error?.code).toBe('23505')
+
+    await c.pastoral_dizimo.rpc('atualizar_dizimista', {
+      p_id: id,
+      p_dados: { nome: nome('Outro Nome') },
+    })
+    const { data: via } = await c.pastoral_dizimo.rpc('reimprimir_recibo', { p_recibo: original })
+    const segunda = await ler(via)
+    expect(segunda.conteudo).toEqual(recibo.conteudo)
+    expect(segunda.via_de).toBe(original)
+    expect(segunda.numero).toBeGreaterThan(recibo.numero)
+  })
+
+  it('M29: entrega só depois de fechar, com o dinheiro contado', async () => {
+    const { id } = await inscrever()
+    const lote = await abrirLote()
+    await registrar(lote.id, id)
+    const pedido = { p_modelo: 'entrega_especie', p_lote: lote.id }
+    expect((await emitir(pedido)).error?.code).toBe('23514')
+    await fechar(lote.id, { p_dinheiro: 90, p_justificativa: 'faltou uma nota de dez' })
+    const { data } = await emitir(pedido)
+    expect((await ler(data)).conteudo.dinheiro).toBe(90)
+  })
+
+  it('M28: extrato não traz nome de dizimista', async () => {
+    const { id } = await inscrever({ nome: nome('Sigilo') })
+    const lote = await abrirLote()
+    await registrar(lote.id, id)
+    const { data: doLote } = await emitir({ p_modelo: 'extrato_lote', p_lote: lote.id })
+    const { data: doMes } = await emitir(
+      { p_modelo: 'extrato_periodo', p_inicio: '2001-01-01', p_fim: '2001-12-31' },
+      c.paroco,
+    )
+    expect((await ler(doLote)).conteudo).toMatchObject({ dinheiro: 100, total: 100 })
+    const mes = await ler(doMes, c.paroco)
+    expect(mes.conteudo.lotes).toBeGreaterThan(0)
+    expect(JSON.stringify(mes)).not.toContain(PREFIXO_TESTE)
+  })
+
+  it('quem não pode ver a origem não emite, e ninguém forja um recibo', async () => {
+    const { id } = await inscrever()
+    const lote = await abrirLote()
+    const p_envio = randomUUID()
+    await registrar(lote.id, id, { envio_id: p_envio })
+    for (const quem of [c.paroco, c.tesouraria, c.secretaria, c.conselho_economico]) {
+      const { error } = await emitir({ p_modelo: 'devolucao', p_envio }, quem)
+      expect(error?.code).toBe('42501')
+    }
+    const forjado = await c.pastoral_dizimo
+      .from('recibo')
+      .insert({ modelo: 'extrato_lote', lote_id: lote.id, conteudo: { total: 1 } })
+    expect(forjado.error?.code).toBe('42501')
+  })
+})
+
+describe('N03: histórico na tela', () => {
+  it('diz quem e o que mudou, sem o valor; a Secretaria não vê contribuição', async () => {
+    const { id } = await inscrever()
+    await c.pastoral_dizimo.rpc('atualizar_dizimista', {
+      p_id: id,
+      p_dados: { telefone: '21977776666' },
+    })
+    const lote = await abrirLote()
+    await registrar(lote.id, id)
+    const pedir = async (quem: SupabaseClient, p_entidade = 'dizimista', p_id = id) =>
+      (await quem.rpc('historico_do_registro', { p_entidade, p_id })).data as {
+        quem: string
+        entidade: string
+        campos: string[]
+      }[]
+
+    const pastoral = await pedir(c.pastoral_dizimo)
+    expect(pastoral.some((l) => l.campos.includes('telefone'))).toBe(true)
+    expect(pastoral.some((l) => l.entidade === 'contribuicao')).toBe(true)
+    expect(pastoral.every((l) => l.quem !== 'Sem nome')).toBe(true)
+    expect(JSON.stringify(pastoral)).not.toContain('21977776666')
+
+    const secretaria = await pedir(c.secretaria)
+    expect(secretaria.length).toBeGreaterThan(0)
+    expect(secretaria.some((l) => l.entidade === 'contribuicao')).toBe(false)
+    expect(await pedir(c.secretaria, 'lote_lancamento', lote.id)).toEqual([])
+    expect(await pedir(c.conselho_economico)).toEqual([])
+    expect((await pedir(c.tesouraria, 'lote_lancamento', lote.id)).length).toBeGreaterThan(0)
+  })
+})
+
+describe('M34: cartão de aniversário', () => {
+  it('Pastoral marca assinado e entregue, uma vez; Secretaria só entrega com a chave', async () => {
+    const { id } = await inscrever()
+    const cartao = () => c.pastoral_dizimo.from('cartao_aniversario')
+    const { data } = await cartao().insert({ dizimista_id: id, ano: 2030 }).select().single()
+    expect(data.entregue_em).toBeNull()
+    expect((await cartao().insert({ dizimista_id: id, ano: 2030 })).error?.code).toBe('23505')
+
+    const entregar = (quem: SupabaseClient) =>
+      quem
+        .from('cartao_aniversario')
+        .update({ entregue_em: '2000-01-01' })
+        .eq('id', data.id)
+        .select()
+    expect((await entregar(c.secretaria)).data).toEqual([])
+    const entregue = (await entregar(c.pastoral_dizimo)).data![0]
+    // A hora é a do banco, não a que a tela mandou.
+    expect(new Date(entregue.entregue_em).getFullYear()).toBeGreaterThan(2020)
+    expect((await entregar(c.pastoral_dizimo)).error?.code).toBe('42501')
+  })
+})

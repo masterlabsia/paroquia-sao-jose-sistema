@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+
+import { precisaDeAcompanhamento } from './acompanhamento'
+import { anoDoCartao, dataNoAno, grupoDoAniversario, naSemana } from './aniversario'
+import { competenciaDe, nomeDaCompetencia, somarMeses } from './competencia'
+import { porExtenso } from './extenso'
+import { diferencas, formaPelaSigla, totaisPorForma } from './lote'
+import { missaSugerida } from './missa'
+
+describe('competência', () => {
+  it('é sempre o dia 1 e atravessa o ano', () => {
+    expect(competenciaDe('2026-12-29')).toBe('2026-12-01')
+    expect(somarMeses('2026-12-01', 1)).toBe('2027-01-01')
+    expect(somarMeses('2026-02-01', -3)).toBe('2025-11-01')
+    expect(nomeDaCompetencia('2026-03-01')).toBe('março de 2026')
+  })
+})
+
+describe('M04: missa sugerida', () => {
+  // 2027-01-03 é domingo; 2027-01-02, sábado.
+  it.each([
+    ['2027-01-03', '08:10', '09:00'],
+    ['2027-01-03', '07:59', '07:00'],
+    ['2027-01-03', '05:00', '07:00'],
+    ['2027-01-03', '10:00', '09:00'],
+    ['2027-01-03', '19:30', '18:00'],
+    ['2027-01-02', '17:00', '18:00'],
+    ['2027-01-04', '09:00', null],
+  ])('%s às %s → %s', (data, hora, missa) => expect(missaSugerida(data, hora)).toBe(missa))
+})
+
+describe('M10 e M24: formas e diferença', () => {
+  it('aceita as siglas do papel', () => {
+    expect(formaPelaSigla(' cd ')).toBe('debito')
+    expect(formaPelaSigla('dh')).toBe('dinheiro')
+    expect(formaPelaSigla('xx')).toBeNull()
+  })
+
+  it('soma em centavos e ignora estorno', () => {
+    const totais = totaisPorForma([
+      { forma: 'dinheiro', valor: 0.1, estornadoEm: null },
+      { forma: 'dinheiro', valor: 0.2, estornadoEm: null },
+      { forma: 'debito', valor: 50, estornadoEm: '2027-01-03T12:00:00Z' },
+    ])
+    expect(totais).toEqual({ dinheiro: 0.3, debito: 0, credito: 0, pix: 0, total: 0.3 })
+  })
+
+  it('aponta só a forma que não bate; cartão não informado não é diferença', () => {
+    const registrado = { dinheiro: 100, debito: 50, credito: 20, pix: 10 }
+    expect(diferencas(registrado, { dinheiro: 100, debito: 45, credito: null })).toEqual([
+      { forma: 'debito', diferenca: -5 },
+    ])
+    expect(diferencas(registrado, { dinheiro: 100 })).toEqual([])
+  })
+})
+
+describe('M19 e M33: aniversários', () => {
+  it('29/02 cai em 28/02 nos anos comuns', () => {
+    expect(dataNoAno({ dia: 29, mes: 2 }, 2027)).toBe('2027-02-28')
+    expect(dataNoAno({ dia: 29, mes: 2 }, 2028)).toBe('2028-02-29')
+  })
+
+  it('semana que cruza o ano sai completa', () => {
+    // Quarta, 30/12/2026: semana de 27/12 a 02/01.
+    expect(naSemana({ dia: 1, mes: 1 }, '2026-12-30')).toBe(true)
+    expect(naSemana({ dia: 31, mes: 12 }, '2027-01-01')).toBe(true)
+    expect(naSemana({ dia: 3, mes: 1 }, '2026-12-30')).toBe(false)
+  })
+
+  it('separa hoje, semana e resto do mês', () => {
+    expect(grupoDoAniversario({ dia: 30, mes: 12 }, '2026-12-30')).toBe('hoje')
+    expect(grupoDoAniversario({ dia: 1, mes: 1 }, '2026-12-30')).toBe('semana')
+    expect(grupoDoAniversario({ dia: 5, mes: 12 }, '2026-12-30')).toBe('mes')
+    expect(grupoDoAniversario({ dia: 5, mes: 6 }, '2026-12-30')).toBeNull()
+  })
+
+  it('M34: o cartão vale do mês anterior ao seguinte, na virada do ano também', () => {
+    expect(anoDoCartao({ dia: 5, mes: 1 }, '2026-12-28')).toBe(2027)
+    expect(anoDoCartao({ dia: 20, mes: 12 }, '2027-01-31')).toBe(2026)
+    expect(anoDoCartao({ dia: 20, mes: 12 }, '2027-02-01')).toBeNull()
+  })
+})
+
+describe('acompanhamento pastoral', () => {
+  const base = { inscritoEm: '2026-01-01', inicioDoUso: '2027-01-15', hoje: '2027-05-10' }
+
+  it('só conta mês completo desde o início do uso', () => {
+    expect(precisaDeAcompanhamento({ ...base, competencias: [] })).toBe(true)
+    expect(precisaDeAcompanhamento({ ...base, hoje: '2027-04-30', competencias: [] })).toBe(false)
+  })
+
+  it('uma contribuição em qualquer dos três meses, ou no atual, tira da lista', () => {
+    expect(precisaDeAcompanhamento({ ...base, competencias: ['2027-02-01'] })).toBe(false)
+    expect(precisaDeAcompanhamento({ ...base, competencias: ['2027-05-01'] })).toBe(false)
+    expect(precisaDeAcompanhamento({ ...base, competencias: ['2027-01-01'] })).toBe(true)
+  })
+
+  it('inscrito há pouco não aparece', () => {
+    expect(precisaDeAcompanhamento({ ...base, inscritoEm: '2027-02-10', competencias: [] })).toBe(
+      false,
+    )
+  })
+})
+
+describe('valor por extenso', () => {
+  it.each([
+    [1, 'um real'],
+    [0.01, 'um centavo'],
+    [100, 'cem reais'],
+    [121.5, 'cento e vinte e um reais e cinquenta centavos'],
+    [1000, 'mil reais'],
+    [1100, 'mil e cem reais'],
+    [1020, 'mil e vinte reais'],
+    [1234.56, 'mil duzentos e trinta e quatro reais e cinquenta e seis centavos'],
+    [21000, 'vinte e um mil reais'],
+    [2_000_000, 'dois milhões de reais'],
+  ])('%s → %s', (valor, texto) => expect(porExtenso(valor)).toBe(texto))
+
+  it('recusa zero e negativo', () => {
+    expect(() => porExtenso(0)).toThrow(RangeError)
+    expect(() => porExtenso(-1)).toThrow(RangeError)
+  })
+})
