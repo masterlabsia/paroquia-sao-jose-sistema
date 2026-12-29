@@ -1,6 +1,6 @@
 import { anoDe, mesDe, montar, type DataIso } from './data'
 
-const MESES = [
+export const MESES = [
   'janeiro',
   'fevereiro',
   'março',

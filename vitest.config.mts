@@ -34,6 +34,7 @@ export default defineConfig({
             // plano §5.2 listar junto dos testes de caminho B.
             'tests/caminho-b/importacoes.test.ts',
             'src/modules/*/dominio/**/*.test.ts',
+            'src/modules/*/servidor/**/*.test.ts',
           ],
         },
       },

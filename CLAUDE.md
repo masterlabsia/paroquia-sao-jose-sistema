@@ -6,13 +6,13 @@ Todo o projeto — código, comentários, commits, documentos — é em **portug
 
 ## Estado atual: Dias 1 a 3 da Fase 0 feitos
 
-O app Next existe e roda. `npm run verificar:fase` passa: 127 testes unitários e 165 de integração.
+O app Next existe e roda. `npm run verificar:fase` passa: 138 testes unitários e 165 de integração.
 
 Feito: scaffold (Next 16.3.2, React 19, Tailwind **4**), as nove migrations, `seed.sql` com dez contas de desenvolvimento, clients dos dois caminhos, guards, proxy de sessão, os oito manifestos, casca e login com os tokens do design system, ESLint com as seis regras de dependência, as duas suítes de teste, e o `docker-compose.yml` com os três profiles.
 
 Também feito, fora do plano da fase: `/admin/usuarios`, onde a administração pede papel, o pároco aprova ou retira, e cada papel mostra as telas que libera. O acesso continua sendo por **papel**, nunca por módulo avulso. O `0005` carimba autoria e impede retirar o último pároco ou o último admin.
 
-**Dízimo, em construção.** A especificação é `docs/sdd/001-dizimo.md`, e ela supera o PRD nesse módulo (sem envelope nem caderno, sem CPF, código do dizimista como matrícula). Etapa 1 pronta: `0006` a `0008`, `src/modules/{pessoas,dizimo}/dominio` e `tests/rls/dizimo.test.ts`. Falta das telas em diante. Autoria, totais e conteúdo de recibo são sempre montados pelo banco; a tela não os envia. A base real em `docs/base-dados/` nunca entra em teste nem em seed.
+**Dízimo, em construção.** A especificação é `docs/sdd/001-dizimo.md`, e ela supera o PRD nesse módulo (sem envelope nem caderno, sem CPF, código do dizimista como matrícula). Etapa 1 pronta: `0006` a `0008`, `src/modules/{pessoas,dizimo}/dominio` e `tests/rls/dizimo.test.ts`. Etapa 2 pronta: `/dizimo/dizimistas` (lista, busca, inscrição, ficha com histórico) e `npm run importar:dizimistas`, que só grava no banco local. Falta da mesa e do lote (etapa 3) em diante. Autoria, totais e conteúdo de recibo são sempre montados pelo banco; a tela não os envia. A base real em `docs/base-dados/` nunca entra em teste nem em seed.
 
 Falta: **Dia 4** (produção — `supabase link`, `db push`, senha do `app_admin` por psql, Vercel) e **Dia 5** (backup rodando de verdade e a restauração registrada em `docs/runbook.md`, que é o critério de saída da fase). Os scripts de ops existem em `ops/` mas nunca foram executados contra dado real.
 
@@ -114,6 +114,7 @@ npm run verificar:fase      # lint + tipos + unit + integração + query de cobe
 npx supabase start          # sobe ~10 containers; exige Docker rodando
 npx supabase db reset       # aplica todas as migrations do zero + seed
 npx supabase migration new <nome>
+npm run importar:dizimistas # confere a lista antiga; com `-- --gravar`, grava no banco local
 npm run cobertura:rls       # despeja a cobertura de RLS para o runbook
 
 # O compose SEMPRE com --env-file: ele lê `.env` por padrão, e o projeto usa `.env.local`.

@@ -5,6 +5,7 @@ import { anoDoCartao, dataNoAno, grupoDoAniversario, naSemana } from './aniversa
 import { competenciaDe, nomeDaCompetencia, somarMeses } from './competencia'
 import { porExtenso } from './extenso'
 import { diferencas, formaPelaSigla, totaisPorForma } from './lote'
+import { resumirHistorico, type RegistroHistorico } from './historico'
 import { missaSugerida } from './missa'
 
 describe('competência', () => {
@@ -119,5 +120,29 @@ describe('valor por extenso', () => {
   it('recusa zero e negativo', () => {
     expect(() => porExtenso(0)).toThrow(RangeError)
     expect(() => porExtenso(-1)).toThrow(RangeError)
+  })
+})
+
+describe('N03: histórico', () => {
+  const linha = (dados: Partial<RegistroHistorico>): RegistroHistorico => ({
+    ocorridoEm: '2027-01-03T11:40:00Z',
+    quem: 'Ana',
+    acao: 'update',
+    entidade: 'pessoa',
+    campos: [],
+    ...dados,
+  })
+
+  it('junta em um ato as linhas da mesma gravação', () => {
+    const eventos = resumirHistorico([
+      linha({ campos: ['telefone', 'nascimento_dia', 'nascimento_mes', 'atualizado_em'] }),
+      linha({ entidade: 'dizimista', campos: ['pastorais', 'atualizado_por'] }),
+      linha({ ocorridoEm: '2027-01-02T11:40:00Z', acao: 'insert', entidade: 'dizimista' }),
+      linha({ ocorridoEm: '2027-01-02T11:40:00Z', campos: ['nome'] }),
+    ])
+    expect(eventos.map((e) => e.texto)).toEqual([
+      'Alterou: telefone, aniversário, pastorais',
+      'Inscreveu',
+    ])
   })
 })

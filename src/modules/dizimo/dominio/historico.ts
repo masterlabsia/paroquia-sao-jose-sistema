@@ -1,0 +1,74 @@
+export interface RegistroHistorico {
+  ocorridoEm: string
+  quem: string
+  acao: string
+  entidade: string
+  campos: string[]
+}
+
+export interface EventoHistorico {
+  ocorridoEm: string
+  quem: string
+  texto: string
+}
+
+const ROTULOS: Record<string, string> = {
+  nome: 'nome',
+  nome_preferido: 'como prefere ser chamado',
+  telefone: 'telefone',
+  telefone_whatsapp: 'WhatsApp',
+  telefone_secundario: 'outro telefone',
+  email: 'e-mail',
+  preferencia_contato: 'preferência de contato',
+  observacao_contato: 'observação para contato',
+  endereco: 'endereço',
+  nascimento_dia: 'aniversário',
+  nascimento_mes: 'aniversário',
+  nascimento_ano: 'ano de nascimento',
+  casamento_em: 'aniversário de casamento',
+  aviso_versao: 'aviso de privacidade',
+  mirim: 'dizimista mirim',
+  responsavel_nome: 'responsável',
+  responsavel_parentesco: 'responsável',
+  responsavel_dizimista_id: 'responsável',
+  missa_habitual: 'missa que frequenta',
+  pastorais: 'pastorais',
+  dizimista_desde: 'dizimista desde',
+  pendencias: 'itens a conferir',
+  status: 'situação',
+}
+
+export const ORIGEM_IMPORTACAO = 'script:importa-dizimistas'
+
+/**
+ * Uma gravação toca pessoa e dizimista e gera várias linhas de auditoria no
+ * mesmo instante. Para quem lê, foi um ato só.
+ */
+export function resumirHistorico(registros: readonly RegistroHistorico[]): EventoHistorico[] {
+  const atos = new Map<string, RegistroHistorico[]>()
+  for (const registro of registros) {
+    const chave = `${registro.ocorridoEm}|${registro.quem}`
+    atos.set(chave, [...(atos.get(chave) ?? []), registro])
+  }
+  return [...atos.values()].map((linhas) => ({
+    ocorridoEm: linhas[0]!.ocorridoEm,
+    quem: linhas[0]!.quem === ORIGEM_IMPORTACAO ? 'Importação da lista antiga' : linhas[0]!.quem,
+    texto: descrever(linhas),
+  }))
+}
+
+function descrever(linhas: readonly RegistroHistorico[]): string {
+  const contribuicoes = linhas.filter((l) => l.entidade === 'contribuicao')
+  if (contribuicoes.length > 0) {
+    const estornou = contribuicoes.some((l) => l.acao === 'update')
+    const registrou = contribuicoes.some((l) => l.acao === 'insert')
+    if (estornou && registrou) return 'Corrigiu uma contribuição'
+    return estornou ? 'Estornou uma contribuição' : 'Registrou uma contribuição'
+  }
+  if (linhas.some((l) => l.entidade === 'dizimista' && l.acao === 'insert')) return 'Inscreveu'
+
+  const campos = [...new Set(linhas.flatMap((l) => l.campos).map((c) => ROTULOS[c]))].filter(
+    (c) => c !== undefined,
+  )
+  return campos.length > 0 ? `Alterou: ${campos.join(', ')}` : 'Salvou sem mudar nada'
+}

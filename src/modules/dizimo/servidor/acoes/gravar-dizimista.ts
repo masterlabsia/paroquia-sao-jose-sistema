@@ -1,0 +1,119 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+
+import { exigirPapel } from '@/lib/auth/guards'
+import { hojeNaParoquia } from '@/lib/hoje'
+import { criarClienteServidor } from '@/lib/supabase/server'
+import { ehUuid } from '@/lib/uuid'
+
+import { PENDENCIAS, type ResultadoCadastro } from '../../dominio/cadastro'
+import { buscarIdPorCodigo } from '../dados/dizimistas'
+import { lerCadastro, type DadosCadastro } from '../leitura-cadastro'
+import { ESCREVEM_CADASTRO } from '../papeis'
+
+const INVALIDO: ResultadoCadastro = {
+  erro: 'Pedido inválido. Recarregue a página e tente de novo.',
+}
+
+function traduzir(erro: { code?: string; message: string }): ResultadoCadastro {
+  switch (erro.code) {
+    case 'P0002':
+      return { erro: 'Este cadastro não existe mais. Volte para a lista.' }
+    case '42501':
+      return { erro: 'Seu acesso não permite alterar dizimistas.' }
+    default:
+      // A mensagem do Postgres pode citar a linha recusada: só o código vai ao log.
+      console.error('gravar-dizimista:', erro.code)
+      return { erro: 'Não foi possível salvar. Confira os campos e tente de novo.' }
+  }
+}
+
+async function ler(
+  formulario: FormData,
+  id?: string,
+): Promise<ResultadoCadastro | { dados: DadosCadastro }> {
+  const lido = lerCadastro(formulario, hojeNaParoquia())
+  if ('erros' in lido) return lido
+
+  let responsavel: string | null = null
+  if (lido.codigoResponsavel !== null) {
+    responsavel = await buscarIdPorCodigo(lido.codigoResponsavel)
+    if (!responsavel) {
+      return { erros: { responsavel_codigo: 'Não há dizimista com este código.' } }
+    }
+    if (responsavel === id) {
+      return { erros: { responsavel_codigo: 'Este é o código da própria criança.' } }
+    }
+  }
+  return { dados: { ...lido.dados, responsavel_dizimista_id: responsavel } }
+}
+
+export async function inscreverDizimista(formulario: FormData): Promise<ResultadoCadastro> {
+  await exigirPapel(...ESCREVEM_CADASTRO)
+  if (!(formulario instanceof FormData)) return INVALIDO
+  const lido = await ler(formulario)
+  if (!('dados' in lido)) return lido
+
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase.rpc('inscrever_dizimista', { p_dados: lido.dados })
+  if (error) return traduzir(error)
+
+  revalidatePath('/dizimo', 'layout')
+  return { id: data[0]!.id }
+}
+
+export async function atualizarDizimista(
+  id: string,
+  formulario: FormData,
+): Promise<ResultadoCadastro> {
+  await exigirPapel(...ESCREVEM_CADASTRO)
+  if (!ehUuid(id) || !(formulario instanceof FormData)) return INVALIDO
+  const lido = await ler(formulario, id)
+  if (!('dados' in lido)) return lido
+
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('atualizar_dizimista', { p_id: id, p_dados: lido.dados })
+  if (error) return traduzir(error)
+
+  revalidatePath('/dizimo', 'layout')
+  return { id }
+}
+
+/** "Já conferi": tira o aviso que a importação deixou. */
+export async function conferirPendencia(id: string, pendencia: string): Promise<ResultadoCadastro> {
+  await exigirPapel(...ESCREVEM_CADASTRO)
+  if (!ehUuid(id) || !Object.hasOwn(PENDENCIAS, pendencia) || !PENDENCIAS[pendencia]!.seConfere) {
+    return INVALIDO
+  }
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('atualizar_dizimista', {
+    p_id: id,
+    p_dados: { pendencias_resolvidas: [pendencia] },
+  })
+  if (error) return traduzir(error)
+
+  revalidatePath('/dizimo', 'layout')
+  return { id }
+}
+
+export async function mudarSituacao(
+  id: string,
+  ativo: boolean,
+  motivo: string,
+): Promise<ResultadoCadastro> {
+  await exigirPapel(...ESCREVEM_CADASTRO)
+  if (!ehUuid(id) || typeof ativo !== 'boolean' || typeof motivo !== 'string') return INVALIDO
+  if (!ativo && !motivo.trim()) return { erro: 'Escreva o motivo.' }
+
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('mudar_situacao_dizimista', {
+    p_id: id,
+    p_ativo: ativo,
+    p_motivo: motivo.trim().slice(0, 300),
+  })
+  if (error) return traduzir(error)
+
+  revalidatePath('/dizimo', 'layout')
+  return { id }
+}

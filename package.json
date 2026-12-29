@@ -15,6 +15,7 @@
     "test:integracao": "vitest run --project integracao",
     "tipos": "supabase gen types typescript --local > src/lib/db/tipos-supabase.ts && drizzle-kit pull && node scripts/corrige-schema-drizzle.mjs",
     "cobertura:rls": "tsx --conditions=react-server scripts/dump-cobertura-rls.mts",
+    "importar:dizimistas": "tsx --conditions=react-server scripts/importa-dizimistas.mts",
     "verificar:fase": "npm run lint && npm run typecheck && npm run test:unit && npm run test:integracao && npm run cobertura:rls",
     "prepare": "husky",
     "test:e2e": "playwright test",

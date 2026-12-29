@@ -1,34 +1,77 @@
-import type { InputHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { useId } from 'react'
 
 import { cn } from '@/lib/utils'
 
-export interface CampoProps extends InputHTMLAttributes<HTMLInputElement> {
+interface Moldura {
   rotulo: string
   erro?: string
+  /** Some quando há erro: uma mensagem por vez embaixo do campo. */
+  ajuda?: string
+  /** Escreve "(opcional)" no rótulo. */
+  opcional?: boolean
+}
+
+export interface CampoProps extends InputHTMLAttributes<HTMLInputElement>, Moldura {
   /** Coordenada, CPF, valor, data, hora e código vão em mono. */
   mono?: boolean
 }
 
-export function Campo({ rotulo, erro, mono, className, id, ...props }: CampoProps) {
-  const gerado = useId()
-  const idCampo = id ?? gerado
-  const idErro = `${idCampo}-erro`
+const CONTROLE = 'min-h-11 rounded-campo border bg-superficie px-3 text-corpo text-tinta'
 
+function MolduraCampo({
+  id,
+  rotulo,
+  erro,
+  ajuda,
+  opcional,
+  children,
+}: Moldura & { id: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       {/* Rótulo SEMPRE visível e associado. Placeholder-como-rótulo é proibição
           literal do design system — e some no momento em que o usuário digita,
           que é justamente quando ele precisa conferir o que era o campo. */}
-      <label htmlFor={idCampo} className="text-rotulo text-tinta">
+      <label htmlFor={id} className="text-rotulo text-tinta">
         {rotulo}
+        {opcional ? <span className="font-normal text-tinta-fraca"> (opcional)</span> : null}
       </label>
+      {children}
+      {erro ? (
+        // Status nunca só por cor: vem com texto.
+        <p id={`${id}-nota`} role="alert" className="text-micro text-vermelho">
+          {erro}
+        </p>
+      ) : ajuda ? (
+        <p id={`${id}-nota`} className="text-micro text-tinta-fraca">
+          {ajuda}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+export function Campo({
+  rotulo,
+  erro,
+  ajuda,
+  opcional,
+  mono,
+  className,
+  id,
+  ...props
+}: CampoProps) {
+  const gerado = useId()
+  const idCampo = id ?? gerado
+
+  return (
+    <MolduraCampo id={idCampo} rotulo={rotulo} erro={erro} ajuda={ajuda} opcional={opcional}>
       <input
         id={idCampo}
         aria-invalid={erro ? true : undefined}
-        aria-describedby={erro ? idErro : undefined}
+        aria-describedby={erro || ajuda ? `${idCampo}-nota` : undefined}
         className={cn(
-          'min-h-11 rounded-campo border bg-superficie px-3 text-corpo text-tinta',
+          CONTROLE,
           'transition-colors placeholder:text-tinta-sutil',
           erro ? 'border-vermelho' : 'border-linha-forte',
           mono && 'font-mono tabular-nums',
@@ -36,12 +79,47 @@ export function Campo({ rotulo, erro, mono, className, id, ...props }: CampoProp
         )}
         {...props}
       />
-      {erro ? (
-        // Status nunca só por cor: vem com texto.
-        <p id={idErro} role="alert" className="text-micro text-vermelho">
-          {erro}
-        </p>
-      ) : null}
-    </div>
+    </MolduraCampo>
+  )
+}
+
+export interface CampoSelecaoProps extends SelectHTMLAttributes<HTMLSelectElement>, Moldura {
+  opcoes: readonly { valor: string; texto: string }[]
+  /** O texto da opção em branco. */
+  vazio?: string
+}
+
+/** Lista nativa: abre com o teclado e, no celular, usa a do próprio aparelho. */
+export function CampoSelecao({
+  rotulo,
+  erro,
+  ajuda,
+  opcional,
+  opcoes,
+  vazio = 'Não informado',
+  className,
+  id,
+  ...props
+}: CampoSelecaoProps) {
+  const gerado = useId()
+  const idCampo = id ?? gerado
+
+  return (
+    <MolduraCampo id={idCampo} rotulo={rotulo} erro={erro} ajuda={ajuda} opcional={opcional}>
+      <select
+        id={idCampo}
+        aria-invalid={erro ? true : undefined}
+        aria-describedby={erro || ajuda ? `${idCampo}-nota` : undefined}
+        className={cn(CONTROLE, erro ? 'border-vermelho' : 'border-linha-forte', className)}
+        {...props}
+      >
+        <option value="">{vazio}</option>
+        {opcoes.map((opcao) => (
+          <option key={opcao.valor} value={opcao.valor}>
+            {opcao.texto}
+          </option>
+        ))}
+      </select>
+    </MolduraCampo>
   )
 }

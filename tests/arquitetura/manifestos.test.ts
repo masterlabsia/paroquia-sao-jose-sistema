@@ -54,10 +54,10 @@ describe('manifestos de módulo', () => {
     }
   })
 
-  it('os módulos sensíveis são financeiro e admin (plano §3.5)', () => {
+  it('os módulos sensíveis são financeiro, admin e dízimo (plano §3.5, SDD 001 §12)', () => {
     const sensiveis = MODULOS.filter((m) => m.sensivel)
       .map((m) => m.id)
       .sort()
-    expect(sensiveis).toEqual(['admin', 'financeiro'])
+    expect(sensiveis).toEqual(['admin', 'dizimo', 'financeiro'])
   })
 })

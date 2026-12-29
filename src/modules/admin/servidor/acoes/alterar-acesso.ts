@@ -6,11 +6,11 @@ import { exigirPapel } from '@/lib/auth/guards'
 import { PAPEIS, type PapelSistema } from '@/lib/auth/papeis'
 import { obterUsuario } from '@/lib/auth/sessao'
 import { criarClienteServidor } from '@/lib/supabase/server'
+import { ehUuid } from '@/lib/uuid'
 
 import { MINIMO_JUSTIFICATIVA, justificativaValida, type ResultadoAcao } from '../../dominio/acesso'
 
 // Os argumentos vêm do navegador: o tipo do TypeScript não vale nada aqui.
-const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 const INVALIDO: ResultadoAcao = { erro: 'Pedido inválido. Recarregue a página e tente de novo.' }
 const DESATUALIZADO: ResultadoAcao = {
   erro: 'O acesso mudou enquanto a tela estava aberta. Recarregue a página e confira.',
@@ -21,8 +21,6 @@ function lerPapeis(valor: unknown): PapelSistema[] | null {
   const unicos = [...new Set(valor)]
   return unicos.every((papel) => PAPEIS.includes(papel)) ? unicos : null
 }
-
-const ehUuid = (valor: unknown): valor is string => typeof valor === 'string' && UUID.test(valor)
 
 function traduzir(erro: { code?: string; message: string }): ResultadoAcao {
   switch (erro.code) {

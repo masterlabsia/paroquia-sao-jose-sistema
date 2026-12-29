@@ -25,3 +25,19 @@ export function somarDias(data: DataIso, dias: number): DataIso {
 }
 
 export const ehBissexto = (ano: number) => (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0
+
+export function dataExiste(ano: number, mes: number, dia: number): boolean {
+  const data = new Date(Date.UTC(ano, mes - 1, dia))
+  return data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia
+}
+
+/** "12/05/1990" ou "12051990" → `1990-05-12`. Data impossível → `null`. */
+export function lerDataBr(texto: string): DataIso | null {
+  const achado = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$|^(\d{2})(\d{2})(\d{4})$/.exec(texto.trim())
+  if (!achado) return null
+  const [dia, mes, ano] = achado.slice(1).filter(Boolean).map(Number) as [number, number, number]
+  return ano >= 1900 && dataExiste(ano, mes, dia) ? montar(ano, mes, dia) : null
+}
+
+export const formatarData = (data: DataIso) =>
+  `${dois(diaDe(data))}/${dois(mesDe(data))}/${anoDe(data)}`

@@ -6,7 +6,7 @@ export const PREFIXO_TESTE = 'Teste Automatizado'
  * Apaga o que os testes do Dízimo criaram, e só isso. A aplicação não apaga
  * nada, então é preciso entrar como dono do banco — por isso a trava de host.
  */
-export async function limparDizimo(lotes: string[]) {
+export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TESTE) {
   const url = process.env.DATABASE_URL_INTROSPECCAO
   if (!url || !['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) {
     throw new Error('limparDizimo só roda contra o banco local.')
@@ -17,7 +17,7 @@ export async function limparDizimo(lotes: string[]) {
       await tx`select set_config('app.origem', 'teste:limpeza', true)`
       const pessoas = (
         await tx<{ id: string }[]>`
-          select id from public.pessoa where nome like ${PREFIXO_TESTE + '%'}`
+          select id from public.pessoa where nome like ${prefixo + '%'}`
       ).map((l) => l.id)
       const dizimistas = (
         await tx<{ id: string }[]>`
@@ -35,10 +35,14 @@ export async function limparDizimo(lotes: string[]) {
                  where id = any(${dizimistas}::uuid[])`
       await tx`delete from public.dizimista where id = any(${dizimistas}::uuid[])`
       await tx`delete from public.pessoa where id = any(${pessoas}::uuid[])`
-      // Os testes gastam códigos. Só com a tabela vazia dá para recomeçar do 1
-      // sem repetir o de ninguém.
-      const [resto] = await tx<{ n: number }[]>`select count(*)::int as n from public.dizimista`
-      if (resto!.n === 0) await tx`alter table public.dizimista alter column codigo restart`
+      // Os testes gastam códigos. Volta para o seguinte ao maior que ficou; a
+      // trava impede que outra inscrição pegue número no meio da conta.
+      await tx`lock table public.dizimista in access exclusive mode`
+      const [resto] = await tx<{ proximo: number }[]>`
+        select coalesce(max(codigo), 0) + 1 as proximo from public.dizimista`
+      await tx.unsafe(
+        `alter table public.dizimista alter column codigo restart with ${Number(resto!.proximo)}`,
+      )
       await tx`update public.paroquia set secretaria_registra_dizimo = false
                  where secretaria_registra_dizimo`
     })

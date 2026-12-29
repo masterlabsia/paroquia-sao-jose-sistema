@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { normalizarNome } from './nome'
+import { normalizarNome, palavrasDeBusca } from './nome'
 import { formatarTelefone, lerTelefone } from './telefone'
 
 describe('normalizarNome', () => {
@@ -31,5 +31,12 @@ describe('lerTelefone', () => {
   it('formata celular e fixo', () => {
     expect(formatarTelefone('21988881234')).toBe('(21) 98888-1234')
     expect(formatarTelefone('2124461234')).toBe('(21) 2446-1234')
+  })
+})
+
+describe('M09: palavras da busca', () => {
+  it('sem acento, e sem curinga digitado', () => {
+    expect(palavrasDeBusca("  José D'Ávila ")).toEqual(['jose', 'd_avila'])
+    expect(palavrasDeBusca('% _')).toEqual([])
   })
 })
