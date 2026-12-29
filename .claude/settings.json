@@ -1,0 +1,11 @@
+{
+  "extraKnownMarketplaces": {
+    "pxto-esteira": {
+      "source": { "source": "github", "repo": "masterlabsia/pxto-esteira" }
+    }
+  },
+  "enabledPlugins": {
+    "pxto-esteira@pxto-esteira": true,
+    "mattpocock-skills@claude-plugins-official": true
+  }
+}
