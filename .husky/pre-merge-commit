@@ -1,0 +1,3 @@
+# O Git não chama o pre-commit em `git merge`: sem isto, juntar uma branch dentro
+# da main passaria.
+sh scripts/protege-branch.sh || exit 1

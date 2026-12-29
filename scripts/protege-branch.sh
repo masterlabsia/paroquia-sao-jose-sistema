@@ -1,9 +1,10 @@
 #!/usr/bin/env sh
 # Bloqueia commit direto em branch protegida.
-# Chamado pelo .husky/pre-commit.
+# Chamado pelo .husky/pre-commit e pelo .husky/pre-merge-commit.
 #
 # Isto é conveniência, não segurança: `--no-verify` contorna.
-# A proteção real é a branch protection rule do GitHub em `main`.
+# A proteção real seria a branch protection rule do GitHub em `main`, que o
+# plano grátis não oferece em repositório privado.
 
 BRANCHES_PROTEGIDAS="main master"
 # symbolic-ref, nao rev-parse: rev-parse devolve "HEAD" em branch
