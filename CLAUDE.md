@@ -159,11 +159,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Esteira Play9
+## Esteira PXTO
 
 - Ao terminar uma etapa, ou se perguntarem o que fazer, use a skill `proximo`.
 - Glossário em `docs/GLOSSARY.md`, decisões em `docs/adr/`.
-- SPECs ficam em `docs/specs/<frente>/<ID>-<feature>/`. Use `spec-play9`; a issue pai só aponta para a SPEC.
+- SPECs ficam em `docs/specs/<frente>/<ID>-<feature>/`. Use `spec-pxto`; a issue pai só aponta para a SPEC.
 - Um ticket por branch e por PR, com o ID da feature no título. Nunca faça commit direto na branch principal.
 - O merge é humano. O PR segue o modelo do repositório e traz a seção de evidência preenchida.
 - Requisito sem evidência é registrado em `validacao.md` como não verificado.
