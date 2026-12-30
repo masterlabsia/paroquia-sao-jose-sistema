@@ -35,6 +35,16 @@
   --color-vermelho: #a32d2d;
   --color-vermelho-fraco: #f8e9e9;
 
+  /* -- Menu de vidro. Só o menu usa: o vidro precisa das formas por trás -- */
+  --color-vidro: rgb(255 255 255 / 0.64);
+  --color-vidro-borda: rgb(255 255 255 / 0.9);
+  --color-vidro-item: rgb(255 255 255 / 0.82); /* hover, item ativo e busca */
+  --color-forma-1: #f0cf94;
+  --color-forma-2: #c9c4dc;
+  --color-menu-ativo: #27406e; /* ícone do item ativo */
+  --color-destaque: #c3f53c; /* avatar e chave ligada. Nunca texto nem botão */
+  --color-destaque-sobre: #18181b;
+
   /* -- Gráfico: nesta ordem, no máximo cinco -- */
   --color-serie-1: #3f62a3;
   --color-serie-2: #b0702a;
@@ -72,6 +82,7 @@
   --text-micro--font-weight: 500;
 
   /* -- Raio -- */
+  --radius-menu: 16px; /* só o painel do menu */
   --radius-cartao: 12px; /* cartão, modal */
   --radius-campo: 8px; /* campo, botão, item de menu, faixa */
   --radius-pilula: 6px; /* pílula, cápsula, barra */
@@ -79,6 +90,8 @@
   /* -- Elevação: só estas duas -- */
   --shadow-cartao: 0 1px 2px rgb(0 0 0 / 0.05);
   --shadow-painel: 0 4px 12px -6px rgb(0 0 0 / 0.12), 0 20px 48px -12px rgb(0 0 0 / 0.25);
+  --shadow-item:
+    inset 0 0 0 1px var(--color-vidro-borda), 0 2px 8px -2px rgb(0 0 0 / 0.16); /* item ativo do menu */
 
   --default-transition-duration: 150ms;
 
@@ -127,6 +140,13 @@
   --color-ambar-fraco: #2e2616;
   --color-vermelho: #f49a9f;
   --color-vermelho-fraco: #351c1f;
+
+  --color-vidro: rgb(40 35 27 / 0.58);
+  --color-vidro-borda: rgb(255 255 255 / 0.16);
+  --color-vidro-item: rgb(255 255 255 / 0.14);
+  --color-forma-1: #8a5a14;
+  --color-forma-2: #3f5212;
+  --color-menu-ativo: #c3f53c;
 
   --color-serie-1: #7f9fdf;
   --color-serie-2: #d99a55;
