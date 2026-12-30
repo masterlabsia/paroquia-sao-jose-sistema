@@ -199,6 +199,8 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
   await secretaria.waitForURL(/\/dizimo\/lotes\/[0-9a-f-]{36}$/)
   const daSecretaria = secretaria.url().split('/').at(-1)!
   lotes.push(daSecretaria)
+  // DIZ-002-R05: no lote dela, copia o extrato.
+  await expect(secretaria.getByRole('button', { name: 'Copiar extrato' })).toBeVisible()
   // DIZ-002-R08: o lote dela aparece no dia, para a Pastoral.
   const outraAba = await pastoral.context().newPage()
   await outraAba.goto(`/dizimo/prestacao-de-contas?domingo=${hojeNaParoquia()}`)

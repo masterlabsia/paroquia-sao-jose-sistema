@@ -28,6 +28,7 @@ import {
   nomeDoLote,
   quemRegistrou,
   type EstadoDoLote,
+  type Lote,
   type Registro,
 } from './mesa'
 import {
@@ -57,6 +58,7 @@ import {
   trocarTipo,
   vizinho,
 } from './periodo'
+import { extratoDoLote, textoDoExtrato } from './extrato'
 import { diasDaSecretaria } from './secretaria'
 import { lerAbertura } from './abertura'
 import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
@@ -789,4 +791,88 @@ describe('DIZ-002-R08: os dias da Secretaria', () => {
   ])('do endereço %o', (endereco, [origem, data, horario]) =>
     expect(lerAbertura(endereco, '2026-12-30', '10:00')).toEqual({ origem, data, horario }),
   )
+})
+
+describe('DIZ-002-R05: o texto para o grupo', () => {
+  const totais = {
+    total: 300,
+    formas: { dinheiro: 200, debito: 0, credito: 0, pix: 100 },
+    contribuicoes: 3,
+    abertos: 0,
+  }
+  const emReais = (valor: number) => `R$ ${valor},00`
+
+  it('traz o que é, as formas, a quantidade e o total', () => {
+    expect(textoDoExtrato(['Missa de domingo, 9h', '03/01/2027'], totais, emReais)).toBe(
+      [
+        'Dízimo',
+        'Missa de domingo, 9h',
+        '03/01/2027',
+        '',
+        'Dinheiro: R$ 200,00',
+        'Cartão de débito: R$ 0,00',
+        'Cartão de crédito: R$ 0,00',
+        'PIX: R$ 100,00',
+        '',
+        '3 contribuições',
+        'Total: R$ 300,00',
+      ].join('\n'),
+    )
+  })
+
+  it('do lote: sem as estornadas, e sem nenhum nome dos que o lote traz', () => {
+    const registro = (id: string, valor: number, estornadoEm: string | null = null): Registro => ({
+      id,
+      dizimista: { id: 'd', codigo: 4321, nome: 'Rosa Teste' },
+      competencia: '2027-01-01',
+      valor,
+      forma: 'dinheiro',
+      dataPagamento: '2027-01-05',
+      quem: 'Ana',
+      em: '2027-01-05T12:10:00Z',
+      estornadoEm,
+      estornadoPor: estornadoEm && 'Bento',
+      motivoEstorno: null,
+      corrige: false,
+      envio: id,
+    })
+    const lote: Lote = {
+      id: 'l',
+      origem: 'secretaria',
+      data: '2027-01-05',
+      horario: null,
+      situacao: 'divergente',
+      recebidoPor: 'Marta',
+      abertoPor: 'Ana',
+      abertoEm: '2027-01-05T12:00:00Z',
+      fechadoPor: 'Ana',
+      fechadoEm: '2027-01-05T13:00:00Z',
+      contado: { dinheiro: 40 },
+      justificativa: 'Rosa levou o troco',
+      semConferencia: true,
+      emConferencia: false,
+      versao: 1,
+    }
+    const registros = [registro('a', 50), registro('b', 7, '2027-01-05T12:20:00Z')]
+    expect(extratoDoLote({ lote, registros }, emReais)).toBe(
+      [
+        'Dízimo',
+        'Recebido na Secretaria',
+        '05/01/2027',
+        '',
+        'Dinheiro: R$ 50,00',
+        'Cartão de débito: R$ 0,00',
+        'Cartão de crédito: R$ 0,00',
+        'PIX: R$ 0,00',
+        '',
+        '1 contribuição',
+        'Total: R$ 50,00',
+      ].join('\n'),
+    )
+  })
+
+  it('com lote aberto, diz que pode mudar', () => {
+    const texto = textoDoExtrato(['janeiro de 2027'], { ...totais, abertos: 2 }, emReais)
+    expect(texto.endsWith('\n\n2 lotes ainda abertos: os valores podem mudar.')).toBe(true)
+  })
 })

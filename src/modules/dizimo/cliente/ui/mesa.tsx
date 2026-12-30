@@ -8,6 +8,7 @@ import { Botao } from '@/componentes/botao'
 import { CabecalhoPagina } from '@/componentes/cabecalho-pagina'
 import { Pilula } from '@/componentes/pilula'
 import { CABECALHO_AUTOMATICO } from '@/lib/auth/inatividade'
+import { reais } from '@/lib/dinheiro'
 
 import type { ItemDizimista } from '../../dominio/cadastro'
 import { competenciaDe } from '../../dominio/competencia'
@@ -20,6 +21,7 @@ import {
   type PedidoPassagem,
 } from '../../dominio/conferencia'
 import type { DecisaoCorrecao } from '../../dominio/correcao'
+import { extratoDoLote } from '../../dominio/extrato'
 import type { EventoHistorico } from '../../dominio/historico'
 import {
   corrigidoDepoisDeFechar,
@@ -287,7 +289,12 @@ export function Mesa({
         </div>
         <div className="flex flex-col gap-6">
           <TotaisDoLote lote={lote} registros={registros} indicadoPor={quemFecha.indicadoPor} />
-          <RecibosDoLote lote={lote} {...recibos} aoEmitir={acoes.emitirRecibo} />
+          <RecibosDoLote
+            lote={lote}
+            {...recibos}
+            extrato={extratoDoLote(estado, reais)}
+            aoEmitir={acoes.emitirRecibo}
+          />
           {registra ? <CartaoPix {...pix} /> : null}
         </div>
       </div>
