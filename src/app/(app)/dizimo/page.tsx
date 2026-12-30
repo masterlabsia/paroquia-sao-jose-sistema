@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { CabecalhoPagina } from '@/componentes/cabecalho-pagina'
 import { LinkBotao } from '@/componentes/link-botao'
 import { AniversariosDoPainel } from '@/modules/dizimo/cliente/ui/aniversarios-do-painel'
+import { CartoesNaoRetirados, PrepararCartoes } from '@/modules/dizimo/cliente/ui/avisos-de-cartoes'
 import { ListaLotes } from '@/modules/dizimo/cliente/ui/lista-lotes'
 import { consultarAniversariosDoPainel } from '@/modules/dizimo/servidor/acoes/consultar-aniversarios'
 import { consultarInicio } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
@@ -36,6 +37,7 @@ export default async function Pagina() {
         descricao={modulo.descricao}
         acao={opera ? <LinkBotao href="/dizimo/lotes/novo">Abrir lote</LinkBotao> : null}
       />
+      {aniversarios?.preparar ? <PrepararCartoes {...aniversarios.preparar} /> : null}
       {abertos && abertos.length > 0 ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-subtitulo text-tinta">Lotes abertos</h2>
@@ -58,6 +60,7 @@ export default async function Pagina() {
           />
         ) : null}
       </div>
+      {aniversarios ? <CartoesNaoRetirados pessoas={aniversarios.naoRetirados} /> : null}
       {aniversarios ? (
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -66,7 +69,7 @@ export default async function Pagina() {
               Ver a lista do mês
             </LinkBotao>
           </div>
-          <AniversariosDoPainel grupos={aniversarios} />
+          <AniversariosDoPainel grupos={aniversarios.grupos} />
         </section>
       ) : null}
     </div>

@@ -5,17 +5,46 @@ import { temAlgumPapel } from '@/lib/auth/papeis'
 import { hojeNaParoquia } from '@/lib/hoje'
 
 import { agruparAniversarios, fraseDoAlerta, mesesDoPainel } from '../../dominio/aniversario'
-import { lerSituacao, podeAssinar, type FiltrosDoMes } from '../../dominio/cartao'
+import {
+  fraseDePreparar,
+  lerSituacao,
+  mesAPreparar,
+  mesesDosNaoRetirados,
+  naoRetirados,
+  podeAssinar,
+  type FiltrosDoMes,
+} from '../../dominio/cartao'
 import { lerMes } from '../../dominio/competencia'
 import { buscarAniversariantes, buscarCartoesDoMes } from '../dados/aniversarios'
 import { LEEM_CADASTRO, PREPARAM_CARTAO, veAlertaDeAniversarios, veContribuicao } from '../papeis'
 
 // Leitura para RSC, sem 'use server': com a diretiva viraria endpoint público.
 
-/** Hoje, esta semana e o resto do mês (DIZ-001-R01). */
+/** Os aniversários (DIZ-001-R01) e os avisos de cartão (R06 e R10). */
 export async function consultarAniversariosDoPainel() {
-  await exigirPapel(...LEEM_CADASTRO)
-  return agruparDeHoje()
+  const papeis = await exigirPapel(...LEEM_CADASTRO)
+  const hoje = hojeNaParoquia()
+  const meses = [...new Set([...mesesDoPainel(hoje), ...mesesDosNaoRetirados(hoje)])]
+  const [pessoas, preparar] = await Promise.all([
+    buscarAniversariantes(meses),
+    temAlgumPapel(papeis, PREPARAM_CARTAO) ? avisoDePreparar(hoje) : null,
+  ])
+  return {
+    grupos: agruparAniversarios(pessoas, hoje),
+    naoRetirados: naoRetirados(pessoas, hoje),
+    preparar,
+  }
+}
+
+async function avisoDePreparar(hoje: string) {
+  const inicio = mesAPreparar(hoje)
+  if (!inicio) return null
+  const { pessoas } = await buscarCartoesDoMes(inicio, {
+    situacao: 'a_preparar',
+    contribuiu: false,
+  })
+  const frase = fraseDePreparar(inicio, pessoas.length)
+  return frase ? { frase, inicio } : null
 }
 
 async function agruparDeHoje() {

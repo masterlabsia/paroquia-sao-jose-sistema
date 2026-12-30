@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 
 import type { PapelSistema } from '@/lib/auth/papeis'
 import { hojeNaParoquia } from '@/lib/hoje'
-import { competenciaDe, nomeDaCompetencia } from '@/modules/dizimo/dominio/competencia'
+import { competenciaDe, nomeDaCompetencia, somarMeses } from '@/modules/dizimo/dominio/competencia'
+import { somarDias } from '@/modules/dizimo/dominio/data'
 
 import { clienteDoPapel } from '../setup/clientes'
 import { limparDizimo } from '../setup/limpeza-dizimo'
@@ -12,6 +13,8 @@ import { entrar } from './apoio'
 const PREFIXO = 'Teste Aniversário'
 /** `dd/mm`, como a tela mostra. */
 const DIA = hojeNaParoquia().split('-').slice(1).reverse().join('/')
+const ONTEM = somarDias(hojeNaParoquia(), -1)
+const MES_SEGUINTE = somarMeses(competenciaDe(hojeNaParoquia()), 1)
 const CARIMBO = Date.now()
 // O carimbo vem antes: a limpeza de um processo não pode levar as pessoas do outro.
 const MEU_PREFIXO = `${PREFIXO} ${process.pid} ${CARIMBO}`
@@ -53,6 +56,23 @@ test.describe('com aniversariantes', () => {
     })
     if (cartao.error) throw cartao.error
     await inscrever('Reservada', { preferencia_contato: 'nenhum' })
+
+    // O prazo do painel alcança ontem em qualquer dia do ano.
+    const [anoOntem, mesOntem, diaOntem] = ONTEM.split('-').map(Number)
+    const deOntem = { nascimento_dia: diaOntem, nascimento_mes: mesOntem }
+    await inscrever('De Ontem Sem Assinar', deOntem)
+    const naoRetirados = [
+      await inscrever('De Ontem', deOntem),
+      await inscrever('De Ontem Reservada', { ...deOntem, preferencia_contato: 'nenhum' }),
+    ]
+    const antigos = await pastoral.rpc('assinar_cartoes', {
+      p_dizimistas: naoRetirados.map((d) => d.id),
+      p_ano: anoOntem,
+    })
+    if (antigos.error) throw antigos.error
+    const mesSeguinte = Number(MES_SEGUINTE.slice(5, 7))
+    await inscrever('Do Mês Seguinte', { nascimento_dia: 10, nascimento_mes: mesSeguinte })
+
     await inscrever('Sem Data', { nascimento_dia: null, nascimento_mes: null })
     const { error } = await pastoral.rpc('mudar_situacao_dizimista', {
       p_id: (await inscrever('Inativo')).id,
@@ -83,6 +103,66 @@ test.describe('com aniversariantes', () => {
       await expect(linha('Reservada')).not.toContainText('90000')
       await expect(page.getByText(nome('Inativo'))).toHaveCount(0)
       await expect(page.getByText(nome('Sem Data'))).toHaveCount(0)
+      await page.context().close()
+    }
+    await Promise.all((['pastoral_dizimo', 'secretaria', 'paroco', 'admin'] as const).map(conferir))
+  })
+
+  test('DIZ-001-R06: a partir do dia 20, só a Pastoral vê o aviso de preparar', async ({
+    browser,
+  }) => {
+    const conferir = async (papel: PapelSistema) => {
+      const page = await entrar(browser, CONTA_DO_PAPEL[papel])
+      await page.goto('/dizimo')
+      await expect(page.getByRole('heading', { name: 'Aniversários' })).toBeVisible()
+      const aviso = page.getByText(/^Preparar cartões de /)
+      if (papel !== 'pastoral_dizimo' || Number(hojeNaParoquia().slice(8)) < 20) {
+        await expect(aviso, papel).toHaveCount(0)
+      } else {
+        const [ano, mes] = MES_SEGUINTE.split('-').map(Number)
+        const pastoral = await clienteDoPapel('pastoral_dizimo')
+        // De novo se outro teste inscrever alguém entre a tela e a conta.
+        await expect(async () => {
+          await page.reload()
+          const { count } = await pastoral.rpc(
+            'aniversariantes_do_mes',
+            { p_ano: ano, p_mes: mes, p_situacao: 'a_preparar' },
+            { count: 'exact', head: true, get: true },
+          )
+          expect(count).toBeGreaterThan(0)
+          await expect(aviso).toContainText(`(${count})`, { timeout: 2000 })
+        }).toPass({ timeout: 20_000 })
+        await page.getByRole('link', { name: /^Ver a lista de / }).click()
+        await expect(
+          page.getByRole('heading', { name: nomeDaCompetencia(MES_SEGUINTE) }),
+        ).toBeVisible()
+        await expect(page.getByRole('link', { name: nome('Do Mês Seguinte') })).toBeVisible()
+      }
+      await page.context().close()
+    }
+    await Promise.all((['pastoral_dizimo', 'secretaria', 'paroco', 'admin'] as const).map(conferir))
+  })
+
+  test('DIZ-001-R10: cartão não retirado aparece com o contato para quem lê o cadastro', async ({
+    browser,
+  }) => {
+    const conferir = async (papel: PapelSistema) => {
+      const page = await entrar(browser, CONTA_DO_PAPEL[papel])
+      await page.goto('/dizimo')
+      const lista = page.getByRole('region', { name: 'Cartões não retirados' })
+      const linha = (quem: string) =>
+        lista
+          .getByRole('row')
+          .filter({ has: page.getByRole('link', { name: nome(quem), exact: true }) })
+      await expect(linha('De Ontem')).toContainText('(21) 90000-0000')
+      await expect(linha('De Ontem')).toContainText(ONTEM.split('-').slice(1).reverse().join('/'))
+      await expect(linha('De Ontem Reservada')).toContainText('Prefere não receber contato')
+      await expect(linha('De Ontem Reservada')).not.toContainText('90000')
+      await expect(linha('De Ontem Sem Assinar')).toHaveCount(0)
+      // Assinado, mas o aniversário é hoje.
+      await expect(linha('Adulto')).toHaveCount(0)
+      // R09: entregar é só na mesa.
+      await expect(lista.getByRole('button')).toHaveCount(0)
       await page.context().close()
     }
     await Promise.all((['pastoral_dizimo', 'secretaria', 'paroco', 'admin'] as const).map(conferir))
@@ -225,12 +305,15 @@ test('DIZ-001-R04: quem não lê o cadastro recebe "não encontrado" na lista do
   )
 })
 
-test('DIZ-001-R01: Tesouraria e Conselho abrem o módulo sem a seção', async ({ browser }) => {
+test('DIZ-001-R01, R06 e R10: Tesouraria e Conselho abrem o módulo sem aniversário nem cartão', async ({
+  browser,
+}) => {
   for (const papel of ['tesouraria', 'conselho_economico'] as const) {
     const page = await entrar(browser, CONTA_DO_PAPEL[papel])
     expect((await page.goto('/dizimo'))?.status(), papel).toBe(200)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Aniversários' })).toHaveCount(0)
+    await expect(page.getByText(/cartões/i)).toHaveCount(0)
     await page.context().close()
   }
 })
