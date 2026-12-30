@@ -1,89 +1,80 @@
-import Link from 'next/link'
-
 import { CabecalhoPagina } from '@/componentes/cabecalho-pagina'
 import { LinkBotao } from '@/componentes/link-botao'
-import { AniversariosDoPainel } from '@/modules/dizimo/cliente/ui/aniversarios-do-painel'
-import { CartoesNaoRetirados, PrepararCartoes } from '@/modules/dizimo/cliente/ui/avisos-de-cartoes'
-import { ListaLotes } from '@/modules/dizimo/cliente/ui/lista-lotes'
-import { MissasSemLote } from '@/modules/dizimo/cliente/ui/missas-sem-lote'
+import { cn } from '@/lib/utils'
+import { AbasDoDizimo } from '@/modules/dizimo/cliente/ui/abas-do-dizimo'
+import { LotesDaEntrada } from '@/modules/dizimo/cliente/ui/lotes-da-entrada'
+import { PrepararCartoes, TotalDoMes } from '@/modules/dizimo/cliente/ui/mes-na-entrada'
+import {
+  AniversariosDaEntrada,
+  CartoesNaoRetirados,
+} from '@/modules/dizimo/cliente/ui/pessoas-da-entrada'
 import { ResumoDoConselho } from '@/modules/dizimo/cliente/ui/resumo-do-conselho'
 import { consultarAniversariosDoPainel } from '@/modules/dizimo/servidor/acoes/consultar-aniversarios'
 import { consultarInicio } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
 import { consultarResumoDoConselho } from '@/modules/dizimo/servidor/acoes/consultar-resumo'
 import { MODULOS } from '@/modules/registro'
 
-function Atalho({ href, titulo, texto }: { href: string; titulo: string; texto: string }) {
-  return (
-    <Link
-      href={href}
-      className="rounded-cartao border border-linha bg-superficie p-5 shadow-cartao transition-colors hover:border-linha-forte"
-    >
-      <span className="block text-subtitulo text-tinta">{titulo}</span>
-      <span className="mt-1 block text-apoio text-tinta-fraca">{texto}</span>
-    </Link>
-  )
-}
-
 export default async function Pagina({ searchParams }: PageProps<'/dizimo'>) {
-  const { cadastro, opera, conselho, pastoral, abertos, semLote, mes } = await consultarInicio()
+  const { cadastro, opera, conselho, pastoral, leTodos, abertos, semLote, hoje, mes } =
+    await consultarInicio()
   const resumo = conselho ? await consultarResumoDoConselho((await searchParams).ano) : null
   const aniversarios = cadastro ? await consultarAniversariosDoPainel() : null
   const modulo = MODULOS.find((m) => m.id === 'dizimo')!
+
+  // Cada papel lê do que é a tela dele. O total é pela data do lote, não pela competência.
+  const descricao =
+    cadastro && leTodos
+      ? modulo.descricao
+      : cadastro
+        ? 'Dizimistas, cartões e aniversários.'
+        : leTodos
+          ? 'Lotes e o total de cada mês.'
+          : 'O total de cada mês, pela data dos lotes, sem as contribuições estornadas.'
+
   return (
-    <div className="flex flex-col gap-8">
-      <CabecalhoPagina
-        titulo={modulo.rotulo}
-        descricao={
-          cadastro || abertos
-            ? modulo.descricao
-            : 'O total de cada mês, pela data dos lotes, sem as contribuições estornadas.'
-        }
-        acao={opera ? <LinkBotao href="/dizimo/lotes/novo">Abrir lote</LinkBotao> : null}
-      />
-      {resumo ? <ResumoDoConselho {...resumo} /> : null}
-      {aniversarios?.preparar ? <PrepararCartoes {...aniversarios.preparar} /> : null}
-      {abertos && abertos.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-subtitulo text-tinta">Lotes abertos</h2>
-          <ListaLotes lotes={abertos} />
-        </section>
-      ) : null}
-      <MissasSemLote missas={semLote} abre={pastoral} />
-      <div className="grid gap-4 md:grid-cols-2">
-        {mes ? (
-          <Atalho
-            href={mes.endereco}
-            titulo={mes.titulo}
-            texto="Prestação de contas: a soma por forma e por lote."
+    <div className="@container">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
+          <CabecalhoPagina
+            titulo={modulo.rotulo}
+            descricao={descricao}
+            acao={opera ? <LinkBotao href="/dizimo/lotes/novo">Abrir lote</LinkBotao> : null}
           />
-        ) : null}
-        {cadastro ? (
-          <Atalho
-            href="/dizimo/dizimistas"
-            titulo="Dizimistas"
-            texto="Busque por nome ou código, veja o cadastro e o histórico de cada pessoa."
-          />
-        ) : null}
+          <AbasDoDizimo cadastro={cadastro} lotes={abertos !== null} prestacao={leTodos} />
+        </div>
+        {resumo ? <ResumoDoConselho {...resumo} /> : null}
         {abertos ? (
-          <Atalho
-            href="/dizimo/lotes"
-            titulo="Lotes"
-            texto="O que foi registrado e contado em cada missa, na Secretaria e por PIX."
-          />
+          <div className={cn('grid gap-5', mes && '@3xl:grid-cols-[minmax(0,1fr)_288px]')}>
+            <LotesDaEntrada
+              lotes={abertos}
+              semLote={semLote}
+              hoje={hoje}
+              leTodos={leTodos}
+              abreMissa={pastoral}
+            />
+            {mes ? (
+              <div className="flex flex-col gap-5">
+                <TotalDoMes {...mes} />
+                {aniversarios?.preparar ? <PrepararCartoes {...aniversarios.preparar} /> : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {aniversarios ? (
+          <div
+            className={cn(
+              'grid items-start gap-5',
+              aniversarios.naoRetirados.length > 0 && '@3xl:grid-cols-2',
+            )}
+          >
+            <AniversariosDaEntrada
+              hoje={aniversarios.grupos.hoje}
+              semana={aniversarios.grupos.semana}
+            />
+            <CartoesNaoRetirados pessoas={aniversarios.naoRetirados} />
+          </div>
         ) : null}
       </div>
-      {aniversarios ? <CartoesNaoRetirados pessoas={aniversarios.naoRetirados} /> : null}
-      {aniversarios ? (
-        <section className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-subtitulo text-tinta">Aniversários</h2>
-            <LinkBotao variante="secundario" href="/dizimo/aniversarios">
-              Ver a lista do mês
-            </LinkBotao>
-          </div>
-          <AniversariosDoPainel grupos={aniversarios.grupos} />
-        </section>
-      ) : null}
     </div>
   )
 }

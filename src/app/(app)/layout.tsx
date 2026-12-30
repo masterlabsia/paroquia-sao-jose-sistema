@@ -4,6 +4,7 @@ import { Menu } from '@/componentes/menu'
 import { menuPorGrupo } from '@/lib/auth/navegacao'
 import { ROTULO_PAPEL, papelPrincipal } from '@/lib/auth/papeis'
 import { obterNome, obterPapeis } from '@/lib/auth/sessao'
+import { COOKIE_MENU, lerMenuRecolhido } from '@/lib/menu-recolhido'
 import { COOKIE_TEMA, lerTema } from '@/lib/tema'
 import { MODULOS } from '@/modules/registro'
 
@@ -12,7 +13,8 @@ import { alternarTema, sair } from './acoes'
 export default async function LayoutApp({ children }: LayoutProps<'/'>) {
   const nome = await obterNome()
   const papeis = await obterPapeis()
-  const tema = lerTema((await cookies()).get(COOKIE_TEMA)?.value)
+  const jarra = await cookies()
+  const tema = lerTema(jarra.get(COOKIE_TEMA)?.value)
 
   const principal = papelPrincipal(papeis)
 
@@ -23,6 +25,7 @@ export default async function LayoutApp({ children }: LayoutProps<'/'>) {
         nome={nome}
         papel={principal ? ROTULO_PAPEL[principal] : 'Sem papel atribuído'}
         tema={tema}
+        recolhidoInicial={lerMenuRecolhido(jarra.get(COOKIE_MENU)?.value)}
         aoSair={sair}
         aoAlternarTema={alternarTema}
       />

@@ -70,6 +70,22 @@ export function menuPorGrupo(
   })).filter((entrada) => entrada.itens.length > 0)
 }
 
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/** Busca do menu: acha pelo nome da tela, sem exigir acento nem maiúscula. */
+export function combinaComBusca(rotulo: string, busca: string): boolean {
+  return semAcento(rotulo).includes(semAcento(busca.trim()))
+}
+
+export function filtrarMenu(grupos: readonly ItemMenu[], busca: string): ItemMenu[] {
+  return grupos
+    .map(({ grupo, itens }) => ({
+      grupo,
+      itens: itens.filter((modulo) => combinaComBusca(modulo.rotulo, busca)),
+    }))
+    .filter((entrada) => entrada.itens.length > 0)
+}
+
 /** O proxy deriva daqui, em vez de manter uma lista MODULOS_SENSIVEIS à parte. */
 export function rotasSensiveis(modulos: readonly ManifestoModulo[]): string[] {
   return modulos.filter((modulo) => modulo.sensivel).map((modulo) => modulo.rota)

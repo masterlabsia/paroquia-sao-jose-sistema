@@ -29,5 +29,8 @@ export function somarMeses(competencia: DataIso, meses: number): DataIso {
   return montar(Math.floor(total / 12), (total % 12) + 1, 1)
 }
 
+/** "janeiro", sem ano. */
+export const nomeDoMes = (data: DataIso) => MESES[mesDe(data) - 1]!
+
 export const nomeDaCompetencia = (competencia: DataIso) =>
   `${MESES[mesDe(competencia) - 1]} de ${anoDe(competencia)}`

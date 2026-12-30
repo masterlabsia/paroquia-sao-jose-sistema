@@ -72,4 +72,4 @@ Login, Painel e depois os módulos conforme ganham função, cada um a partir de
 
 ## Etapa 5: seletor de tema
 
-Claro é o padrão. A escolha fica em cookie, lido no `layout.tsx`, que já entrega `<html class="dark">` do servidor. Com `localStorage` a página pisca em branco. O controle fica no rodapé do menu, com a ação por extenso: "Usar tema escuro".
+Claro é o padrão. A escolha fica em cookie, lido no `layout.tsx`, que já entrega `<html class="dark">` do servidor. Com `localStorage` a página pisca em branco. O controle fica no rodapé do menu: uma chave (`role="switch"`) com o nome "Modo escuro".

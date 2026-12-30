@@ -9,8 +9,8 @@ const juntar = extendTailwindMerge({
   extend: {
     theme: {
       text: ['heroi', 'titulo', 'seccao', 'subtitulo', 'corpo', 'apoio', 'rotulo', 'micro'],
-      radius: ['cartao', 'campo', 'pilula'],
-      shadow: ['cartao', 'painel'],
+      radius: ['bloco', 'cartao', 'campo', 'pilula'],
+      shadow: ['cartao', 'painel', 'bloco', 'item'],
     },
   },
 })

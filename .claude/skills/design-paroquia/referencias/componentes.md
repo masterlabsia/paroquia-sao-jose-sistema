@@ -16,11 +16,13 @@ Classes são a receita, não sugestão. Espaço usa a escala nativa do Tailwind 
 └──────────┴─────────────────────────────┘
 ```
 
-- **Menu [existe]**: 260px, `bg-superficie border-r border-linha`. Sempre aberto a partir de `md`. Abaixo disso vira gaveta aberta por um botão com o texto "Menu".
+- **Menu [existe]**: painel de vidro (`.vidro`) de 260px, solto 12px da borda, sobre as formas de `.coluna-menu`. As formas não saem da coluna: atrás do conteúdo, o texto cinza perderia contraste. Abaixo de `md` vira gaveta aberta por um botão com o texto "Menu".
+- **Recolhido**: 72px, só ícones, por escolha da pessoa e lembrado em cookie. Cada ícone mantém o nome em `sr-only` e o mostra ao lado no foco e no mouse (`Dica`). A gaveta do celular nunca recolhe.
+- **Busca**: filtra as telas pelo nome, sem exigir acento, e se limpa ao navegar. O rótulo é `sr-only`: exceção à regra 7, só aqui.
 - Grupo: `text-micro text-tinta-sutil`, sem caixa alta, sem clique.
-- Item: `min-h-11 rounded-campo px-3 gap-3 text-apoio`, ícone Lucide de 18px **mais** texto. Hover `bg-realce`. Ativo `bg-realce font-medium text-tinta`, ícone em `text-azul` e `aria-current="page"`.
+- Item: `min-h-11 rounded-full px-3 gap-2.5 text-apoio`, ícone Lucide de 18px **mais** texto. Hover `bg-vidro-item`. Ativo `bg-vidro-item shadow-item font-medium text-tinta`, ícone em `text-menu-ativo` e `aria-current="page"`.
 - Selo de pendência à direita: `bg-ambar-fraco text-ambar`, só quando maior que zero.
-- Rodapé: nome, papel, troca de tema e "Sair", em texto.
+- Rodapé: avatar com a inicial, nome e papel (leva a Minha conta), chave "Modo escuro" e "Sair". Recolhido, "Sair" fica embaixo da chave.
 - Módulo novo declara `descricao` e `icone` no manifesto; menu, Painel e cabeçalho da tela saem dali.
 - **Voltar [existe]**: `Voltar`, acima do cabeçalho em tela de segundo nível. Destino fixo e escrito: "Voltar para Administração".
 - **Trilha [criar]**: só com dois níveis ou mais. O último é `text-tinta`, sem link.
@@ -55,6 +57,8 @@ A principal à vista, em `secundario`. Havendo outras, um botão "Mais ações" 
 
 `rounded-cartao border border-linha bg-superficie shadow-cartao`, `p-5`.
 Com cabeçalho: título em `text-subtitulo`, descrição em `text-rotulo font-normal text-tinta-fraca`, ação à direita. Régua `border-b border-linha` só quando o corpo é lista ou tabela. Cartão não entra em cartão: dentro dele, separe com régua.
+
+**Bloco de tela de entrada** (`variante="bloco"`): 16px de raio e borda `linha-bloco`, com o espaço interno por conta de quem usa. `variante="primeiro"` tem a sombra maior e marca o que se olha antes: um por tela. Modelo: `src/app/(app)/dizimo/page.tsx`, com abas para as telas do módulo, que no celular viram botões.
 
 ## Indicador [criar]
 

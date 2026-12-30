@@ -1,5 +1,5 @@
-import { competenciaDe, lerMes, MESES, nomeDaCompetencia, somarMeses } from './competencia'
-import { diaDaSemana, ehDataIso, formatarData, mesDe, somarDias, type DataIso } from './data'
+import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
+import { diaDaSemana, ehDataIso, formatarData, somarDias, type DataIso } from './data'
 import { emCentavos, FORMAS, type Forma } from './lote'
 import type { ResumoLote } from './mesa'
 
@@ -88,9 +88,3 @@ export function somarLotes(
 
 export const fraseDeAbertos = (quantos: number) =>
   `${quantos === 1 ? '1 lote ainda aberto' : `${quantos} lotes ainda abertos`}: os valores podem mudar`
-
-/** Na entrada do Dízimo (DIZ-002-R07). `total` já escrito em reais; nulo: nenhum lote. */
-export function fraseDoMes(inicio: DataIso, total: string | null): string {
-  const mes = MESES[mesDe(inicio) - 1]
-  return total === null ? `Sem lotes em ${mes}` : `Total de ${mes}: ${total}`
-}

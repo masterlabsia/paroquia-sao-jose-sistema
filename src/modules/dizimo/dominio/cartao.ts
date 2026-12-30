@@ -1,5 +1,5 @@
 import { anoDoCartao, dataNoAno, type Aniversario } from './aniversario'
-import { competenciaDe, MESES, somarMeses } from './competencia'
+import { competenciaDe, somarMeses } from './competencia'
 import { anoDe, diaDe, diaEMes, mesDe, type DataIso } from './data'
 
 export const SITUACOES_CARTAO = {
@@ -43,8 +43,8 @@ export const mesAPreparar = (hoje: DataIso): DataIso | null =>
   diaDe(hoje) >= DIA_DE_PREPARAR ? somarMeses(competenciaDe(hoje), 1) : null
 
 /** `null`: todos assinados, não há o que preparar. */
-export const fraseDePreparar = (inicio: DataIso, faltam: number): string | null =>
-  faltam === 0 ? null : `Preparar cartões de ${MESES[mesDe(inicio) - 1]} (${faltam})`
+export const fraseDePreparar = (faltam: number): string | null =>
+  faltam === 0 ? null : faltam === 1 ? '1 cartão a preparar' : `${faltam} cartões a preparar`
 
 /** O passo que se desfaz. "Não retirado" é um assinado cujo dia passou. */
 export type PassoDoCartao = 'assinado' | 'entregue'

@@ -26,6 +26,7 @@
 
   /* -- Linhas -- */
   --color-linha: #e4e4e8; /* borda de cartão, régua: decorativa */
+  --color-linha-bloco: #cfcfd7; /* borda de bloco: um tom acima da do cartão */
   --color-linha-forte: #85858f; /* borda de campo e botão: precisa de 3:1 */
 
   /* -- Ação -- */
@@ -41,6 +42,16 @@
   --color-ambar-fraco: #f8eedc;
   --color-vermelho: #a32d2d;
   --color-vermelho-fraco: #f8e9e9;
+
+  /* -- Menu de vidro. Só o menu usa: o vidro precisa das formas por trás -- */
+  --color-vidro: rgb(255 255 255 / 0.64);
+  --color-vidro-borda: rgb(255 255 255 / 0.9);
+  --color-vidro-item: rgb(255 255 255 / 0.82); /* hover, item ativo e busca */
+  --color-forma-1: #f0cf94;
+  --color-forma-2: #c9c4dc;
+  --color-menu-ativo: #27406e; /* ícone do item ativo */
+  --color-destaque: #c3f53c; /* avatar e chave ligada. Nunca texto nem botão */
+  --color-destaque-sobre: #18181b;
 
   /* -- Gráfico: nesta ordem, no máximo cinco -- */
   --color-serie-1: #3f62a3;
@@ -79,6 +90,7 @@
   --text-micro--font-weight: 500;
 
   /* -- Raio -- */
+  --radius-bloco: 16px; /* painel do menu e bloco de tela de entrada */
   --radius-cartao: 12px; /* cartão, modal */
   --radius-campo: 8px; /* campo, botão, item de menu, faixa */
   --radius-pilula: 6px; /* pílula, cápsula, barra */
@@ -86,6 +98,10 @@
   /* -- Elevação: só estas duas -- */
   --shadow-cartao: 0 1px 2px rgb(0 0 0 / 0.05);
   --shadow-painel: 0 4px 12px -6px rgb(0 0 0 / 0.12), 0 20px 48px -12px rgb(0 0 0 / 0.25);
+  --shadow-bloco:
+    0 1px 2px rgb(0 0 0 / 0.05), 0 12px 24px -18px rgb(0 0 0 / 0.28); /* o bloco que vem primeiro */
+  --shadow-item:
+    inset 0 0 0 1px var(--color-vidro-borda), 0 2px 8px -2px rgb(0 0 0 / 0.16); /* item ativo do menu */
 
   --default-transition-duration: 150ms;
 
@@ -121,6 +137,7 @@
   --color-tinta-sutil: #9395a0;
 
   --color-linha: #2a2c31;
+  --color-linha-bloco: #2f3137;
   --color-linha-forte: #70737e;
 
   --color-azul: #9db7ec;
@@ -134,6 +151,13 @@
   --color-ambar-fraco: #2e2616;
   --color-vermelho: #f49a9f;
   --color-vermelho-fraco: #351c1f;
+
+  --color-vidro: rgb(40 35 27 / 0.58);
+  --color-vidro-borda: rgb(255 255 255 / 0.16);
+  --color-vidro-item: rgb(255 255 255 / 0.14);
+  --color-forma-1: #8a5a14;
+  --color-forma-2: #3f5212;
+  --color-menu-ativo: #c3f53c;
 
   --color-serie-1: #7f9fdf;
   --color-serie-2: #d99a55;
@@ -209,6 +233,78 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* As formas ficam só na coluna do menu: atrás do conteúdo, o texto cinza
+     perderia contraste. */
+  .coluna-menu::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    /* Some antes da borda: senão a coluna recolhida corta a forma em linha reta. */
+    mask-image: linear-gradient(to left, transparent, black 48px);
+    background-image:
+      radial-gradient(circle at 40px 110px, var(--color-forma-1) 0 130px, transparent 210px),
+      radial-gradient(circle at 250px 620px, var(--color-forma-2) 0 150px, transparent 250px);
+  }
+
+  /* No escuro as formas são brilhos menores, que cabem inteiros na coluna. Com o
+     menu recolhido encolhem junto. */
+  .dark .coluna-menu::before {
+    --brilho: 1;
+    mask-image: none;
+    background-image:
+      radial-gradient(
+        circle at calc(40px * var(--brilho)) 110px,
+        var(--color-forma-1) 0 calc(110px * var(--brilho)),
+        transparent calc(200px * var(--brilho))
+      ),
+      radial-gradient(
+        circle at calc(120px * var(--brilho)) 640px,
+        var(--color-forma-2) 0 calc(70px * var(--brilho)),
+        transparent calc(145px * var(--brilho))
+      );
+  }
+  .dark .coluna-menu[data-recolhido]::before {
+    --brilho: 0.35;
+  }
+
+  .vidro {
+    border: 1px solid var(--color-vidro-borda);
+    border-radius: var(--radius-bloco);
+    background-color: var(--color-vidro);
+    box-shadow: 0 8px 32px -12px rgb(0 0 0 / 0.22);
+    backdrop-filter: blur(20px) saturate(140%);
+  }
+
+  /* Na gaveta o que passa por trás é a tela inteira, com texto: menos translúcido. */
+  .vidro-gaveta {
+    background-color: color-mix(in srgb, var(--color-superficie) 86%, transparent);
+  }
+
+  /* Sobre o vidro escuro os cinzas de sempre ficam apagados. Vale só aqui dentro. */
+  .dark .vidro {
+    --color-tinta-fraca: #d0d1d6;
+    --color-tinta-sutil: #b8bac2;
+  }
+
+  @supports not (backdrop-filter: blur(1px)) {
+    .vidro {
+      background-color: var(--color-superficie);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .coluna-menu::before {
+      display: none;
+    }
+    .vidro {
+      background-color: var(--color-superficie);
+      backdrop-filter: none;
     }
   }
 }

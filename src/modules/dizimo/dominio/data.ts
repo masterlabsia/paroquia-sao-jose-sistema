@@ -51,6 +51,9 @@ export function lerDataBr(texto: string): DataIso | null {
   return ano >= 1900 && dataExiste(ano, mes, dia) ? montar(ano, mes, dia) : null
 }
 
+/** "dom": cabe no bloco do dia. */
+export const diaCurto = (data: DataIso) => DIAS_DA_SEMANA[diaDaSemana(data)]!.slice(0, 3)
+
 /** "05/01", sem ano. */
 export const diaEMes = (dia: number, mes: number) => `${dois(dia)}/${dois(mes)}`
 

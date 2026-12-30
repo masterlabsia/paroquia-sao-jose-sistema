@@ -31,13 +31,13 @@ Esta skill supera `docs/Design system em escopo/` em **aparência**: cor, escala
 3. **Verde, âmbar e vermelho são status**, sempre com a palavra ao lado. Nunca em botão comum, título ou ícone decorativo.
 4. **Nada abaixo de 13px** (`text-micro`), nos dois temas.
 5. **Alvo de 44px**, 48px em toque. O visual pode ser mais baixo; a área clicável, não.
-6. **Todo botão tem texto.** Ícone acompanha o texto, nunca o substitui. Única exceção: fechar modal, com `sr-only`.
+6. **Todo botão tem texto.** Ícone acompanha o texto, nunca o substitui. Duas exceções, com o nome em `sr-only`: fechar modal e o menu lateral (recolher e recolhido).
 7. **Rótulo sempre visível** acima do campo. Placeholder não é rótulo.
 8. **Nada essencial só no hover.** Tooltip complementa; quem não passa o mouse não pode perder informação.
 9. **Uma ação primária por tela.** As demais são secundárias ou discretas.
 10. **Os dois temas, sempre.** Tema troca pelo token, por isso `dark:` em `.tsx` é sinal de token faltando.
 
-Também proibidos: gradiente (exceto o da foto do login), blur, animação decorativa, modal dentro de modal, zebra e grade vertical em tabela, CAIXA ALTA em título, botão ou menu.
+Também proibidos: gradiente (exceto o da foto do login e as formas do menu), blur (exceto o vidro do menu, pela classe `.vidro`), animação decorativa, modal dentro de modal, zebra e grade vertical em tabela, CAIXA ALTA em título, botão ou menu.
 
 **Por que não mais denso:** o PRD descreve um público de proficiência digital majoritariamente baixa e pede "clareza sobre densidade". Se uma tela parecer vazia, a resposta é mostrar menos coisa por vez, não diminuir a letra.
 

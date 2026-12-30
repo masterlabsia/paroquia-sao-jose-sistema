@@ -102,7 +102,7 @@ Falha: dado um mês sem lote, quando o Conselho abre o ano, então o mês não a
 
 Quem faz: os mesmos do R01.
 Quem não pode: os mesmos do R01.
-Sucesso: dado que o mês soma R$ 500,00, quando a Pastoral abre `/dizimo`, então lê "Total de janeiro: R$ 500,00" e chega ao R01 pelo link.
+Sucesso: dado que o mês soma R$ 500,00, quando a Pastoral abre `/dizimo`, então lê "Total de janeiro" e "R$ 500,00", e chega ao R01 pelo link.
 Falha: dado um usuário da Secretaria com a chave ligada, quando ele abre `/dizimo`, então não há total do mês, nem um total parcial só com os lotes dele.
 
 ### DIZ-002-R08: Contar no domingo o que a Secretaria recebeu na semana
@@ -163,3 +163,4 @@ Nenhuma bloqueia a construção.
 | 30/12/2026 | Vini Peixoto, PO         | SPEC aprovada                                                                                                                                            |
 | 30/12/2026 | Vini Peixoto, PO         | "Divergente" é a situação do lote quando fechou. Correção aprovada depois não a muda (R03)                                                               |
 | 30/12/2026 | Vini Peixoto, PO         | O aviso de lote no mesmo dia (R08) vale para os lotes que a pessoa enxerga. A Secretaria, com a chave ligada, não é avisada do lote que a Pastoral abriu |
+| 30/12/2026 | Vini Peixoto, PO         | Entrada do Dízimo redesenhada no Claude Design: o total ganha bloco próprio, com link "Ver prestação de contas" (R07)                                    |

@@ -6,7 +6,6 @@ import { notFound } from 'next/navigation'
 import { exigirPapel } from '@/lib/auth/guards'
 import { temAlgumPapel } from '@/lib/auth/papeis'
 import { obterUsuario } from '@/lib/auth/sessao'
-import { reais } from '@/lib/dinheiro'
 import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
 import { ehUuid } from '@/lib/uuid'
 
@@ -18,7 +17,6 @@ import type { EstadoDoLote } from '../../dominio/mesa'
 import { missasSemLote, type Missa } from '../../dominio/missa'
 import {
   enderecoDoPeriodo,
-  fraseDoMes,
   lerPeriodo,
   mesInteiro,
   somarLotes,
@@ -46,12 +44,13 @@ export async function consultarInicio() {
   const papeis = await exigirPapel(...LEEM_LOTES, 'conselho_economico')
   const acesso = await acessoAosLotes(papeis)
   const opera = acesso.pastoral || acesso.secretaria
+  const hoje = hojeNaParoquia()
   const [abertos, semLote, mes] = await Promise.all([
     opera || acesso.leTodos ? buscarResumos() : null,
     // A Secretaria só vê os próprios lotes: para ela, toda missa pareceria sem lote.
     acesso.leTodos ? buscarMissasSemLote() : [],
     // DIZ-002-R07: pelo mesmo motivo, um total só com os lotes dela enganaria.
-    acesso.leTodos ? buscarMes(competenciaDe(hojeNaParoquia())) : null,
+    acesso.leTodos ? buscarMes(competenciaDe(hoje)) : null,
   ])
   return {
     cadastro: LEEM_CADASTRO.some((papel) => papeis.includes(papel)),
@@ -61,12 +60,13 @@ export async function consultarInicio() {
     pastoral: acesso.pastoral,
     abertos,
     semLote,
+    leTodos: acesso.leTodos,
+    hoje,
     mes: mes && {
+      inicio: mes.inicio,
       endereco: enderecoDoPeriodo(mesInteiro(mes.inicio)),
-      titulo: fraseDoMes(
-        mes.inicio,
-        mes.lotes.length > 0 ? reais(somarLotes(mes.lotes).total) : null,
-      ),
+      // Nulo: mês sem lote, que é diferente de zero.
+      total: mes.lotes.length > 0 ? somarLotes(mes.lotes).total : null,
     },
   }
 }
