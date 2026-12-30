@@ -37,6 +37,15 @@ export function CorrecoesEmEspera({
   aoDecidir,
   aoConcluir,
 }: CorrecoesEmEsperaProps) {
+  // Mora aqui, e não no pedido: se outra pessoa decidiu antes, ele some da lista.
+  const [erro, setErro] = useState<string>()
+  const aviso = erro ? (
+    <Aviso tom="erro" role="alert">
+      {erro}
+    </Aviso>
+  ) : null
+  if (correcoes.length === 0) return aviso
+
   return (
     <Cartao aria-label="Correções esperando aprovação" className="flex flex-col gap-4">
       <div>
@@ -45,6 +54,7 @@ export function CorrecoesEmEspera({
           Os totais só mudam quando outra pessoa aprovar.
         </p>
       </div>
+      {aviso}
       <ul className="flex flex-col">
         {correcoes.map((c) => {
           const atual = registros.find((r) => r.id === c.contribuicao)
@@ -59,7 +69,13 @@ export function CorrecoesEmEspera({
                 <p>Motivo: {c.motivo}</p>
               </div>
               {decide && !c.eu ? (
-                <Decisao id={c.id} aoDecidir={aoDecidir} aoConcluir={aoConcluir} />
+                <Decisao
+                  id={c.id}
+                  estorna={c.novo === null}
+                  aoFalhar={setErro}
+                  aoDecidir={aoDecidir}
+                  aoConcluir={aoConcluir}
+                />
               ) : null}
               {c.eu ? (
                 <p className="text-apoio text-tinta-fraca">
@@ -76,9 +92,14 @@ export function CorrecoesEmEspera({
 
 function Decisao({
   id,
+  estorna,
+  aoFalhar,
   aoDecidir,
   aoConcluir,
-}: { id: string } & Pick<CorrecoesEmEsperaProps, 'aoDecidir' | 'aoConcluir'>) {
+}: { id: string; estorna: boolean; aoFalhar: (erro: string | undefined) => void } & Pick<
+  CorrecoesEmEsperaProps,
+  'aoDecidir' | 'aoConcluir'
+>) {
   const [recusando, setRecusando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [resultado, setResultado] = useState<ResultadoMesa>({})
@@ -90,6 +111,7 @@ function Decisao({
         erro: 'Sem resposta do servidor. Confira a internet e tente de novo.',
       }))
       setResultado(feito)
+      aoFalhar(feito.erro)
       await aoConcluir()
     })
 
@@ -113,11 +135,6 @@ function Decisao({
           onChange={(evento) => setMotivo(evento.target.value)}
         />
       ) : null}
-      {resultado.erro ? (
-        <Aviso tom="erro" role="alert">
-          {resultado.erro}
-        </Aviso>
-      ) : null}
       <div className="flex flex-wrap gap-3">
         {/* Com chave: sem ela, o React faria de "Recusar" o botão que envia, no meio do
             próprio clique, e o pedido iria sem motivo. */}
@@ -132,8 +149,12 @@ function Decisao({
           </Fragment>
         ) : (
           <Fragment key="decisao">
-            <Botao variante="secundario" disabled={pendente} onClick={() => decidir(true)}>
-              {pendente ? 'Salvando…' : 'Aprovar pedido'}
+            <Botao
+              variante={estorna ? 'perigo' : 'secundario'}
+              disabled={pendente}
+              onClick={() => decidir(true)}
+            >
+              {pendente ? 'Salvando…' : estorna ? 'Aprovar estorno' : 'Aprovar correção'}
             </Botao>
             <Botao variante="discreto" disabled={pendente} onClick={() => setRecusando(true)}>
               Recusar

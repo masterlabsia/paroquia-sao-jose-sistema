@@ -782,4 +782,25 @@ describe('DIZ-004-R10: corrigir depois de fechado pede outra pessoa', () => {
       ['João Siqueira', 'pediu', `o estorno de uma contribuição: ${MOTIVO}`],
     ])
   })
+
+  it('R09: a ficha do dizimista também conta quem pediu; a Secretaria não vê', async () => {
+    const { contribuicao } = await fechado()
+    const motivo = `valor trocado ${randomUUID()}`
+    const { data: pedido } = await pedirCorrecao(contribuicao, joao, {}, motivo)
+    await decidir(pedido, rosa)
+    const ver = async (quem: SupabaseClient) => {
+      const { data } = await quem.rpc('historico_do_registro', {
+        p_entidade: 'dizimista',
+        p_id: dizimista,
+      })
+      return (data as { quem: string; acao: string; detalhe: string | null }[])
+        .filter((l) => l.detalhe?.includes(motivo))
+        .map((l) => [l.quem, l.acao])
+    }
+    expect(await ver(rosa)).toEqual([
+      ['Rita Camargo', 'aprovou'],
+      ['João Siqueira', 'pediu'],
+    ])
+    expect(await ver(c.secretaria)).toEqual([])
+  })
 })

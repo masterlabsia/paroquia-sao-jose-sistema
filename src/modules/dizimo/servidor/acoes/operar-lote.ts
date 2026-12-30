@@ -79,6 +79,8 @@ function traduzir(erro: { code?: string }): ResultadoMesa {
       return { erro: 'Quem pediu a correção não pode decidir.' }
     case 'PS019':
       return { erro: 'Outra pessoa já decidiu este pedido.' }
+    case 'PS020':
+      return { erro: 'Este lote está aberto. Recarregue a página e corrija direto.' }
     case 'P0002':
       return { erro: 'Não encontrei este registro. Recarregue a página.' }
     case '42501':

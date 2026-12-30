@@ -249,7 +249,7 @@ export function Mesa({
         />
       ) : null}
 
-      {correcoes.length > 0 ? (
+      {!aberto ? (
         <CorrecoesEmEspera
           correcoes={correcoes}
           registros={registros}
