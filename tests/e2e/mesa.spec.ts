@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { limparDizimo } from '../setup/limpeza-dizimo'
+import { clienteDoPapel } from '../setup/clientes'
+import { limparDizimo, prepararCartao } from '../setup/limpeza-dizimo'
 import { CONTA_DO_PAPEL } from '../setup/matriz-rbac'
 import { abrirLote as abrir, entrar } from './apoio'
 
@@ -150,6 +151,16 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
   await paroco.reload()
   await salvarPix(pixAntes)
 
+  // DIZ-001-R08: um cartão assinado, para a Secretaria ver na mesa dela.
+  const api = await clienteDoPapel('pastoral_dizimo')
+  const nome = `${prefixo} Rosa ${Date.now()}`
+  const { data: rosa, error } = await api.rpc('inscrever_dizimista', {
+    p_dados: { nome, telefone: '21900000000', nascimento_dia: 12, nascimento_mes: 1 },
+  })
+  if (error) throw error
+  const { data: eu } = await api.auth.getUser()
+  await prepararCartao(rosa[0]!.id, 2025, eu.user!.id)
+
   // M30: o pároco liga a chave, e a Secretaria registra só no lote dela.
   await paroco.getByRole('button', { name: 'Permitir que a Secretaria registre' }).click()
   await expect(
@@ -161,6 +172,11 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
   await secretaria.waitForURL(/\/dizimo\/lotes\/[0-9a-f-]{36}$/)
   lotes.push(secretaria.url().split('/').at(-1)!)
   await expect(secretaria.getByRole('heading', { name: 'Registrar contribuição' })).toBeVisible()
+  await secretaria.getByLabel('Nome ou código').fill(nome)
+  await secretaria.keyboard.press('Enter')
+  await expect(secretaria.getByText('Aniversário em 12/01: entregar cartão')).toBeVisible()
+  await secretaria.getByRole('button', { name: 'Entregue', exact: true }).click()
+  await expect(secretaria.getByText('Cartão marcado como entregue.')).toBeVisible()
   expect((await secretaria.goto(`/dizimo/lotes/${lote}`))?.status()).toBe(404)
 
   await paroco.getByRole('button', { name: 'Voltar o registro para a Pastoral' }).click()
@@ -168,6 +184,9 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
     paroco.getByRole('button', { name: 'Permitir que a Secretaria registre' }),
   ).toBeVisible()
   expect((await secretaria.goto('/dizimo/lotes'))?.status()).toBe(404)
+  const cartao = `/dizimo/dizimistas/${rosa[0]!.id}/cartao`
+  expect((await secretaria.request.get(cartao)).status()).toBe(404)
+  expect((await pastoral.request.get(cartao)).status()).toBe(200)
 
   const contexto = paroco.context()
   await paroco.goto('/')

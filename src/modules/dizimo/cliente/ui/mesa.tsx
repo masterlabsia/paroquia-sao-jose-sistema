@@ -27,6 +27,7 @@ import {
 } from '../../dominio/mesa'
 import type { EscolhaRecibo, PedidoRecibo, ResultadoRecibo } from '../../dominio/recibo'
 import type { BuscarDizimistas } from './busca-dizimista'
+import type { EntregarCartao } from './cartao-na-mesa'
 import { CorrigirRegistro, type Correcao } from './corrigir-registro'
 import { CartaoPix } from './dados-pix'
 import { FecharLote } from './fechar-lote'
@@ -55,6 +56,7 @@ export interface MesaProps {
     mudarHorario: (lote: string, horario: string) => Promise<ResultadoMesa>
     verHistorico: (id: string) => Promise<EventoHistorico[]>
     emitirRecibo: (pedido: PedidoRecibo) => Promise<ResultadoRecibo>
+    entregarCartao: EntregarCartao
   }
 }
 
@@ -192,6 +194,7 @@ export function Mesa({
               escolhido={escolhido}
               aoBuscar={acoes.buscar}
               aoRegistrar={acoes.registrar}
+              aoEntregarCartao={acoes.entregarCartao}
               escolhaRecibo={escolhaRecibo}
               aoPedirRecibo={emitirDevolucao}
               aoConcluir={() => void atualizar()}

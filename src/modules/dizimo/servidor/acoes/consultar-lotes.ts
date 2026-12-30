@@ -8,12 +8,14 @@ import { obterUsuario } from '@/lib/auth/sessao'
 import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
 import { ehUuid } from '@/lib/uuid'
 
+import type { CartaoAEntregar } from '../../dominio/cartao'
 import { lerMes, somarMeses } from '../../dominio/competencia'
 import { somarDias } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
 import { missaSugerida } from '../../dominio/missa'
 import { COOKIE_PAPEL, COOKIE_RECIBO, lerEscolhaRecibo, lerPapel } from '../../dominio/recibo'
 import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
+import { buscarCartaoAEntregar } from '../dados/cartoes'
 import { buscarDizimista } from '../dados/dizimistas'
 import { buscarDadosPix, buscarEstado, buscarResumos } from '../dados/lotes'
 import { buscarOriginal } from '../dados/recibos'
@@ -97,4 +99,12 @@ export async function consultarEstado(id: string): Promise<EstadoDoLote> {
   const estado = ehUuid(id) ? await buscarEstado(id) : null
   if (!estado) notFound()
   return { lote: estado.lote, registros: estado.registros }
+}
+
+/** DIZ-001-R08: o aviso ao escolher a pessoa. Só para quem opera a mesa. */
+export async function consultarCartao(dizimista: string): Promise<CartaoAEntregar | null> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehUuid(dizimista)) notFound()
+  return buscarCartaoAEntregar(dizimista)
 }

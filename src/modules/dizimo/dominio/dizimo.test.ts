@@ -10,7 +10,7 @@ import {
   mesesDoPainel,
   naSemana,
 } from './aniversario'
-import { podeAssinar } from './cartao'
+import { cartaoAEntregar, fraseDaEntrega, podeAssinar } from './cartao'
 import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
 import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
@@ -173,6 +173,25 @@ describe('DIZ-001-R07: prazo de assinar', () => {
   ])('cartões de %s em %s → %s', (inicio, hoje, pode) =>
     expect(podeAssinar(inicio, hoje)).toBe(pode),
   )
+})
+
+describe('DIZ-001-R08: cartão a entregar na mesa', () => {
+  const cartao = (ano: number, assinado: boolean, entregue = false) => ({ ano, assinado, entregue })
+
+  it.each([
+    ['sem cartão', [], null],
+    ['não assinado', [cartao(2026, false)], null],
+    ['assinado, sem prazo', [cartao(2024, true)], 2024],
+    ['entregue', [cartao(2026, true, true)], null],
+    ['o do ano seguinte já assinado', [cartao(2026, true), cartao(2027, true)], 2027],
+    ['o do ano seguinte ainda não', [cartao(2027, false), cartao(2026, true)], 2026],
+    ['o do ano seguinte já entregue', [cartao(2027, true, true), cartao(2026, true)], null],
+  ])('%s', (_, cartoes, ano) => expect(cartaoAEntregar(cartoes)).toBe(ano))
+
+  it('diz o dia, ou o ano quando a data saiu do cadastro', () => {
+    expect(fraseDaEntrega({ dia: 12, mes: 1 }, 2027)).toBe('Aniversário em 12/01: entregar cartão')
+    expect(fraseDaEntrega(null, 2027)).toBe('Cartão de aniversário de 2027: entregar')
+  })
 })
 
 describe('DIZ-001-R02: contato conforme a preferência', () => {
