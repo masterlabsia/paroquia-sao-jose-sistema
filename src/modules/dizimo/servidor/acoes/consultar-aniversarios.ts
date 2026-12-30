@@ -43,7 +43,7 @@ async function avisoDePreparar(hoje: string) {
     situacao: 'a_preparar',
     contribuiu: false,
   })
-  const frase = fraseDePreparar(inicio, pessoas.length)
+  const frase = fraseDePreparar(pessoas.length)
   return frase ? { frase, inicio } : null
 }
 

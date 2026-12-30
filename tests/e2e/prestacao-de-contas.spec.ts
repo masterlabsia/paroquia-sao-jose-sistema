@@ -362,10 +362,10 @@ test('DIZ-002-R07: a entrada do Dízimo leva ao mês; Secretaria e Conselho não
     // De novo se não bater: outro teste pode mexer num lote deste mês entre as duas telas.
     await expect(async () => {
       await page.goto('/dizimo')
-      const link = page.getByRole('link', { name: `Total de ${mes}` })
-      const valor = /R\$\s[\d.]+,\d{2}/.exec((await link.textContent())!)![0]
+      const bloco = page.getByRole('region', { name: `Total de ${mes}` })
+      const valor = /R\$\s[\d.]+,\d{2}/.exec((await bloco.textContent())!)![0]
       expect(valor, papel).not.toBe('R$\u00a00,00')
-      await link.click()
+      await bloco.getByRole('link', { name: 'Ver prestação de contas' }).click()
       await expect(page.getByRole('heading', { name: 'Prestação de contas' })).toBeVisible()
       await expect(page.getByRole('heading', { name: `${mes} de` })).toBeVisible()
       await expect(totais(page), papel).toContainText(valor, { timeout: 2000 })

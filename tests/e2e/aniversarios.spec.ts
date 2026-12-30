@@ -97,9 +97,9 @@ test.describe('com aniversariantes', () => {
     const conferir = async (papel: 'pastoral_dizimo' | 'secretaria' | 'paroco' | 'admin') => {
       const page = await entrar(browser, CONTA_DO_PAPEL[papel])
       await page.goto('/dizimo')
-      const hoje = page.getByRole('rowgroup', { name: /^Hoje/ })
+      const hoje = page.getByRole('list', { name: /^Hoje/ })
       const linha = (quem: string) =>
-        hoje.getByRole('row').filter({ has: page.getByRole('link', { name: nome(quem) }) })
+        hoje.getByRole('listitem').filter({ has: page.getByRole('link', { name: nome(quem) }) })
 
       await expect(linha('Adulto')).toContainText('(21) 90000-0000')
       await expect(linha('Adulto')).toContainText(String(codigo))
@@ -123,7 +123,7 @@ test.describe('com aniversariantes', () => {
       const page = await entrar(browser, CONTA_DO_PAPEL[papel])
       await page.goto('/dizimo')
       await expect(page.getByRole('heading', { name: 'Aniversários' })).toBeVisible()
-      const aviso = page.getByText(/^Preparar cartões de /)
+      const aviso = page.getByText(/^\d+ cart(ão|ões) a preparar$/)
       if (papel !== 'pastoral_dizimo' || Number(hojeNaParoquia().slice(8)) < 20) {
         await expect(aviso, papel).toHaveCount(0)
       } else {
@@ -138,7 +138,7 @@ test.describe('com aniversariantes', () => {
             { count: 'exact', head: true, get: true },
           )
           expect(count).toBeGreaterThan(0)
-          await expect(aviso).toContainText(`(${count})`, { timeout: 2000 })
+          await expect(aviso).toContainText(`${count} cart`, { timeout: 2000 })
         }).toPass({ timeout: 20_000 })
         await page.getByRole('link', { name: /^Ver a lista de / }).click()
         await expect(
@@ -160,7 +160,7 @@ test.describe('com aniversariantes', () => {
       const lista = page.getByRole('region', { name: 'Cartões não retirados' })
       const linha = (quem: string) =>
         lista
-          .getByRole('row')
+          .getByRole('listitem')
           .filter({ has: page.getByRole('link', { name: nome(quem), exact: true }) })
       await expect(linha('De Ontem')).toContainText('(21) 90000-0000')
       await expect(linha('De Ontem')).toContainText(ONTEM.split('-').slice(1).reverse().join('/'))

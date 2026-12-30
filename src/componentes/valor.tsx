@@ -11,7 +11,7 @@ export function Valor({ children: valor, className }: ValorProps) {
   return (
     <span className={cn('whitespace-nowrap tabular-nums', valor < 0 && 'text-vermelho', className)}>
       {valor < 0 ? '-' : ''}
-      <span className={valor < 0 ? undefined : 'text-tinta-fraca'}>R$</span>{' '}
+      <span className={valor < 0 ? undefined : 'font-normal text-tinta-fraca'}>R$</span>{' '}
       {numeroBr(Math.abs(valor))}
     </span>
   )

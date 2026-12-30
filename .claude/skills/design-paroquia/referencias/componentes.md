@@ -58,6 +58,8 @@ A principal à vista, em `secundario`. Havendo outras, um botão "Mais ações" 
 `rounded-cartao border border-linha bg-superficie shadow-cartao`, `p-5`.
 Com cabeçalho: título em `text-subtitulo`, descrição em `text-rotulo font-normal text-tinta-fraca`, ação à direita. Régua `border-b border-linha` só quando o corpo é lista ou tabela. Cartão não entra em cartão: dentro dele, separe com régua.
 
+**Bloco de tela de entrada** (`variante="bloco"`): 16px de raio e borda `linha-bloco`, com o espaço interno por conta de quem usa. `variante="primeiro"` tem a sombra maior e marca o que se olha antes: um por tela. Modelo: `src/app/(app)/dizimo/page.tsx`, com abas para as telas do módulo, que no celular viram botões.
+
 ## Indicador [criar]
 
 ```
