@@ -1,10 +1,9 @@
-import Link from 'next/link'
-
 import { Cartao } from '@/componentes/cartao'
 import { Pilula } from '@/componentes/pilula'
 import { Valor } from '@/componentes/valor'
 
 import { diaDoLote, nomeDoLote, ROTULO_SITUACAO, type ResumoLote } from '../../dominio/mesa'
+import { LinkDaLinha } from './link-da-linha'
 
 export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
   // Em centavos: em ponto flutuante a soma pode sair um centavo errada.
@@ -32,13 +31,7 @@ export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
           {lotes.map((lote) => (
             <tr key={lote.id} className="border-t border-linha hover:bg-papel">
               <th scope="row" className="px-4 py-2 font-normal">
-                <Link
-                  href={`/dizimo/lotes/${lote.id}`}
-                  prefetch={false}
-                  className="inline-flex min-h-11 items-center text-corpo font-medium text-azul underline-offset-4 hover:underline"
-                >
-                  {nomeDoLote(lote)}
-                </Link>
+                <LinkDaLinha href={`/dizimo/lotes/${lote.id}`}>{nomeDoLote(lote)}</LinkDaLinha>
                 <span className="block text-micro text-tinta-fraca">{diaDoLote(lote)}</span>
                 <span className="mt-1 block md:hidden">
                   <Pilula>{ROTULO_SITUACAO[lote.situacao]}</Pilula>

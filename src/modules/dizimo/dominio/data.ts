@@ -39,5 +39,8 @@ export function lerDataBr(texto: string): DataIso | null {
   return ano >= 1900 && dataExiste(ano, mes, dia) ? montar(ano, mes, dia) : null
 }
 
+/** "05/01", sem ano. */
+export const diaEMes = (dia: number, mes: number) => `${dois(dia)}/${dois(mes)}`
+
 export const formatarData = (data: DataIso) =>
   `${dois(diaDe(data))}/${dois(mesDe(data))}/${anoDe(data)}`

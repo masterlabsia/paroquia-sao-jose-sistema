@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import { precisaDeAcompanhamento } from './acompanhamento'
-import { anoDoCartao, dataNoAno, grupoDoAniversario, naSemana } from './aniversario'
+import {
+  agruparAniversarios,
+  anoDoCartao,
+  dataNoAno,
+  grupoDoAniversario,
+  mesesDoPainel,
+  naSemana,
+} from './aniversario'
 import { competenciaDe, nomeDaCompetencia, somarMeses } from './competencia'
+import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
 import { diferencas, formaPelaSigla, totaisPorForma } from './lote'
 import {
@@ -94,6 +102,72 @@ describe('M19 e M33: aniversários', () => {
     expect(anoDoCartao({ dia: 5, mes: 1 }, '2026-12-28')).toBe(2027)
     expect(anoDoCartao({ dia: 20, mes: 12 }, '2027-01-31')).toBe(2026)
     expect(anoDoCartao({ dia: 20, mes: 12 }, '2027-02-01')).toBeNull()
+  })
+})
+
+describe('DIZ-001-R01: aniversários no painel', () => {
+  const pessoa = (nome: string, dia: number, mes: number) => ({ nome, aniversario: { dia, mes } })
+  const nomes = (hoje: string, ...pessoas: ReturnType<typeof pessoa>[]) => {
+    const { hoje: noDia, semana, mes } = agruparAniversarios(pessoas, hoje)
+    return [noDia, semana, mes].map((grupo) => grupo.map((p) => p.nome))
+  }
+
+  it('cada pessoa em um grupo só, na ordem do dia', () => {
+    expect(
+      nomes(
+        '2026-12-30',
+        pessoa('João', 1, 1),
+        pessoa('Rui', 20, 12),
+        pessoa('Lia', 30, 12),
+        pessoa('Eva', 31, 12),
+        pessoa('Ana', 5, 12),
+        pessoa('Fora', 5, 1),
+      ),
+    ).toEqual([['Lia'], ['Eva', 'João'], ['Ana', 'Rui']])
+  })
+
+  it('29/02 entra em "Hoje" no dia 28 dos anos comuns, e no dia certo dos bissextos', () => {
+    expect(nomes('2027-02-28', pessoa('Rita', 29, 2))).toEqual([['Rita'], [], []])
+    expect(nomes('2028-02-28', pessoa('Rita', 29, 2))).toEqual([[], ['Rita'], []])
+  })
+
+  it('busca também o mês vizinho quando a semana o alcança', () => {
+    expect(mesesDoPainel('2026-12-30')).toEqual([12, 1])
+    expect(mesesDoPainel('2027-01-01')).toEqual([12, 1])
+    expect(mesesDoPainel('2026-12-16')).toEqual([12])
+  })
+})
+
+describe('DIZ-001-R02: contato conforme a preferência', () => {
+  const base = {
+    telefone: '21988880000',
+    preferenciaContato: null,
+    mirim: false,
+    responsavelNome: null,
+  }
+
+  it('mostra o telefone, e diz de quem é quando é do responsável', () => {
+    expect(contatoDe(base)).toEqual({ telefone: '21988880000', responsavel: null })
+    expect(contatoDe({ ...base, mirim: true, responsavelNome: 'Ana' })).toMatchObject({
+      responsavel: 'Responsável: Ana',
+    })
+    // O nome do responsável é opcional no cadastro (M17).
+    expect(contatoDe({ ...base, mirim: true })).toMatchObject({
+      responsavel: 'Telefone do responsável',
+    })
+  })
+
+  it('quem prefere não receber não tem o telefone mostrado', () => {
+    expect(
+      contatoDe({ ...base, preferenciaContato: 'nenhum', mirim: true, responsavelNome: 'Ana' }),
+    ).toEqual({ telefone: null, aviso: 'Prefere não receber contato' })
+  })
+
+  it('sem telefone, diz isso', () => {
+    expect(contatoDe({ ...base, telefone: null })).toEqual({
+      telefone: null,
+      aviso: 'Sem telefone',
+    })
   })
 })
 

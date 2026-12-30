@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 
 import { Aviso } from '@/componentes/aviso'
@@ -13,6 +12,7 @@ import { formatarTelefone } from '@/modules/pessoas/dominio/telefone'
 
 import type { ItemDizimista } from '../../dominio/cadastro'
 import { contextoDoItem } from './contexto-item'
+import { LinkDaLinha } from './link-da-linha'
 
 interface Pagina {
   itens: ItemDizimista[]
@@ -127,13 +127,7 @@ export function ListaDizimistas({ inicial, escreve, aoBuscar }: ListaDizimistasP
                   </td>
                   <th scope="row" className="px-4 py-2 font-normal">
                     <span className="flex flex-wrap items-center gap-x-3">
-                      <Link
-                        href={`/dizimo/dizimistas/${item.id}`}
-                        prefetch={false}
-                        className="inline-flex min-h-11 items-center text-corpo font-medium text-azul underline-offset-4 hover:underline"
-                      >
-                        {item.nome}
-                      </Link>
+                      <LinkDaLinha href={`/dizimo/dizimistas/${item.id}`}>{item.nome}</LinkDaLinha>
                       {item.ativo ? null : <Pilula>Inativo</Pilula>}
                     </span>
                     <span className="block text-micro text-tinta-fraca">

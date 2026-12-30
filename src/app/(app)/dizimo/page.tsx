@@ -2,7 +2,9 @@ import Link from 'next/link'
 
 import { CabecalhoPagina } from '@/componentes/cabecalho-pagina'
 import { LinkBotao } from '@/componentes/link-botao'
+import { AniversariosDoPainel } from '@/modules/dizimo/cliente/ui/aniversarios-do-painel'
 import { ListaLotes } from '@/modules/dizimo/cliente/ui/lista-lotes'
+import { consultarAniversariosDoPainel } from '@/modules/dizimo/servidor/acoes/consultar-aniversarios'
 import { consultarInicio } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
 import { MODULOS } from '@/modules/registro'
 
@@ -25,6 +27,7 @@ export default async function Pagina() {
   // O Conselho entra pelos totais do mês, e essa tela ainda não existe.
   if (!cadastro && !abertos) return <EmConstrucao modulo="dizimo" />
 
+  const aniversarios = cadastro ? await consultarAniversariosDoPainel() : null
   const modulo = MODULOS.find((m) => m.id === 'dizimo')!
   return (
     <div className="flex flex-col gap-8">
@@ -55,6 +58,12 @@ export default async function Pagina() {
           />
         ) : null}
       </div>
+      {aniversarios ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-subtitulo text-tinta">Aniversários</h2>
+          <AniversariosDoPainel grupos={aniversarios} />
+        </section>
+      ) : null}
     </div>
   )
 }

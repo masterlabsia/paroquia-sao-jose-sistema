@@ -1,3 +1,4 @@
+import type { Contato } from './contato'
 import { anoDe, diaDaSemana, ehBissexto, mesDe, montar, somarDias, type DataIso } from './data'
 
 export interface Aniversario {
@@ -47,4 +48,36 @@ export function anoDoCartao({ mes }: Aniversario, hoje: DataIso): number | null 
     if (Math.abs(ano * 12 + mes - atual) <= 1) return ano
   }
   return null
+}
+
+/** Os meses a buscar: o atual e, na virada, o vizinho que a semana alcança. */
+export function mesesDoPainel(hoje: DataIso): number[] {
+  const { inicio, fim } = semanaDe(hoje)
+  return [...new Set([inicio, hoje, fim].map(mesDe))]
+}
+
+/** Uma pessoa em um grupo só, cada grupo na ordem do dia. */
+export function agruparAniversarios<T extends { aniversario: Aniversario }>(
+  pessoas: readonly T[],
+  hoje: DataIso,
+): Record<GrupoAniversario, T[]> {
+  const grupos: Record<GrupoAniversario, T[]> = { hoje: [], semana: [], mes: [] }
+  for (const pessoa of pessoas) {
+    const grupo = grupoDoAniversario(pessoa.aniversario, hoje)
+    if (grupo) grupos[grupo].push(pessoa)
+  }
+  // Na semana da virada, dezembro vem antes de janeiro.
+  const meses = mesesDoPainel(hoje)
+  const ordem = ({ aniversario: { dia, mes } }: T) => meses.indexOf(mes) * 100 + dia
+  for (const grupo of Object.values(grupos)) grupo.sort((a, b) => ordem(a) - ordem(b))
+  return grupos
+}
+
+export interface Aniversariante {
+  id: string
+  codigo: number
+  nome: string
+  aniversario: Aniversario
+  contato: Contato
+  observacaoContato: string | null
 }
