@@ -10,6 +10,7 @@ Uma palavra por conceito, no código e na tela.
 | Contribuição | O valor que um dizimista devolve por uma competência. Sempre pertence a um lote                                                               | Lote                                           |
 | Competência  | O mês a que a contribuição se refere, gravado sempre como dia 1                                                                               | Data de pagamento                              |
 | Lote         | Conjunto de contribuições registradas juntas. Uma missa tem um lote; há também lotes da Secretaria e de PIX direto. Fechado, não reabre       | Folha                                          |
+| Conferência  | Etapa do lote em que cada pessoa que trabalhou nele confere os registros e o dinheiro contado, e aprova antes do fechamento                   | Conciliação, que é com o extrato do banco      |
 | Mesa         | A tela do lote aberto, usada em dois computadores ao mesmo tempo                                                                              | Lote, que é o registro                         |
 | Estorno      | Anulação de uma contribuição, com motivo. O registro continua lá                                                                              | Exclusão, que não existe                       |
 | Recibo       | Comprovante montado pelo banco: devolução, entrega de espécie ou extrato                                                                      | 2ª via                                         |
