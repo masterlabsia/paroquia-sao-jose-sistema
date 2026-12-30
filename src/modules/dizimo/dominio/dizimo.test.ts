@@ -46,6 +46,7 @@ import {
   paraConferir,
   paraFechar,
 } from './conferencia'
+import { correcoesEsperando } from './correcao'
 import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
 
 describe('competência', () => {
@@ -557,6 +558,11 @@ describe('recibos', () => {
 })
 
 describe('DIZ-004: a conferência na mesa', () => {
+  it('R10: quantas correções esperam', () => {
+    expect(correcoesEsperando(1)).toBe('1 correção esperando aprovação')
+    expect(correcoesEsperando(2)).toBe('2 correções esperando aprovação')
+  })
+
   const base = { em: null, eu: false, noLugarDe: [] }
   const joao = { ...base, id: 'j', quem: 'João' }
   const ana = { ...base, id: 'a', quem: 'Ana' }
@@ -613,6 +619,18 @@ describe('DIZ-004: a conferência na mesa', () => {
       'Pediu a conferência',
     ],
     [[linha({ entidade: 'lote_aprovacao', acao: 'insert' })], 'Conferiu e aprovou'],
+    [
+      [
+        linha({ entidade: 'contribuicao' }),
+        linha({ entidade: 'contribuicao', acao: 'insert' }),
+        linha({
+          entidade: 'correcao_pedida',
+          acao: 'aprovou',
+          detalhe: 'a correção pedida por João: valor errado',
+        }),
+      ],
+      'Aprovou a correção pedida por João: valor errado',
+    ],
     [
       [linha({ entidade: 'lote_indicacao', acao: 'insert', detalhe: 'João para fechar: viajou' })],
       'Indicou João para fechar: viajou',

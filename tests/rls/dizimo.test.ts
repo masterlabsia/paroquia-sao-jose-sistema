@@ -411,10 +411,9 @@ describe('o lote e as contribuições', () => {
     }
   })
 
-  it('correção estorna e registra junto, mesmo em lote fechado', async () => {
+  it('correção estorna e registra junto', async () => {
     const lote = await abrirLote()
     const { data: feita } = await registrar(lote.id, dizimista)
-    await fechar(lote.id, { p_dinheiro: 100 })
     const corrigir = (p_valor: number) =>
       c.pastoral_dizimo.rpc('corrigir_contribuicao', {
         p_contribuicao: feita.id,

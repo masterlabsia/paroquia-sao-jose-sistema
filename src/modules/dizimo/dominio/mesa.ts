@@ -1,4 +1,5 @@
 import type { Aprovacao, QuemFecha } from './conferencia'
+import type { CorrecaoEmEspera } from './correcao'
 import type { DataIso } from './data'
 import { DIAS_DA_SEMANA, diaDaSemana, formatarData } from './data'
 import type { Contado, Forma } from './lote'
@@ -89,6 +90,8 @@ export interface EstadoDoLote extends LoteComRegistros {
   aprovacoes: readonly Aprovacao[]
   /** O dinheiro mudou depois do pedido de conferência (DIZ-004-R07). */
   mudou: boolean
+  /** Só em lote fechado (DIZ-004-R10). */
+  correcoes: readonly CorrecaoEmEspera[]
 }
 
 export interface DadosPix {

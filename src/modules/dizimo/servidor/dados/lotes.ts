@@ -75,27 +75,34 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
   // velhos com a versão nova, e alguém aprovaria o que não viu. Nesta ordem, uma
   // mudança no meio deixa a versão velha, e o banco recusa a aprovação.
   const consulta = await supabase.from('lote_lancamento').select().eq('id', id).maybeSingle()
-  const [equipe, fecha, aprovam, conferentes, passagem, cairam, linhas] = await Promise.all([
-    supabase.rpc('nomes_da_equipe'),
-    supabase.rpc('quem_fecha_o_lote', { p_lote: id }),
-    supabase.rpc('quem_aprova_o_lote', { p_lote: id }),
-    supabase.rpc('conferentes_do_lote', { p_lote: id }),
-    supabase
-      .from('lote_indicacao')
-      .select('indicado_por')
-      .eq('lote_id', id)
-      .is('no_lugar_de', null)
-      .order('indicado_em', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from('lote_aprovacao')
-      .select('id')
-      .eq('lote_id', id)
-      .not('caiu_em', 'is', null)
-      .limit(1),
-    buscarContribuicoes(id),
-  ])
+  const [equipe, fecha, aprovam, conferentes, passagem, cairam, pedidos, linhas] =
+    await Promise.all([
+      supabase.rpc('nomes_da_equipe'),
+      supabase.rpc('quem_fecha_o_lote', { p_lote: id }),
+      supabase.rpc('quem_aprova_o_lote', { p_lote: id }),
+      supabase.rpc('conferentes_do_lote', { p_lote: id }),
+      supabase
+        .from('lote_indicacao')
+        .select('indicado_por')
+        .eq('lote_id', id)
+        .is('no_lugar_de', null)
+        .order('indicado_em', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('lote_aprovacao')
+        .select('id')
+        .eq('lote_id', id)
+        .not('caiu_em', 'is', null)
+        .limit(1),
+      supabase
+        .from('correcao_pedida')
+        .select('*, dizimista(codigo, pessoa(nome))')
+        .eq('lote_id', id)
+        .is('aprovada', null)
+        .order('pedido_em'),
+      buscarContribuicoes(id),
+    ])
   const erro =
     consulta.error ??
     equipe.error ??
@@ -103,16 +110,32 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
     aprovam.error ??
     conferentes.error ??
     passagem.error ??
-    cairam.error
+    cairam.error ??
+    pedidos.error
   if (erro) throw new Error(`Não foi possível abrir o lote: ${erro.message}`)
   const l = consulta.data
   if (!l) return null
 
-  const semNome = [...new Set(linhas.filter((c) => !c.dizimista).map((c) => c.dizimista_id))]
+  const semNome = [
+    ...new Set(
+      [...linhas, ...pedidos.data!]
+        .filter((c) => !c.dizimista)
+        .flatMap((c) => c.dizimista_id ?? []),
+    ),
+  ]
   const basico = semNome.length > 0 ? await nomesPeloBasico(semNome) : new Map()
   const nomes = new Map(equipe.data!.map((p) => [p.id, p.nome]))
   const nomeDe = (conta: string) => nomes.get(conta) ?? 'Sem nome'
 
+  const pessoaDe = (
+    id: string,
+    lido: { codigo: number; pessoa: { nome: string } | null } | null,
+  ) => ({
+    id,
+    ...(lido?.pessoa
+      ? { codigo: lido.codigo, nome: lido.pessoa.nome }
+      : (basico.get(id) ?? { codigo: 0, nome: 'Sem acesso ao nome' })),
+  })
   const quemFecha = fecha.data!
 
   return {
@@ -158,13 +181,28 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
       emConferencia: l.status === 'aberto' && l.conferencia_pedida_em !== null,
       versao: l.versao,
     },
+    correcoes: pedidos.data!.map((p) => ({
+      id: p.id,
+      contribuicao: p.contribuicao_id,
+      quem: nomeDe(p.pedido_por),
+      em: p.pedido_em,
+      eu: p.pedido_por === eu,
+      motivo: p.motivo,
+      // O banco garante: ou vêm todos, ou nenhum.
+      novo:
+        p.dizimista_id && p.competencia && p.valor && p.forma
+          ? {
+              dizimista: pessoaDe(p.dizimista_id, p.dizimista),
+              competencia: p.competencia,
+              valor: p.valor,
+              forma: p.forma,
+            }
+          : null,
+    })),
     registros: linhas.map((c): Registro => {
-      const pessoa = c.dizimista?.pessoa
-        ? { codigo: c.dizimista.codigo, nome: c.dizimista.pessoa.nome }
-        : (basico.get(c.dizimista_id) ?? { codigo: 0, nome: 'Sem acesso ao nome' })
       return {
         id: c.id,
-        dizimista: { id: c.dizimista_id, ...pessoa },
+        dizimista: pessoaDe(c.dizimista_id, c.dizimista),
         competencia: c.competencia,
         valor: c.valor,
         forma: c.forma,

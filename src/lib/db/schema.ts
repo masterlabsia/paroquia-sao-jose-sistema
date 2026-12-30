@@ -1,23 +1,23 @@
 import {
   pgTable,
   index,
-  pgPolicy,
-  check,
-  bigint,
-  uuid,
-  text,
-  jsonb,
-  inet,
-  timestamp,
   uniqueIndex,
   foreignKey,
-  boolean,
+  pgPolicy,
+  check,
+  uuid,
   date,
+  numeric,
+  text,
+  timestamp,
+  boolean,
+  bigint,
+  jsonb,
+  inet,
   smallint,
   unique,
   integer,
   time,
-  numeric,
   pgEnum,
   pgSchema,
 } from 'drizzle-orm/pg-core'
@@ -62,6 +62,90 @@ export const statusPapel = pgEnum('status_papel', [
   'rejeitado',
   'revogado',
 ])
+
+export const correcaoPedida = pgTable(
+  'correcao_pedida',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    contribuicaoId: uuid('contribuicao_id').notNull(),
+    loteId: uuid('lote_id').notNull(),
+    dizimistaId: uuid('dizimista_id'),
+    competencia: date(),
+    valor: numeric({ precision: 12, scale: 2 }),
+    forma: formaContribuicao(),
+    envioId: uuid('envio_id'),
+    motivo: text().notNull(),
+    pedidoPor: uuid('pedido_por').notNull(),
+    pedidoEm: timestamp('pedido_em', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    aprovada: boolean(),
+    decididoPor: uuid('decidido_por'),
+    decididoEm: timestamp('decidido_em', { withTimezone: true, mode: 'string' }),
+    motivoRecusa: text('motivo_recusa'),
+  },
+  (table) => [
+    index('correcao_lote').using('btree', table.loteId.asc().nullsLast().op('uuid_ops')),
+    uniqueIndex('correcao_uma_aprovada')
+      .using('btree', table.contribuicaoId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`aprovada`),
+    uniqueIndex('correcao_uma_em_espera')
+      .using('btree', table.contribuicaoId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(aprovada IS NULL)`),
+    foreignKey({
+      columns: [table.contribuicaoId],
+      foreignColumns: [contribuicao.id],
+      name: 'correcao_pedida_contribuicao_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.decididoPor],
+      foreignColumns: [users.id],
+      name: 'correcao_pedida_decidido_por_fkey',
+    }),
+    foreignKey({
+      columns: [table.dizimistaId],
+      foreignColumns: [dizimista.id],
+      name: 'correcao_pedida_dizimista_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.loteId],
+      foreignColumns: [loteLancamento.id],
+      name: 'correcao_pedida_lote_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.pedidoPor],
+      foreignColumns: [users.id],
+      name: 'correcao_pedida_pedido_por_fkey',
+    }),
+    pgPolicy('correcao_leitura', {
+      as: 'permissive',
+      for: 'select',
+      to: ['authenticated'],
+      using: sql`(( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema, 'tesouraria'::papel_sistema, 'pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
+   FROM lote_lancamento l
+  WHERE ((l.id = correcao_pedida.lote_id) AND (l.aberto_por = ( SELECT auth.uid() AS uid)))))))`,
+    }),
+    check(
+      'correcao_completa_ou_estorno',
+      sql`num_nonnulls(dizimista_id, competencia, valor, forma, envio_id) = ANY (ARRAY[0, 5])`,
+    ),
+    check(
+      'correcao_decisao',
+      sql`CHECK (
+CASE
+    WHEN (aprovada IS NULL) THEN ((decidido_por IS NULL) AND (decidido_em IS NULL) AND (motivo_recusa IS NULL))
+    ELSE ((decidido_por IS NOT NULL) AND (decidido_em IS NOT NULL) AND (decidido_por <> pedido_por) AND
+    CASE
+        WHEN aprovada THEN (motivo_recusa IS NULL)
+        ELSE ((COALESCE(length(btrim(motivo_recusa)), 0) >= 10) AND (COALESCE(length(btrim(motivo_recusa)), 0) <= 500))
+    END)
+END)`,
+    ),
+    check('correcao_motivo', sql`(length(btrim(motivo)) >= 10) AND (length(btrim(motivo)) <= 500)`),
+    check(
+      'correcao_valida',
+      sql`(valor > (0)::numeric) AND (EXTRACT(day FROM competencia) = (1)::numeric)`,
+    ),
+  ],
+)
 
 export const auditLog = pgTable(
   'audit_log',

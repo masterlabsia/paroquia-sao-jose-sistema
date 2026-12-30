@@ -20,7 +20,13 @@ import { buscarCartaoAEntregar } from '../dados/cartoes'
 import { buscarDizimista } from '../dados/dizimistas'
 import { buscarDadosPix, buscarEstado, buscarIndicaveis, buscarResumos } from '../dados/lotes'
 import { buscarOriginal } from '../dados/recibos'
-import { LEEM_CADASTRO, LEEM_LOTES, OPERAM_LOTES, PASSAM_FECHAMENTO } from '../papeis'
+import {
+  DECIDEM_CORRECAO,
+  LEEM_CADASTRO,
+  LEEM_LOTES,
+  OPERAM_LOTES,
+  PASSAM_FECHAMENTO,
+} from '../papeis'
 
 // Leitura para RSC e rota, sem 'use server': com a diretiva viraria endpoint público.
 
@@ -91,6 +97,7 @@ export async function consultarMesa(id: string, dizimistaId: unknown) {
     inicial,
     opera,
     passa,
+    decide: temAlgumPapel(papeis, DECIDEM_CORRECAO),
     // Para quem opera também: o fechamento pode passar a esta pessoa com a tela aberta.
     indicaveis:
       inicial.lote.situacao === 'aberto' && (opera || passa) ? await buscarIndicaveis() : [],

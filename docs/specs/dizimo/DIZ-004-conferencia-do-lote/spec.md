@@ -173,3 +173,6 @@ Nenhuma bloqueia a construção.
 | 30/12/2026 | Vini Peixoto, PO       | Depois de fechado, correção ou estorno só vale com a aprovação de outra pessoa (R10)                                                       |
 | 30/12/2026 | Claude, a pedido do PO | Primeira versão, em rascunho. Do R06, é proposta que só o Pároco ou a Administração troque quem fecha                                      |
 | 30/12/2026 | Vini Peixoto, PO       | SPEC aprovada                                                                                                                              |
+| 30/12/2026 | Vini Peixoto, PO       | Se o fechamento passa à única pessoa que registrou, e quem abriu não registrou nada, ela fecha sozinha, com a marca do R08                 |
+| 30/12/2026 | Vini Peixoto, PO       | Quem já aprovou e depois é indicado no lugar de outra pessoa não aprova de novo: a aprovação vale pelos dois                               |
+| 30/12/2026 | Vini Peixoto, PO       | Depois da passagem (R06), quem fecha é quem indica conferente (R05), e não mais quem abriu                                                 |

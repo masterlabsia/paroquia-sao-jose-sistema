@@ -19,6 +19,7 @@ import {
   type PedidoIndicacao,
   type PedidoPassagem,
 } from '../../dominio/conferencia'
+import type { DecisaoCorrecao } from '../../dominio/correcao'
 import type { EventoHistorico } from '../../dominio/historico'
 import {
   corrigidoDepoisDeFechar,
@@ -38,6 +39,7 @@ import type { EscolhaRecibo, PedidoRecibo, ResultadoRecibo } from '../../dominio
 import type { BuscarDizimistas } from './busca-dizimista'
 import type { EntregarCartao } from './cartao-na-mesa'
 import { Conferencia } from './conferencia'
+import { CorrecoesEmEspera } from './correcoes-em-espera'
 import { CorrigirRegistro, type Correcao } from './corrigir-registro'
 import { CartaoPix } from './dados-pix'
 import { FecharLote } from './fechar-lote'
@@ -55,6 +57,8 @@ export interface MesaProps {
   opera: boolean
   /** Pároco e administração passam o fechamento a outra pessoa. */
   passa: boolean
+  /** Aprova ou recusa correção de lote fechado. */
+  decide: boolean
   indicaveis: Indicavel[]
   hoje: string
   pix: DadosPix
@@ -66,6 +70,9 @@ export interface MesaProps {
     registrar: (pedido: PedidoRegistro) => Promise<ResultadoMesa>
     estornar: (id: string, motivo: string) => Promise<ResultadoMesa>
     corrigir: (pedido: PedidoCorrecao) => Promise<ResultadoMesa>
+    pedirCorrecao: (pedido: PedidoCorrecao) => Promise<ResultadoMesa>
+    pedirEstorno: (id: string, motivo: string) => Promise<ResultadoMesa>
+    decidirCorrecao: (decisao: DecisaoCorrecao) => Promise<ResultadoMesa>
     pedirConferencia: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
     indicar: (pedido: PedidoIndicacao) => Promise<ResultadoMesa>
     passar: (pedido: PedidoPassagem) => Promise<ResultadoMesa>
@@ -114,9 +121,10 @@ function useEstadoDoLote(inicial: EstadoDoLote) {
     }
   }, [endereco, roteador])
 
-  const aberto = estado.lote.situacao === 'aberto'
+  // Fechado, só muda se houver correção esperando: aí outra pessoa decide.
+  const vivoAinda = estado.lote.situacao === 'aberto' || estado.correcoes.length > 0
   useEffect(() => {
-    if (!aberto) return
+    if (!vivoAinda) return
     let vivo = true
     let relogio: ReturnType<typeof setTimeout>
     // Marca a próxima só depois da resposta: em rede lenta não se acumulam.
@@ -136,7 +144,7 @@ function useEstadoDoLote(inicial: EstadoDoLote) {
       clearTimeout(relogio)
       document.removeEventListener('visibilitychange', voltou)
     }
-  }, [aberto, atualizar])
+  }, [vivoAinda, atualizar])
 
   return { estado, semConexao, atualizar }
 }
@@ -145,6 +153,7 @@ export function Mesa({
   inicial,
   opera,
   passa,
+  decide,
   indicaveis,
   hoje,
   pix,
@@ -161,7 +170,7 @@ export function Mesa({
   const [aberta, setAberta] = useState<
     'pedir' | 'fechar' | 'horario' | 'conferente' | 'passagem' | null
   >(null)
-  const { lote, registros, fecha, quemFecha } = estado
+  const { lote, registros, fecha, quemFecha, correcoes } = estado
   const fase = faseDoFechamento(estado)
   // Passado o fechamento à única pessoa que registrou, não há mais quem aprove: ela
   // conta de novo e fecha, como em lote de uma pessoa só.
@@ -240,6 +249,16 @@ export function Mesa({
         />
       ) : null}
 
+      {!aberto ? (
+        <CorrecoesEmEspera
+          correcoes={correcoes}
+          registros={registros}
+          decide={decide}
+          aoDecidir={acoes.decidirCorrecao}
+          aoConcluir={atualizar}
+        />
+      ) : null}
+
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {registra ? (
@@ -260,6 +279,7 @@ export function Mesa({
             lote={lote}
             registros={registros}
             opera={opera}
+            emEspera={new Set(correcoes.map((c) => c.contribuicao))}
             aoMexer={(registro, modo) => setMexendo({ registro, modo })}
             aoPedirRecibo={(registro) => emitirDevolucao(registro.envio, false)}
           />
@@ -279,9 +299,10 @@ export function Mesa({
           modo={mexendo.modo}
           mesBase={competenciaDe(lote.data)}
           soPix={lote.origem === 'pix_direto'}
+          pede={!aberto}
           aoFechar={() => setMexendo(null)}
-          aoEstornar={acoes.estornar}
-          aoCorrigir={acoes.corrigir}
+          aoEstornar={aberto ? acoes.estornar : acoes.pedirEstorno}
+          aoCorrigir={aberto ? acoes.corrigir : acoes.pedirCorrecao}
           aoBuscar={acoes.buscar}
           aoConcluir={() => void atualizar()}
         />

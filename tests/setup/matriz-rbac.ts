@@ -106,6 +106,7 @@ export const LEITURA_POR_TABELA: Record<string, readonly PapelSistema[]> = {
   contribuicao: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
   lote_aprovacao: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
   lote_indicacao: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
+  correcao_pedida: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
   recibo: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
   cartao_aniversario: ['paroco', 'admin', 'secretaria', 'pastoral_dizimo'],
 }
@@ -134,6 +135,7 @@ export const SEM_PAPEL_POR_TABELA: Record<string, EscopoSemPapel> = {
   contribuicao: 'nada',
   lote_aprovacao: 'nada',
   lote_indicacao: 'nada',
+  correcao_pedida: 'nada',
   recibo: 'nada',
   cartao_aniversario: 'nada',
 }

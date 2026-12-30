@@ -86,6 +86,7 @@ export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TE
       await tx`delete from public.recibo where lote_id = any(${lotes}::uuid[]) and via_de is not null`
       await tx`delete from public.recibo where lote_id = any(${lotes}::uuid[])
                  or (lote_id is null and periodo_inicio < '2002-01-01')`
+      await tx`delete from public.correcao_pedida where lote_id = any(${lotes}::uuid[])`
       await tx`delete from public.contribuicao where lote_id = any(${lotes}::uuid[])
                  and substitui_id is not null`
       await tx`delete from public.contribuicao where lote_id = any(${lotes}::uuid[])`

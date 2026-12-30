@@ -484,6 +484,32 @@ describe('DIZ-004-R06: passar o fechamento', () => {
     expect((await ler(lote)).sem_conferencia).toBe(true)
   })
 
+  it('se outra pessoa já tinha aprovado o mesmo contado, a marca não vem', async () => {
+    for (const [contado, marca] of [
+      [100, false],
+      [90, true],
+    ] as const) {
+      const lote = await abrir()
+      await registrar(lote, joao)
+      await pedir(lote)
+      await rosa.rpc('indicar_conferente', {
+        p_lote: lote,
+        p_no_lugar_de: await idDe(joao),
+        p_indicado: await idDe(ana),
+        p_motivo: 'passou mal e foi embora',
+      })
+      await aprovar(lote, ana)
+      await passar(lote, joao)
+      const { error } = await joao.rpc('fechar_lote', {
+        p_lote: lote,
+        p_dinheiro: contado,
+        p_justificativa: contado === 100 ? undefined : 'faltou uma nota de dez',
+      })
+      expect(error).toBeNull()
+      expect((await ler(lote)).sem_conferencia).toBe(marca)
+    }
+  })
+
   it('quem ia conferir no lugar de outro e recebe o fechamento deixa de conferir', async () => {
     const lote = await abrir()
     await registrar(lote, ana)
@@ -554,5 +580,227 @@ describe('DIZ-004-R06: passar o fechamento', () => {
         detalhe: 'João Siqueira para fechar: perdeu o acesso ao sistema',
       }),
     )
+  })
+})
+
+describe('DIZ-004-R10: corrigir depois de fechado pede outra pessoa', () => {
+  const MOTIVO = 'valor digitado errado'
+
+  /** Fechado por quem abriu, com uma contribuição de R$ 60,00. */
+  async function fechado(quem = rosa, origem = 'missa') {
+    const lote = await abrir(quem, origem)
+    const contribuicao = await registrar(lote, quem, 60)
+    await fechar(lote, quem, 60)
+    return { lote, contribuicao }
+  }
+
+  const pedirCorrecao = (
+    contribuicao: string,
+    quem = joao,
+    novo: Record<string, unknown> | null = {},
+    p_motivo = MOTIVO,
+  ) =>
+    quem.rpc('pedir_correcao', {
+      p_contribuicao: contribuicao,
+      p_motivo,
+      ...(novo && {
+        p_envio: randomUUID(),
+        p_dizimista: dizimista,
+        p_competencia: '2000-01-01',
+        p_valor: 50,
+        p_forma: 'dinheiro',
+        ...novo,
+      }),
+    })
+
+  const decidir = (p_pedido: string, quem: SupabaseClient, p_aprova = true, p_motivo?: string) =>
+    quem.rpc('decidir_correcao', { p_pedido, p_aprova, p_motivo })
+
+  const linhas = async (lote: string) => {
+    const { data } = await rosa
+      .from('contribuicao')
+      .select('id, valor, estornado_em, lancado_por, estornado_por, motivo_estorno, substitui_id')
+      .eq('lote_id', lote)
+      .order('lancado_em')
+    return data!
+  }
+
+  it('João pede, Rosa aprova, e só então o registro muda, com a autoria de quem pediu', async () => {
+    const { lote, contribuicao } = await fechado()
+    const { data: pedido, error } = await pedirCorrecao(contribuicao)
+    expect(error).toBeNull()
+    expect(await linhas(lote)).toMatchObject([{ valor: 60, estornado_em: null }])
+
+    expect((await decidir(pedido, joao)).error?.code).toBe('PS018')
+    expect((await decidir(pedido, rosa)).error).toBeNull()
+    const euJoao = await idDe(joao)
+    expect(await linhas(lote)).toMatchObject([
+      { valor: 60, estornado_por: euJoao, motivo_estorno: MOTIVO },
+      { valor: 50, estornado_em: null, lancado_por: euJoao, substitui_id: contribuicao },
+    ])
+    expect((await decidir(pedido, ana)).error?.code).toBe('PS019')
+    expect(await ler(lote)).toMatchObject({ status: 'fechado', contado_dinheiro: 60 })
+  })
+
+  it('estorno também é pedido; Pároco e Administração aprovam', async () => {
+    for (const quem of [c.paroco, c.admin]) {
+      const { lote, contribuicao } = await fechado()
+      const { data: pedido } = await pedirCorrecao(contribuicao, joao, null)
+      expect((await decidir(pedido, quem)).error).toBeNull()
+      expect((await linhas(lote)).map((l) => l.estornado_em !== null)).toEqual([true])
+    }
+  })
+
+  it('recusado, não muda nada, guarda o motivo e libera outro pedido', async () => {
+    const { lote, contribuicao } = await fechado()
+    const { data: pedido } = await pedirCorrecao(contribuicao)
+    expect((await decidir(pedido, rosa, false)).error?.code).toBe('23514')
+    expect((await decidir(pedido, rosa, false, 'o valor certo é 60')).error).toBeNull()
+    expect(await linhas(lote)).toMatchObject([{ valor: 60, estornado_em: null }])
+    const { data } = await rosa.from('correcao_pedida').select().eq('id', pedido).single()
+    expect(data).toMatchObject({
+      aprovada: false,
+      motivo_recusa: 'o valor certo é 60',
+      decidido_por: await idDe(rosa),
+    })
+    expect((await pedirCorrecao(contribuicao)).error).toBeNull()
+  })
+
+  it('um pedido por registro, mesmo com dois ao mesmo tempo', async () => {
+    const { contribuicao } = await fechado()
+    const feitos = await Promise.all([
+      pedirCorrecao(contribuicao),
+      pedirCorrecao(contribuicao, ana),
+    ])
+    expect(feitos.map((f) => f.error?.code ?? 'ok').sort()).toEqual(['PS017', 'ok'])
+  })
+
+  it('duas decisões ao mesmo tempo: vale uma', async () => {
+    const { lote, contribuicao } = await fechado()
+    const { data: pedido } = await pedirCorrecao(contribuicao)
+    const feitas = await Promise.all([decidir(pedido, rosa), decidir(pedido, ana)])
+    expect(feitas.map((f) => f.error?.code ?? 'ok').sort()).toEqual(['PS019', 'ok'])
+    expect(await linhas(lote)).toHaveLength(2)
+  })
+
+  it('direto pela API, sem pedido, o banco recusa', async () => {
+    const lote = await abrir()
+    const antiga = await registrar(lote, rosa, 60)
+    await estornar(antiga, rosa)
+    const valida = await registrar(lote, rosa, 60)
+    await fechar(lote, rosa, 60)
+    const corrigir = (p_contribuicao: string) =>
+      rosa.rpc('corrigir_contribuicao', {
+        p_contribuicao,
+        p_motivo: MOTIVO,
+        p_envio: randomUUID(),
+        p_dizimista: dizimista,
+        p_competencia: '2000-01-01',
+        p_valor: 50,
+        p_forma: 'dinheiro',
+      })
+    expect((await estornar(valida, rosa)).error?.code).toBe('PS016')
+    expect((await corrigir(valida)).error?.code).toBe('PS016')
+    // Pôr uma no lugar da que foi estornada antes de fechar também muda o total.
+    const no_lugar = await rosa.from('contribuicao').insert({
+      lote_id: lote,
+      dizimista_id: dizimista,
+      competencia: '2000-01-01',
+      valor: 1,
+      forma: 'dinheiro',
+      data_pagamento: '2000-01-02',
+      envio_id: randomUUID(),
+      substitui_id: antiga,
+    })
+    expect(no_lugar.error?.code).toBe('PS016')
+    for (const quem of [rosa, c.admin]) {
+      const { error } = await quem
+        .from('correcao_pedida')
+        .update({ aprovada: true })
+        .eq('lote_id', lote)
+      expect(error?.code).toBe('42501')
+    }
+  })
+
+  it('pedido malfeito não entra: lote aberto, valor zero, motivo curto, já estornada', async () => {
+    const aberto = await abrir()
+    expect((await pedirCorrecao(await registrar(aberto, rosa))).error?.code).toBe('PS020')
+    const { contribuicao } = await fechado()
+    expect((await pedirCorrecao(contribuicao, joao, { p_valor: 0 })).error?.code).toBe('23514')
+    expect((await pedirCorrecao(contribuicao, joao, { p_valor: null })).error?.code).toBe('23514')
+    expect((await pedirCorrecao(contribuicao, joao, {}, 'curto')).error?.code).toBe('23514')
+    const { data: pedido } = await pedirCorrecao(contribuicao, joao, null)
+    await decidir(pedido, rosa)
+    expect((await pedirCorrecao(contribuicao)).error?.code).toBe('PS004')
+  })
+
+  it('Tesouraria e Conselho não pedem nem decidem; Pároco e Administração não pedem', async () => {
+    const { contribuicao } = await fechado()
+    const naoPedem = ['tesouraria', 'conselho_economico', 'secretaria', 'paroco', 'admin'] as const
+    for (const papel of naoPedem) {
+      expect((await pedirCorrecao(contribuicao, c[papel])).error?.code, papel).toBe('42501')
+    }
+    const { data: pedido } = await pedirCorrecao(contribuicao)
+    for (const papel of ['tesouraria', 'conselho_economico', 'secretaria'] as const) {
+      expect((await decidir(pedido, c[papel])).error?.code, papel).toBe('42501')
+    }
+  })
+
+  it('a Secretaria, com a chave, pede nos próprios lotes e não decide', async () => {
+    await chave(true)
+    try {
+      const dela = await fechado(c.secretaria, 'secretaria')
+      const daPastoral = await fechado()
+      expect((await pedirCorrecao(daPastoral.contribuicao, c.secretaria)).error?.code).toBe('42501')
+      expect((await pedirCorrecao(dela.contribuicao, c.secretaria)).error).toBeNull()
+      const outro = await fechado(c.secretaria, 'secretaria')
+      const { data: pedido } = await pedirCorrecao(outro.contribuicao, joao)
+      expect((await decidir(pedido, c.secretaria)).error?.code).toBe('42501')
+      expect((await decidir(pedido, rosa)).error).toBeNull()
+    } finally {
+      await chave(false)
+    }
+  })
+
+  it('R09: o histórico conta quem pediu, quem decidiu e o motivo', async () => {
+    const { lote, contribuicao } = await fechado()
+    const { data: recusado } = await pedirCorrecao(contribuicao, joao, null)
+    await decidir(recusado, rosa, false, 'a contribuição está certa')
+    const { data: aprovado } = await pedirCorrecao(contribuicao)
+    await decidir(aprovado, rosa)
+    const { data } = await c.tesouraria.rpc('historico_do_registro', {
+      p_entidade: 'lote_lancamento',
+      p_id: lote,
+    })
+    const atos = (data as { quem: string; acao: string; entidade: string; detalhe: string }[])
+      .filter((l) => l.entidade === 'correcao_pedida')
+      .map((l) => [l.quem, l.acao, l.detalhe])
+    expect(atos).toEqual([
+      ['Rita Camargo', 'aprovou', `a correção pedida por João Siqueira: ${MOTIVO}`],
+      ['João Siqueira', 'pediu', `a correção de uma contribuição: ${MOTIVO}`],
+      ['Rita Camargo', 'recusou', 'o estorno pedido por João Siqueira: a contribuição está certa'],
+      ['João Siqueira', 'pediu', `o estorno de uma contribuição: ${MOTIVO}`],
+    ])
+  })
+
+  it('R09: a ficha do dizimista também conta quem pediu; a Secretaria não vê', async () => {
+    const { contribuicao } = await fechado()
+    const motivo = `valor trocado ${randomUUID()}`
+    const { data: pedido } = await pedirCorrecao(contribuicao, joao, {}, motivo)
+    await decidir(pedido, rosa)
+    const ver = async (quem: SupabaseClient) => {
+      const { data } = await quem.rpc('historico_do_registro', {
+        p_entidade: 'dizimista',
+        p_id: dizimista,
+      })
+      return (data as { quem: string; acao: string; detalhe: string | null }[])
+        .filter((l) => l.detalhe?.includes(motivo))
+        .map((l) => [l.quem, l.acao])
+    }
+    expect(await ver(rosa)).toEqual([
+      ['Rita Camargo', 'aprovou'],
+      ['João Siqueira', 'pediu'],
+    ])
+    expect(await ver(c.secretaria)).toEqual([])
   })
 })

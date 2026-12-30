@@ -11,6 +11,7 @@ import { ehUuid } from '@/lib/uuid'
 
 import { somarMeses } from '../../dominio/competencia'
 import type { PedidoAprovacao, PedidoIndicacao, PedidoPassagem } from '../../dominio/conferencia'
+import type { DecisaoCorrecao } from '../../dominio/correcao'
 import { ehDataIso, type DataIso } from '../../dominio/data'
 import { resumirHistorico, type EventoHistorico } from '../../dominio/historico'
 import { FORMAS, type Forma } from '../../dominio/lote'
@@ -26,7 +27,13 @@ import {
 } from '../../dominio/mesa'
 import { exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarHistoricoDoLote, buscarLoteDaMissa, buscarRepetida } from '../dados/lotes'
-import { CONFEREM_LOTES, LEEM_LOTES, OPERAM_LOTES, PASSAM_FECHAMENTO } from '../papeis'
+import {
+  CONFEREM_LOTES,
+  DECIDEM_CORRECAO,
+  LEEM_LOTES,
+  OPERAM_LOTES,
+  PASSAM_FECHAMENTO,
+} from '../papeis'
 
 // Os argumentos vêm do navegador: o tipo do TypeScript não vale nada aqui.
 // A autoria (`aberto_por`, `lancado_por`) falta de propósito nos inserts: o banco
@@ -64,6 +71,16 @@ function traduzir(erro: { code?: string }): ResultadoMesa {
       return { erro: 'Esta pessoa não pode ser indicada. Escolha outra.' }
     case 'PS015':
       return { erro: 'Não falta mais a aprovação desta pessoa. Nada foi gravado.' }
+    case 'PS016':
+      return { erro: 'Este lote já foi fechado. Recarregue a página e peça a correção.' }
+    case 'PS017':
+      return { erro: 'Este registro já tem um pedido esperando aprovação. Veja no alto da tela.' }
+    case 'PS018':
+      return { erro: 'Quem pediu a correção não pode decidir.' }
+    case 'PS019':
+      return { erro: 'Outra pessoa já decidiu este pedido.' }
+    case 'PS020':
+      return { erro: 'Este lote está aberto. Recarregue a página e corrija direto.' }
     case 'P0002':
       return { erro: 'Não encontrei este registro. Recarregue a página.' }
     case '42501':
@@ -222,12 +239,8 @@ export async function estornarContribuicao(id: string, motivo: string): Promise<
   return data.length === 0 ? traduzir({ code: 'P0002' }) : {}
 }
 
-/** Estorno e novo registro numa transação só. */
-export async function corrigirContribuicao(pedido: PedidoCorrecao): Promise<ResultadoMesa> {
-  const papeis = await exigirPapel(...OPERAM_LOTES)
-  await exigirOperacaoDeLotes(papeis)
-  if (!ehObjeto(pedido) || !ehUuid(pedido.contribuicao) || !ehUuid(pedido.envio)) return INVALIDO
-
+/** Os argumentos da correção, direta ou pedida, ou o que há de errado neles. */
+function lerCorrecao(pedido: PedidoCorrecao) {
   const { dizimista, forma, competencia } = pedido
   const valor = lerValor(texto(pedido.valor))
   const motivo = lerMotivo(pedido.motivo)
@@ -238,18 +251,70 @@ export async function corrigirContribuicao(pedido: PedidoCorrecao): Promise<Resu
   if (!ehCompetencia(competencia)) erros.competencia = 'Escolha o mês.'
   if (!motivo) erros.motivo = MOTIVO_CURTO
   if (Object.keys(erros).length > 0 || !valor || !motivo || !ehForma(forma)) return { erros }
+  return {
+    argumentos: {
+      p_contribuicao: pedido.contribuicao,
+      p_motivo: motivo,
+      p_envio: pedido.envio,
+      p_dizimista: dizimista,
+      p_competencia: competencia,
+      p_valor: valor,
+      p_forma: forma,
+    },
+  }
+}
 
+/** Estorno e novo registro numa transação só. Em lote aberto. */
+export async function corrigirContribuicao(pedido: PedidoCorrecao): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.contribuicao) || !ehUuid(pedido.envio)) return INVALIDO
+  const { erros, argumentos } = lerCorrecao(pedido)
+  if (erros) return { erros }
   const supabase = await criarClienteServidor()
-  const { error } = await supabase.rpc('corrigir_contribuicao', {
-    p_contribuicao: pedido.contribuicao,
-    p_motivo: motivo,
-    p_envio: pedido.envio,
-    p_dizimista: dizimista,
-    p_competencia: competencia,
-    p_valor: valor,
-    p_forma: forma,
-  })
+  const { error } = await supabase.rpc('corrigir_contribuicao', argumentos)
   return error ? traduzir(error) : {}
+}
+
+/** DIZ-004-R10: em lote fechado, a contribuição só muda quando outra pessoa aprova. */
+export async function pedirCorrecao(pedido: PedidoCorrecao): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.contribuicao) || !ehUuid(pedido.envio)) return INVALIDO
+  const { erros, argumentos } = lerCorrecao(pedido)
+  if (erros) return { erros }
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('pedir_correcao', argumentos)
+  return error ? traduzir(error) : {}
+}
+
+export async function pedirEstorno(id: string, motivo: string): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehUuid(id)) return INVALIDO
+  const lido = lerMotivo(motivo)
+  if (!lido) return { erros: { motivo: MOTIVO_CURTO } }
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('pedir_correcao', { p_contribuicao: id, p_motivo: lido })
+  return error ? traduzir(error) : {}
+}
+
+export async function decidirCorrecao(decisao: DecisaoCorrecao): Promise<ResultadoMesa> {
+  await exigirPapel(...DECIDEM_CORRECAO)
+  if (!ehObjeto(decisao) || !ehUuid(decisao.id) || typeof decisao.aprova !== 'boolean') {
+    return INVALIDO
+  }
+  const motivo = decisao.aprova ? undefined : lerMotivo(decisao.motivo)
+  if (motivo === null) return { erros: { motivo: MOTIVO_CURTO } }
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('decidir_correcao', {
+    p_pedido: decisao.id,
+    p_aprova: decisao.aprova,
+    p_motivo: motivo,
+  })
+  if (error) return traduzir(error)
+  revalidatePath('/dizimo', 'layout')
+  return {}
 }
 
 /** Os três valores e a justificativa, ou o que há de errado neles. */
