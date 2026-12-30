@@ -13,6 +13,8 @@ export const anoDe = (data: DataIso) => partes(data)[0]
 export const mesDe = (data: DataIso) => partes(data)[1]
 export const diaDe = (data: DataIso) => partes(data)[2]
 
+export const DIAS_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+
 /** 0 = domingo. */
 export function diaDaSemana(data: DataIso): number {
   const [ano, mes, dia] = partes(data)
@@ -30,6 +32,10 @@ export function dataExiste(ano: number, mes: number, dia: number): boolean {
   const data = new Date(Date.UTC(ano, mes - 1, dia))
   return data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia
 }
+
+/** Uma data que existe, de 2000 em diante. Para o que vem do navegador. */
+export const ehDataIso = (valor: unknown): valor is DataIso =>
+  typeof valor === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(valor) && dataExiste(...partes(valor))
 
 /** "12/05/1990" ou "12051990" → `1990-05-12`. Data impossível → `null`. */
 export function lerDataBr(texto: string): DataIso | null {

@@ -5,6 +5,7 @@ import { LinkBotao } from '@/componentes/link-botao'
 import { AniversariosDoPainel } from '@/modules/dizimo/cliente/ui/aniversarios-do-painel'
 import { CartoesNaoRetirados, PrepararCartoes } from '@/modules/dizimo/cliente/ui/avisos-de-cartoes'
 import { ListaLotes } from '@/modules/dizimo/cliente/ui/lista-lotes'
+import { MissasSemLote } from '@/modules/dizimo/cliente/ui/missas-sem-lote'
 import { consultarAniversariosDoPainel } from '@/modules/dizimo/servidor/acoes/consultar-aniversarios'
 import { consultarInicio } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
 import { MODULOS } from '@/modules/registro'
@@ -24,7 +25,7 @@ function Atalho({ href, titulo, texto }: { href: string; titulo: string; texto: 
 }
 
 export default async function Pagina() {
-  const { cadastro, opera, abertos } = await consultarInicio()
+  const { cadastro, opera, pastoral, abertos, semLote } = await consultarInicio()
   // O Conselho entra pelos totais do mês, e essa tela ainda não existe.
   if (!cadastro && !abertos) return <EmConstrucao modulo="dizimo" />
 
@@ -44,6 +45,7 @@ export default async function Pagina() {
           <ListaLotes lotes={abertos} />
         </section>
       ) : null}
+      <MissasSemLote missas={semLote} abre={pastoral} />
       <div className="grid gap-4 md:grid-cols-2">
         {cadastro ? (
           <Atalho

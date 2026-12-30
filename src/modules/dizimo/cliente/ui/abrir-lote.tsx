@@ -14,8 +14,9 @@ import { missasDoDia } from '../../dominio/missa'
 
 export interface AbrirLoteProps {
   hoje: string
-  /** M04: a missa do momento. */
-  sugerida: string | null
+  /** M04: a missa do momento, ou a que veio do painel (DIZ-001-R12). */
+  data: string
+  horario: string | null
   /** Falso: é a Secretaria, que só abre lote dela. */
   pastoral: boolean
   aoAbrir: (pedido: {
@@ -33,13 +34,19 @@ const ORIGENS = [
 ]
 const OUTRO = 'outro'
 
-export function AbrirLote({ hoje, sugerida, pastoral, aoAbrir }: AbrirLoteProps) {
+export function AbrirLote({
+  hoje,
+  data: dataInicial,
+  horario: horarioInicial,
+  pastoral,
+  aoAbrir,
+}: AbrirLoteProps) {
   const roteador = useRouter()
   const [pendente, iniciar] = useTransition()
   const [resultado, setResultado] = useState<ResultadoMesa>({})
   const [origem, setOrigem] = useState(pastoral ? 'missa' : 'secretaria')
-  const [data, setData] = useState(hoje)
-  const [horario, setHorario] = useState(sugerida ?? OUTRO)
+  const [data, setData] = useState(dataInicial)
+  const [horario, setHorario] = useState(horarioInicial ?? OUTRO)
 
   const missas = missasDoDia(data)
   const usaOutro = !missas.includes(horario)

@@ -39,7 +39,7 @@ import {
   type ContribuicaoDaPessoa,
 } from './recibo'
 import { resumirHistorico, type RegistroHistorico } from './historico'
-import { missaSugerida } from './missa'
+import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
 
 describe('competência', () => {
   it('é sempre o dia 1 e atravessa o ano', () => {
@@ -48,6 +48,78 @@ describe('competência', () => {
     expect(somarMeses('2026-02-01', -3)).toBe('2025-11-01')
     expect(nomeDaCompetencia('2026-03-01')).toBe('março de 2026')
   })
+})
+
+describe('DIZ-001-R12: missas sem lote', () => {
+  // 2027-01-03 é domingo; 2027-01-02, sábado.
+  const missa = (data: string, horario: string) => ({ origem: 'missa' as const, data, horario })
+  const tem = (hoje: string, hora: string, data: string, horario: string) =>
+    missasSemLote(hoje, hora, []).some((m) => m.data === data && m.horario === horario)
+
+  it.each([
+    ['2027-01-03', '09:30', false],
+    ['2027-01-03', '09:59', false],
+    ['2027-01-03', '10:00', true],
+    ['2027-01-04', '08:00', true],
+    ['2027-01-10', '08:59', true],
+    ['2027-01-10', '09:00', false],
+    ['2027-01-11', '08:00', false],
+  ])('a de domingo, 9h, em %s às %s → %s', (hoje, hora, aparece) =>
+    expect(tem(hoje, hora, '2027-01-03', '09:00')).toBe(aparece),
+  )
+
+  it('traz as que faltam, da mais recente à mais antiga', () => {
+    const lotes = [
+      missa('2027-01-03', '09:00'),
+      { origem: 'secretaria' as const, data: '2027-01-03', horario: null },
+      // Outro horário, no mesmo dia, não vale pela missa da grade.
+      missa('2027-01-02', '17:00'),
+    ]
+    expect(missasSemLote('2027-01-04', '08:00', lotes)).toEqual([
+      { data: '2027-01-03', horario: '18:00' },
+      { data: '2027-01-03', horario: '07:00' },
+      { data: '2027-01-02', horario: '18:00' },
+      { data: '2027-01-02', horario: '16:00' },
+    ])
+  })
+
+  it('atravessa a virada do ano', () => {
+    // 2027-01-01 é sexta: as missas são as de 26 e 27 de dezembro.
+    expect(missasSemLote('2027-01-01', '12:00', []).map((m) => m.data)).toEqual([
+      '2026-12-27',
+      '2026-12-27',
+      '2026-12-27',
+      '2026-12-26',
+      '2026-12-26',
+    ])
+  })
+
+  it('diz a missa em tom neutro', () => {
+    expect(fraseSemLote({ data: '2027-01-03', horario: '09:00' })).toBe('Domingo, 9h: nenhum lote')
+  })
+
+  it.each([
+    [
+      { data: '2027-01-03', horario: '09:00' },
+      { data: '2027-01-03', horario: '09:00' },
+    ],
+    // Só a data vale: o horário não é da grade daquele dia.
+    [
+      { data: '2027-01-03', horario: '16:00' },
+      { data: '2027-01-03', horario: '07:00' },
+    ],
+    [
+      { data: '2027-01-03', horario: 'x' },
+      { data: '2027-01-03', horario: '07:00' },
+    ],
+    [{ data: '2027-01-04' }, { data: '2027-01-04', horario: null }],
+    [{ data: '2027-02-31', horario: '09:00' }, null],
+    [{ data: '2027-01-17', horario: '09:00' }, null],
+    [{ data: ['2027-01-03'], horario: '09:00' }, null],
+    [{ horario: '09:00' }, null],
+  ])('do endereço %j → %j', (endereco, lida) =>
+    expect(lerMissa(endereco, '2027-01-10')).toEqual(lida),
+  )
 })
 
 describe('M04: missa sugerida', () => {
