@@ -131,6 +131,8 @@ export interface ResultadoMesa {
   erros?: Partial<Record<CampoMesa, string>>
   /** N04: já há um igual neste dia. Só grava se a pessoa confirmar. */
   repetida?: { quem: string; em: string }
+  /** Já há lote da Secretaria neste dia. Só abre outro se a pessoa confirmar (DIZ-002-R08). */
+  existentes?: ResumoLote[]
   /** O número de envio já é de outro registro: a tela precisa de um novo. */
   envioUsado?: boolean
 }

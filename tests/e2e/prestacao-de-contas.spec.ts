@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PapelSistema } from '@/lib/auth/papeis'
 import { hojeNaParoquia } from '@/lib/hoje'
 import { competenciaDe, MESES, nomeDaCompetencia } from '@/modules/dizimo/dominio/competencia'
-import { mesDe } from '@/modules/dizimo/dominio/data'
+import { mesDe, somarDias } from '@/modules/dizimo/dominio/data'
 
 import { clienteDoPapel } from '../setup/clientes'
 import { limparDizimo } from '../setup/limpeza-dizimo'
@@ -139,6 +139,87 @@ test('DIZ-002-R02: o fim de semana soma missas, Secretaria e PIX da semana', asy
   await tipo.getByRole('link', { name: 'Mês' }).click()
   await expect(page.getByRole('heading', { name: 'dezembro de 2004' })).toBeVisible()
   await page.context().close()
+})
+
+test('DIZ-002-R08: no domingo, a Pastoral abre os dias da Secretaria', async ({ browser }) => {
+  const [page, paroco] = await Promise.all([
+    entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
+    entrar(browser, CONTA_DO_PAPEL.paroco),
+  ])
+  const semana = `${ROTA}?domingo=2005-03-06`
+  const dia = (de: Page, nome: string) =>
+    de
+      .getByRole('region', { name: 'Secretaria', exact: true })
+      .getByRole('listitem')
+      .filter({ hasText: nome })
+  const abrir = async (nome: string, data: string) => {
+    await page.goto(semana)
+    await expect(dia(page, nome)).toContainText('nenhum lote')
+    await dia(page, nome).getByRole('link', { name: 'Abrir lote deste dia' }).click()
+    await expect(page.getByLabel('De onde vem')).toHaveValue('secretaria')
+    await expect(page.getByLabel('Data', { exact: true })).toHaveValue(data)
+    await page.getByLabel('Quem recebeu na Secretaria').fill('Marta')
+    await page.getByRole('button', { name: 'Abrir lote' }).click()
+    await page.waitForURL(/\/dizimo\/lotes\/[0-9a-f-]{36}$/)
+    const id = page.url().split('/').at(-1)!
+    lotes.push(id)
+    return id
+  }
+  const terca = await abrir('Terça, 01/03/2005', '2005-03-01')
+  await registrar(terca, 40, 'dinheiro', '2005-03-01', '2005-03-01')
+  await fechar(terca, { p_dinheiro: 40 })
+  const quinta = await abrir('Quinta, 03/03/2005', '2005-03-03')
+  await registrar(quinta, 60, 'dinheiro', '2005-03-03', '2005-03-01')
+  await fechar(quinta, { p_dinheiro: 50, p_justificativa: 'faltaram dez reais na contagem' })
+
+  await page.goto(semana)
+  await expect(totais(page)).toContainText(/R\$\s100,00/)
+  await expect(dia(page, 'Terça')).toContainText(/Fechado.*R\$\s40,00/)
+  await expect(dia(page, 'Quinta')).toContainText(/Divergente.*R\$\s60,00/)
+  await expect(dia(page, 'Domingo')).toHaveCount(0)
+
+  // Já existe: avisa, oferece entrar, e só abre outro depois de confirmar.
+  const novo = '/dizimo/lotes/novo?origem=secretaria&data=2005-03-01'
+  await page.goto(novo)
+  await page.getByRole('button', { name: 'Abrir lote' }).click()
+  await expect(page.getByText('Já existe um lote da Secretaria neste dia.')).toBeVisible()
+  await page.getByRole('link', { name: 'Entrar no lote' }).click()
+  await expect(page).toHaveURL(new RegExp(`/dizimo/lotes/${terca}$`))
+  await page.goto(novo)
+  await page.getByRole('button', { name: 'Abrir lote' }).click()
+  // O aviso é daquele dia: trocar a data obriga a conferir de novo.
+  const data = page.getByLabel('Data', { exact: true })
+  await expect(page.getByRole('button', { name: 'Abrir outro lote' })).toBeVisible()
+  await data.fill('2005-03-03')
+  await page.getByRole('button', { name: 'Abrir lote', exact: true }).click()
+  await expect(page.getByText(/^Divergente, R\$\s60,00/)).toBeVisible()
+  await data.fill('2005-03-01')
+  await page.getByRole('button', { name: 'Abrir lote', exact: true }).click()
+  await page.getByRole('button', { name: 'Abrir outro lote' }).click()
+  await page.waitForURL(/\/dizimo\/lotes\/[0-9a-f-]{36}$/)
+  const outro = page.url().split('/').at(-1)!
+  lotes.push(outro)
+  expect(outro).not.toBe(terca)
+
+  // Amanhã: aponta o campo.
+  await page.goto('/dizimo/lotes/novo?origem=secretaria')
+  await page.getByLabel('Data', { exact: true }).fill(somarDias(hojeNaParoquia(), 1))
+  await page.getByRole('button', { name: 'Abrir lote' }).click()
+  await expect(page.getByText('Esta data ainda não chegou.')).toBeVisible()
+  await expect(page).toHaveURL(/\/lotes\/novo/)
+
+  await paroco.goto(semana)
+  await expect(dia(paroco, 'Segunda, 28')).toContainText('nenhum lote')
+  await expect(dia(paroco, 'Terça').getByRole('link', { name: 'Ver lote' })).toHaveCount(2)
+  await expect(paroco.getByRole('link', { name: 'Abrir lote deste dia' })).toHaveCount(0)
+  // A semana que vem: nenhum dia chegou.
+  await page.goto(`${ROTA}?domingo=${somarDias(hojeNaParoquia(), 14)}`)
+  await expect(dia(page, 'Terça')).toContainText('ainda não chegou')
+  await expect(page.getByRole('link', { name: 'Abrir lote deste dia' })).toHaveCount(0)
+  // Semana sem lote nenhum: os dias continuam à vista.
+  await page.goto(`${ROTA}?domingo=2005-04-10`)
+  await expect(page.getByRole('link', { name: 'Abrir lote deste dia' })).toHaveCount(6)
+  await Promise.all([page.context().close(), paroco.context().close()])
 })
 
 test('DIZ-002-R07: a entrada do Dízimo leva ao mês; Secretaria e Conselho não veem', async ({

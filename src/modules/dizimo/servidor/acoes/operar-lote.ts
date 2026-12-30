@@ -26,7 +26,12 @@ import {
   type ResultadoMesa,
 } from '../../dominio/mesa'
 import { exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
-import { buscarHistoricoDoLote, buscarLoteDaMissa, buscarRepetida } from '../dados/lotes'
+import {
+  buscarHistoricoDoLote,
+  buscarLoteDaMissa,
+  buscarRepetida,
+  buscarResumos,
+} from '../dados/lotes'
 import {
   CONFEREM_LOTES,
   DECIDEM_CORRECAO,
@@ -97,6 +102,8 @@ export async function abrirLote(pedido: {
   data: string
   horario: string
   recebidoPor: string
+  /** Já viu que o dia tem lote da Secretaria, e quer outro. */
+  confirmado: boolean
 }): Promise<ResultadoMesa> {
   const papeis = await exigirPapel(...OPERAM_LOTES)
   const { pastoral } = await exigirOperacaoDeLotes(papeis)
@@ -109,6 +116,14 @@ export async function abrirLote(pedido: {
   const horario = origem === 'missa' ? texto(pedido.horario) : null
   if (horario !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)) {
     return { erros: { horario: 'Escolha o horário da missa.' } }
+  }
+
+  // Aviso, e não trava: com a chave ligada, duas pessoas da Secretaria podem ter,
+  // cada uma, o próprio lote no mesmo dia.
+  if (origem === 'secretaria' && pedido.confirmado !== true) {
+    const doDia = await buscarResumos({ inicio: pedido.data, fim: pedido.data })
+    const existentes = doDia.filter((l) => l.origem === 'secretaria')
+    if (existentes.length > 0) return { existentes }
   }
 
   const supabase = await criarClienteServidor()

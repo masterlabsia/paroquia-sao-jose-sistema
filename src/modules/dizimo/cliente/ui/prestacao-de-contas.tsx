@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { EstadoVazio } from '@/componentes/estado-vazio'
 import { cn } from '@/lib/utils'
 
-import { ORIGENS, ROTULO_ORIGEM, type ResumoLote } from '../../dominio/mesa'
+import type { OrigemLote, ResumoLote } from '../../dominio/mesa'
 import {
   enderecoDoPeriodo,
   nomeDoPeriodo,
@@ -11,7 +11,9 @@ import {
   vizinho,
   type Periodo,
 } from '../../dominio/periodo'
+import { DiasDaSecretaria } from './dias-da-secretaria'
 import { ListaLotes } from './lista-lotes'
+import { SecaoDaOrigem } from './secao-da-origem'
 import { PassosDoPeriodo } from './seletor-de-mes'
 import { TotaisDoPeriodo } from './totais-do-periodo'
 
@@ -25,10 +27,20 @@ export interface PrestacaoDeContasProps {
   /** Para onde vai quem troca de fim de semana para mês, ou o contrário. */
   outroTipo: Periodo
   lotes: ResumoLote[]
+  hoje: string
+  /** Abre os dias da Secretaria a partir do papel (DIZ-002-R08). */
+  abre: boolean
 }
 
-export function PrestacaoDeContas({ periodo, outroTipo, lotes }: PrestacaoDeContasProps) {
+export function PrestacaoDeContas({
+  periodo,
+  outroTipo,
+  lotes,
+  hoje,
+  abre,
+}: PrestacaoDeContasProps) {
   const mensal = periodo.tipo === 'mes'
+  const temLote = lotes.length > 0
   return (
     <>
       <div className="flex flex-col items-start gap-3">
@@ -58,34 +70,36 @@ export function PrestacaoDeContas({ periodo, outroTipo, lotes }: PrestacaoDeCont
           seguinte={enderecoDoPeriodo(vizinho(periodo, 1))}
         />
       </div>
-      {lotes.length === 0 ? (
+      {!temLote ? (
         <EstadoVazio titulo={`Nenhum lote neste ${mensal ? 'mês' : 'fim de semana'}`}>
           O total aparece quando a Pastoral do Dízimo abrir o primeiro lote do período.
         </EstadoVazio>
       ) : (
+        <TotaisDoPeriodo {...somarLotes(lotes)} />
+      )}
+      {mensal ? (
+        temLote && <ListaLotes lotes={lotes} />
+      ) : (
         <>
-          <TotaisDoPeriodo {...somarLotes(lotes)} />
-          {mensal ? <ListaLotes lotes={lotes} /> : <PorOrigem lotes={lotes} />}
+          {temLote ? <DaOrigem origem="missa" lotes={lotes} /> : null}
+          {/* Mesmo sem lote nenhum: é daqui que a Pastoral abre os da semana. */}
+          <DiasDaSecretaria segunda={periodo.inicio} hoje={hoje} lotes={lotes} abre={abre} />
+          {temLote ? <DaOrigem origem="pix_direto" lotes={lotes} /> : null}
         </>
       )}
     </>
   )
 }
 
-function PorOrigem({ lotes }: { lotes: ResumoLote[] }) {
-  return ORIGENS.map((origem) => {
-    const daqui = lotes.filter((lote) => lote.origem === origem)
-    return (
-      <section key={origem} aria-labelledby={`lotes-${origem}`} className="flex flex-col gap-3">
-        <h3 id={`lotes-${origem}`} className="text-subtitulo text-tinta">
-          {ROTULO_ORIGEM[origem]}
-        </h3>
-        {daqui.length > 0 ? (
-          <ListaLotes lotes={daqui} />
-        ) : (
-          <p className="text-apoio text-tinta-fraca">Nenhum lote.</p>
-        )}
-      </section>
-    )
-  })
+function DaOrigem({ origem, lotes }: { origem: OrigemLote; lotes: ResumoLote[] }) {
+  const daqui = lotes.filter((lote) => lote.origem === origem)
+  return (
+    <SecaoDaOrigem origem={origem}>
+      {daqui.length > 0 ? (
+        <ListaLotes lotes={daqui} />
+      ) : (
+        <p className="text-apoio text-tinta-fraca">Nenhum lote.</p>
+      )}
+    </SecaoDaOrigem>
+  )
 }

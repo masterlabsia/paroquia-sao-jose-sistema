@@ -12,7 +12,7 @@ import {
 import { somarLotes } from '../../dominio/periodo'
 import { LinkDaLinha } from './link-da-linha'
 
-function Situacao(lote: ResumoLote) {
+export function PilulasDoLote(lote: ResumoLote) {
   return (
     <span className="flex flex-wrap gap-2">
       <Pilula>{situacaoDoLote(lote)}</Pilula>
@@ -48,11 +48,11 @@ export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
                 <LinkDaLinha href={`/dizimo/lotes/${lote.id}`}>{nomeDoLote(lote)}</LinkDaLinha>
                 <span className="block text-micro text-tinta-fraca">{diaDoLote(lote)}</span>
                 <span className="mt-1 block md:hidden">
-                  <Situacao {...lote} />
+                  <PilulasDoLote {...lote} />
                 </span>
               </th>
               <td className="px-4 py-3 max-md:hidden">
-                <Situacao {...lote} />
+                <PilulasDoLote {...lote} />
               </td>
               <td className="px-4 py-3 text-right text-corpo tabular-nums max-md:hidden">
                 {lote.contribuicoes}

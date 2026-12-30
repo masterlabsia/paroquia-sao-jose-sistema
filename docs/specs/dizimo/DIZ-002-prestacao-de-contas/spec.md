@@ -153,12 +153,13 @@ Nenhuma bloqueia a construção.
 
 ## Aprovação e histórico
 
-| Data       | Quem                     | Mudança ou decisão                                                                                                                 |
-| ---------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 29/12/2026 | Responsável pelo projeto | O Conselho vê o mesmo total do mês que o Pároco, pela soma dos lotes (registrado na DIZ-001)                                       |
-| 30/12/2026 | Claude, a pedido do PO   | Primeira versão, em rascunho                                                                                                       |
-| 30/12/2026 | Vini Peixoto, PO         | O que a Secretaria recebe na semana entra em lotes com a data do dia do recebimento, contados pela Pastoral no domingo (R02 e R08) |
-| 30/12/2026 | Vini Peixoto, PO         | O Conselho vê o total sempre, e a quantidade só a partir de 5 contribuintes (R06)                                                  |
-| 30/12/2026 | Vini Peixoto, PO         | A Secretaria guarda um envelope por dia, com a lista do que recebeu (R08)                                                          |
-| 30/12/2026 | Vini Peixoto, PO         | SPEC aprovada                                                                                                                      |
-| 30/12/2026 | Vini Peixoto, PO         | "Divergente" é a situação do lote quando fechou. Correção aprovada depois não a muda (R03)                                         |
+| Data       | Quem                     | Mudança ou decisão                                                                                                                                       |
+| ---------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 29/12/2026 | Responsável pelo projeto | O Conselho vê o mesmo total do mês que o Pároco, pela soma dos lotes (registrado na DIZ-001)                                                             |
+| 30/12/2026 | Claude, a pedido do PO   | Primeira versão, em rascunho                                                                                                                             |
+| 30/12/2026 | Vini Peixoto, PO         | O que a Secretaria recebe na semana entra em lotes com a data do dia do recebimento, contados pela Pastoral no domingo (R02 e R08)                       |
+| 30/12/2026 | Vini Peixoto, PO         | O Conselho vê o total sempre, e a quantidade só a partir de 5 contribuintes (R06)                                                                        |
+| 30/12/2026 | Vini Peixoto, PO         | A Secretaria guarda um envelope por dia, com a lista do que recebeu (R08)                                                                                |
+| 30/12/2026 | Vini Peixoto, PO         | SPEC aprovada                                                                                                                                            |
+| 30/12/2026 | Vini Peixoto, PO         | "Divergente" é a situação do lote quando fechou. Correção aprovada depois não a muda (R03)                                                               |
+| 30/12/2026 | Vini Peixoto, PO         | O aviso de lote no mesmo dia (R08) vale para os lotes que a pessoa enxerga. A Secretaria, com a chave ligada, não é avisada do lote que a Pastoral abriu |
