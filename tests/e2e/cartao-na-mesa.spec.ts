@@ -61,11 +61,11 @@ test('DIZ-001-R08, R09 e R11: assinar, avisar, entregar e desfazer em dois compu
   lotes.push(lote)
   await mesa2.goto(`/dizimo/lotes/${lote}`)
 
-  /** Escolhe Rosa e espera a mesa conferir o cartão: só então "não avisou" prova algo. */
+  /** Escolhe Rosa e devolve o que a mesa recebeu ao conferir o cartão. */
   const escolherRosa = async (page: Page) => {
     const conferiu = page.waitForResponse(`**/dizimo/dizimistas/${rosa}/cartao`)
     await escolher(page, 'Rosa')
-    await (await conferiu).finished()
+    return (await conferiu).json()
   }
   let escolhas = 0
   const escolher = async (page: Page, quem: string) => {
@@ -80,7 +80,7 @@ test('DIZ-001-R08, R09 e R11: assinar, avisar, entregar e desfazer em dois compu
   const naLista = lista.getByRole('row').filter({ hasText: nome('Rosa') })
 
   // Sem assinatura, sem aviso.
-  await escolherRosa(mesa1)
+  expect(await escolherRosa(mesa1)).toBeNull()
   await expect(entregue(mesa1)).toHaveCount(0)
 
   await lista.goto(`/dizimo/aniversarios?mes=${MES.slice(0, 7)}`)
@@ -114,7 +114,7 @@ test('DIZ-001-R08, R09 e R11: assinar, avisar, entregar e desfazer em dois compu
 
   await lista.reload()
   await expect(naLista).toContainText('Entregue')
-  await escolherRosa(mesa2)
+  expect(await escolherRosa(mesa2)).toBeNull()
   await expect(entregue(mesa2)).toHaveCount(0)
 
   await lista.getByRole('button', { name: `Desfazer entrega de ${nome('Rosa')}` }).click()
@@ -125,13 +125,24 @@ test('DIZ-001-R08, R09 e R11: assinar, avisar, entregar e desfazer em dois compu
 
   await escolher(mesa1, 'Antiga')
   await expect(mesa1.getByText(AVISO)).toBeVisible()
+  // Rede lenta: quem já foi para outro campo não perde o cursor.
+  await mesa1.route(`**/dizimo/lotes/${lote}`, async (rota) => {
+    await new Promise((pronto) => setTimeout(pronto, 1000))
+    await rota.continue()
+  })
   await entregue(mesa1).click()
+  await mesa1.getByLabel('Forma').focus()
   await expect(mesa1.getByText('Cartão marcado como entregue.')).toBeVisible()
+  await expect(mesa1.getByLabel('Forma')).toBeFocused()
   const { data } = await api
     .from('cartao_aniversario')
     .select('ano, entregue_por, dizimista!inner(pessoa!inner(nome))')
     .eq('dizimista.pessoa.nome', nome('Antiga'))
   expect(data).toMatchObject([{ ano: ANO - 2, entregue_por: eu.user!.id }])
+  await lista.getByRole('link', { name: nome('Rosa') }).click()
+  await expect(lista.getByText('Entregou o cartão de aniversário')).toBeVisible()
+  await expect(lista.getByText('Desfez a entrega do cartão de aniversário')).toBeVisible()
+
   // Uma por escolha, dobrada pelo StrictMode do `next dev`. Já foi uma repetição sem fim.
   expect(consultas).toBeLessThanOrEqual(2 * escolhas)
   expect(erros).toEqual([])

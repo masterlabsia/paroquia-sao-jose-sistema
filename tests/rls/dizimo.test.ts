@@ -715,6 +715,15 @@ describe('DIZ-001-R07, R09 e R11: assinar, entregar e desfazer', () => {
     expect(segunda[0].quem).not.toBe('Sem nome')
   })
 
+  it('duas entregas ao mesmo tempo: só uma grava, e as duas dizem o mesmo', async () => {
+    const id = await nascido()
+    await assinar([id])
+    const [a, b] = await Promise.all([entregar(id), entregar(id)])
+    const [x, y] = [a.data![0]!, b.data![0]!]
+    expect([x.agora, y.agora].sort()).toEqual([false, true])
+    expect([x.quem, x.em]).toEqual([y.quem, y.em])
+  })
+
   it('desfaz um passo por vez, sem apagar a linha, e deixa assinar de novo', async () => {
     const id = await nascido()
     await assinar([id])

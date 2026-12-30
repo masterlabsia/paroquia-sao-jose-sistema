@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 
 import { Aviso } from '@/componentes/aviso'
 import { Botao } from '@/componentes/botao'
 
-import { fraseDaEntrega, type CartaoAEntregar, type ResultadoCartao } from '../../dominio/cartao'
+import { fraseDaEntrega, type CartaoAEntregar, type ResultadoEntrega } from '../../dominio/cartao'
 
-export type EntregarCartao = (dizimista: string, ano: number) => Promise<ResultadoCartao>
+export type EntregarCartao = (dizimista: string, ano: number) => Promise<ResultadoEntrega>
 
 export interface CartaoNaMesaProps {
   dizimista: string
@@ -20,8 +20,9 @@ export interface CartaoNaMesaProps {
 export function CartaoNaMesa({ dizimista, aoEntregar, aoTerminar }: CartaoNaMesaProps) {
   const [cartao, setCartao] = useState<CartaoAEntregar | null>(null)
   const [falhou, setFalhou] = useState(false)
-  const [resultado, setResultado] = useState<ResultadoCartao>({})
+  const [resultado, setResultado] = useState<ResultadoEntrega>({})
   const [pendente, iniciar] = useTransition()
+  const botao = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     const saida = new AbortController()
@@ -44,11 +45,15 @@ export function CartaoNaMesa({ dizimista, aoEntregar, aoTerminar }: CartaoNaMesa
 
   function entregar({ ano }: CartaoAEntregar) {
     iniciar(async () => {
-      const resposta = await aoEntregar(dizimista, ano).catch(() => ({
+      const resposta = await aoEntregar(dizimista, ano).catch((): ResultadoEntrega => ({
         erro: 'Sem resposta do servidor. Aperte Entregue de novo: não grava em dobro.',
       }))
+      // Na espera a pessoa pode ter ido a outro campo, ou trocado de dizimista.
+      const foco = document.activeElement
+      const parado = botao.current && (foco === botao.current || foco === document.body)
       setResultado(resposta)
-      if ('feito' in resposta) aoTerminar()
+      if (resposta.cancelado) setCartao(null)
+      if (parado && (resposta.feito || resposta.cancelado)) aoTerminar()
     })
   }
 
@@ -66,15 +71,23 @@ export function CartaoNaMesa({ dizimista, aoEntregar, aoTerminar }: CartaoNaMesa
       </Aviso>
     )
   }
-  if (!cartao) return null
   return (
     <>
-      <Aviso role="status" className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-medium">{fraseDaEntrega(cartao.aniversario, cartao.ano)}</p>
-        <Botao variante="secundario" disabled={pendente} onClick={() => entregar(cartao)}>
-          {pendente ? 'Salvando…' : 'Entregue'}
-        </Botao>
-      </Aviso>
+      {cartao ? (
+        <Aviso className="flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="font-medium">
+            {fraseDaEntrega(cartao.aniversario, cartao.ano)}
+          </p>
+          <Botao
+            ref={botao}
+            variante="secundario"
+            disabled={pendente}
+            onClick={() => entregar(cartao)}
+          >
+            {pendente ? 'Salvando…' : 'Entregue'}
+          </Botao>
+        </Aviso>
+      ) : null}
       {resultado.erro ? (
         <Aviso tom="erro" role="alert">
           {resultado.erro}

@@ -55,6 +55,11 @@ export interface ResultadoCartao {
   feito?: string
 }
 
+export interface ResultadoEntrega extends ResultadoCartao {
+  /** A assinatura foi desfeita: não há mais o que entregar. */
+  cancelado?: boolean
+}
+
 /** O que a mesa avisa quando a pessoa é escolhida (DIZ-001-R08). */
 export interface CartaoAEntregar {
   ano: number

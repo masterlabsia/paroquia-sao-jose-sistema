@@ -16,6 +16,8 @@ const CARIMBO = Date.now()
 // O carimbo vem antes: a limpeza de um processo não pode levar as pessoas do outro.
 const MEU_PREFIXO = `${PREFIXO} ${process.pid} ${CARIMBO}`
 const nome = (quem: string) => `${MEU_PREFIXO} ${quem}`
+// A pessoa não existe: para quem opera a mesa, a resposta seria 200 e vazia.
+const CARTAO = `/dizimo/dizimistas/${crypto.randomUUID()}/cartao`
 
 // Aqui dentro, e não no arquivo: cada processo prepara e limpa, e o teste que
 // acabasse primeiro apagaria as pessoas do outro.
@@ -167,6 +169,8 @@ test.describe('com aniversariantes', () => {
       await expect(page.getByRole('link', { name: nome('Vinculado') })).toBeVisible()
       await expect(page.getByRole('button', { name: /^(Marcar|Desfazer)/ })).toHaveCount(0)
       await expect(page.getByLabel(/^Selecionar/)).toHaveCount(0)
+      // R08: nem o aviso da mesa. A Secretaria depende da chave: `mesa.spec.ts`.
+      if (papel !== 'secretaria') expect((await page.request.get(CARTAO)).status()).toBe(404)
       await page.context().close()
     }
     await Promise.all((['secretaria', 'paroco', 'admin'] as const).map(conferir))
@@ -213,6 +217,7 @@ test('DIZ-001-R04: quem não lê o cadastro recebe "não encontrado" na lista do
   const recusar = async (papel: PapelSistema) => {
     const page = await entrar(browser, CONTA_DO_PAPEL[papel])
     expect((await page.goto('/dizimo/aniversarios'))?.status(), papel).toBe(404)
+    expect((await page.request.get(CARTAO)).status(), papel).toBe(404)
     await page.context().close()
   }
   await Promise.all(

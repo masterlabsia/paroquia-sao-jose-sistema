@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -14,7 +14,7 @@ const VARIANTES: Record<Variante, string> = {
   perigo: 'border border-vermelho text-vermelho hover:bg-vermelho-fraco',
 }
 
-export interface BotaoProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface BotaoProps extends ComponentProps<'button'> {
   variante?: Variante
 }
 

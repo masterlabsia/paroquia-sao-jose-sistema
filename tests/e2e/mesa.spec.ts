@@ -184,6 +184,9 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
     paroco.getByRole('button', { name: 'Permitir que a Secretaria registre' }),
   ).toBeVisible()
   expect((await secretaria.goto('/dizimo/lotes'))?.status()).toBe(404)
+  const cartao = `/dizimo/dizimistas/${rosa[0]!.id}/cartao`
+  expect((await secretaria.request.get(cartao)).status()).toBe(404)
+  expect((await pastoral.request.get(cartao)).status()).toBe(200)
 
   const contexto = paroco.context()
   await paroco.goto('/')
