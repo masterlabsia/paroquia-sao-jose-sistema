@@ -283,6 +283,7 @@ export type Database = {
           justificativa: string | null
           origem: Database['public']['Enums']['origem_lote']
           recebido_por: string | null
+          sem_conferencia: boolean
           status: Database['public']['Enums']['status_lote']
         }
         Insert: {
@@ -299,6 +300,7 @@ export type Database = {
           justificativa?: string | null
           origem: Database['public']['Enums']['origem_lote']
           recebido_por?: string | null
+          sem_conferencia?: boolean
           status?: Database['public']['Enums']['status_lote']
         }
         Update: {
@@ -315,6 +317,7 @@ export type Database = {
           justificativa?: string | null
           origem?: Database['public']['Enums']['origem_lote']
           recebido_por?: string | null
+          sem_conferencia?: boolean
           status?: Database['public']['Enums']['status_lote']
         }
         Relationships: []
@@ -721,6 +724,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      quem_trabalhou_no_lote: {
+        Args: { p_lote: string }
+        Returns: {
+          pessoa: string
+        }[]
+      }
       reimprimir_recibo: { Args: { p_recibo: string }; Returns: string }
       resumo_dos_lotes: {
         Args: { p_fim?: string; p_inicio?: string }
@@ -730,6 +739,7 @@ export type Database = {
           horario: string
           id: string
           origem: Database['public']['Enums']['origem_lote']
+          sem_conferencia: boolean
           status: Database['public']['Enums']['status_lote']
           total: number
         }[]

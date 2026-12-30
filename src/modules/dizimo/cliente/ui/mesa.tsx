@@ -17,6 +17,7 @@ import {
   diaDoLote,
   nomeDoLote,
   ROTULO_SITUACAO,
+  SEM_CONFERENCIA,
   type DadosPix,
   type EstadoDoLote,
   type PedidoCorrecao,
@@ -139,7 +140,7 @@ export function Mesa({
   const { estado, semConexao, atualizar } = useEstadoDoLote(inicial)
   const [mexendo, setMexendo] = useState<{ registro: Registro; modo: Correcao } | null>(null)
   const [aberta, setAberta] = useState<'fechamento' | 'horario' | null>(null)
-  const { lote, registros } = estado
+  const { lote, registros, fecha } = estado
   const registra = opera && lote.situacao === 'aberto'
 
   // O dizimista recém-inscrito vem no endereço. Recarregar não o escolhe de novo.
@@ -154,6 +155,7 @@ export function Mesa({
         descricao={
           <span className="flex flex-wrap items-center gap-2">
             {diaDoLote(lote)} <Pilula>{ROTULO_SITUACAO[lote.situacao]}</Pilula>
+            {lote.semConferencia ? <Pilula>{SEM_CONFERENCIA}</Pilula> : null}
           </span>
         }
         acao={
@@ -164,14 +166,21 @@ export function Mesa({
                   Mudar horário
                 </Botao>
               ) : null}
-              <Botao variante="secundario" onClick={() => setAberta('fechamento')}>
-                Fechar lote
-              </Botao>
+              {fecha ? (
+                <Botao variante="secundario" onClick={() => setAberta('fechamento')}>
+                  Fechar lote
+                </Botao>
+              ) : null}
             </div>
           ) : null
         }
       />
 
+      {registra && !fecha ? (
+        <p className="text-apoio text-tinta-fraca">
+          Aberto por {lote.abertoPor}. Só quem abriu fecha este lote.
+        </p>
+      ) : null}
       {semConexao ? (
         <Aviso tom="atencao" role="status">
           Sem contato com o servidor. Os totais podem estar desatualizados. A tela tenta de novo
@@ -231,7 +240,7 @@ export function Mesa({
           aoConcluir={() => void atualizar()}
         />
       ) : null}
-      {aberta === 'fechamento' && registra ? (
+      {aberta === 'fechamento' && registra && fecha ? (
         <FecharLote
           lote={lote}
           registros={registros}

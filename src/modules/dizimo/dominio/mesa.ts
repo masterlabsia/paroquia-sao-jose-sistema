@@ -6,6 +6,8 @@ export const ORIGENS = ['missa', 'secretaria', 'pix_direto'] as const
 export type OrigemLote = (typeof ORIGENS)[number]
 export type SituacaoLote = 'aberto' | 'fechado' | 'divergente'
 
+export const SEM_CONFERENCIA = 'Sem segunda conferência'
+
 export const ROTULO_SITUACAO: Record<SituacaoLote, string> = {
   aberto: 'Aberto',
   fechado: 'Fechado',
@@ -24,6 +26,7 @@ export interface ResumoLote extends Identidade {
   situacao: SituacaoLote
   contribuicoes: number
   total: number
+  semConferencia: boolean
 }
 
 export interface Lote extends Identidade {
@@ -36,6 +39,8 @@ export interface Lote extends Identidade {
   fechadoEm: string | null
   contado: Contado
   justificativa: string | null
+  /** Só quem fechou trabalhou nele (DIZ-004-R08). */
+  semConferencia: boolean
 }
 
 export interface Registro {
@@ -60,6 +65,8 @@ export interface EstadoDoLote {
   lote: Lote
   /** Do mais novo para o mais antigo. */
   registros: Registro[]
+  /** Quem está vendo é quem fecha (DIZ-004-R01). */
+  fecha: boolean
 }
 
 export interface DadosPix {
@@ -152,7 +159,10 @@ export function quemRegistrou(registros: readonly Registro[]): { quem: string; t
 }
 
 /** O dinheiro contado não muda depois; o registrado, sim. */
-export function corrigidoDepoisDeFechar({ lote, registros }: EstadoDoLote): boolean {
+export function corrigidoDepoisDeFechar({
+  lote,
+  registros,
+}: Pick<EstadoDoLote, 'lote' | 'registros'>): boolean {
   const fim = lote.fechadoEm && Date.parse(lote.fechadoEm)
   if (!fim) return false
   return registros.some(

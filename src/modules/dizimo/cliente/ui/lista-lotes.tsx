@@ -2,8 +2,23 @@ import { Cartao } from '@/componentes/cartao'
 import { Pilula } from '@/componentes/pilula'
 import { Valor } from '@/componentes/valor'
 
-import { diaDoLote, nomeDoLote, ROTULO_SITUACAO, type ResumoLote } from '../../dominio/mesa'
+import {
+  diaDoLote,
+  nomeDoLote,
+  ROTULO_SITUACAO,
+  SEM_CONFERENCIA,
+  type ResumoLote,
+} from '../../dominio/mesa'
 import { LinkDaLinha } from './link-da-linha'
+
+function Situacao({ situacao, semConferencia }: ResumoLote) {
+  return (
+    <span className="flex flex-wrap gap-2">
+      <Pilula>{ROTULO_SITUACAO[situacao]}</Pilula>
+      {semConferencia ? <Pilula>{SEM_CONFERENCIA}</Pilula> : null}
+    </span>
+  )
+}
 
 export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
   // Em centavos: em ponto flutuante a soma pode sair um centavo errada.
@@ -34,11 +49,11 @@ export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
                 <LinkDaLinha href={`/dizimo/lotes/${lote.id}`}>{nomeDoLote(lote)}</LinkDaLinha>
                 <span className="block text-micro text-tinta-fraca">{diaDoLote(lote)}</span>
                 <span className="mt-1 block md:hidden">
-                  <Pilula>{ROTULO_SITUACAO[lote.situacao]}</Pilula>
+                  <Situacao {...lote} />
                 </span>
               </th>
               <td className="px-4 py-3 max-md:hidden">
-                <Pilula>{ROTULO_SITUACAO[lote.situacao]}</Pilula>
+                <Situacao {...lote} />
               </td>
               <td className="px-4 py-3 text-right text-corpo tabular-nums max-md:hidden">
                 {lote.contribuicoes}

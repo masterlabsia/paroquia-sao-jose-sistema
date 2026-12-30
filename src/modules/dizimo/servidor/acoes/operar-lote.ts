@@ -49,6 +49,8 @@ function traduzir(erro: { code?: string }): ResultadoMesa {
       return { erro: 'Este lote já foi fechado, talvez no outro computador. Nada foi gravado.' }
     case 'PS004':
       return { erro: 'Este registro já foi estornado, talvez no outro computador.' }
+    case 'PS009':
+      return { erro: 'Só quem abriu o lote fecha. Nada foi gravado.' }
     case 'P0002':
       return { erro: 'Não encontrei este registro. Recarregue a página.' }
     case '42501':

@@ -55,7 +55,10 @@ begin
       ('00000000-0000-4000-8000-000000000008'::uuid, 'conselho@psj.local',    'Hélio Barreto'),
       ('00000000-0000-4000-8000-000000000009'::uuid, 'sempapel@psj.local',    'Conta Sem Papel'),
       -- Só para os testes de gestão de acesso, que lhe dão e tiram papel.
-      ('00000000-0000-4000-8000-000000000010'::uuid, 'acesso@psj.local',      'Clara Menezes')
+      ('00000000-0000-4000-8000-000000000010'::uuid, 'acesso@psj.local',      'Clara Menezes'),
+      -- Conferir o lote pede mais de uma pessoa da Pastoral (DIZ-004).
+      ('00000000-0000-4000-8000-000000000011'::uuid, 'dizimo2@psj.local',     'João Siqueira'),
+      ('00000000-0000-4000-8000-000000000012'::uuid, 'dizimo3@psj.local',     'Ana Lacerda')
     ) as t(id, email, nome)
   loop
     insert into auth.users (
@@ -110,7 +113,7 @@ on conflict do nothing;
 select public.bootstrap_fundadores('paroco@psj.local', 'admin@psj.local');
 
 -- ---------------------------------------------------------------------
--- 5. Os outros seis papéis, pela máquina de estado
+-- 5. Os outros papéis, pela máquina de estado
 -- ---------------------------------------------------------------------
 -- Poderia ser um insert direto com status 'aprovado'. Não é, de propósito:
 -- passar pelo fluxo real (admin solicita, pároco aprova) faz o seed exercitar
@@ -130,6 +133,8 @@ begin
       ('00000000-0000-4000-8000-000000000003'::uuid, 'secretaria'),
       ('00000000-0000-4000-8000-000000000004'::uuid, 'tesouraria'),
       ('00000000-0000-4000-8000-000000000005'::uuid, 'pastoral_dizimo'),
+      ('00000000-0000-4000-8000-000000000011'::uuid, 'pastoral_dizimo'),
+      ('00000000-0000-4000-8000-000000000012'::uuid, 'pastoral_dizimo'),
       ('00000000-0000-4000-8000-000000000006'::uuid, 'acao_social'),
       ('00000000-0000-4000-8000-000000000007'::uuid, 'cantina'),
       ('00000000-0000-4000-8000-000000000008'::uuid, 'conselho_economico')

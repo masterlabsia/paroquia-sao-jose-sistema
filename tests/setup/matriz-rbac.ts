@@ -41,6 +41,9 @@ export const CONTA_DO_PAPEL: Record<PapelSistema, string> = {
 export const CONTA_SEM_PAPEL = 'sempapel@psj.local'
 /** Só dos testes de gestão de acesso: eles dão e tiram papel desta conta. */
 export const CONTA_ACESSO = 'acesso@psj.local'
+/** As outras duas pessoas da Pastoral, para a conferência do lote (DIZ-004). */
+export const CONTA_PASTORAL_2 = 'dizimo2@psj.local'
+export const CONTA_PASTORAL_3 = 'dizimo3@psj.local'
 export const SENHA_DEV = 'desenvolvimento'
 
 /**

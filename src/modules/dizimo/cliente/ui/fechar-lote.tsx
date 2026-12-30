@@ -23,7 +23,7 @@ import {
   type ResultadoMesa,
 } from '../../dominio/mesa'
 
-export interface FecharLoteProps extends EstadoDoLote {
+export interface FecharLoteProps extends Pick<EstadoDoLote, 'lote' | 'registros'> {
   aoCancelar: () => void
   aoFecharLote: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
   aoConcluir: () => Promise<void>
