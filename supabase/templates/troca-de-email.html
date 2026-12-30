@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+  <body
+    style="
+      margin: 0;
+      padding: 24px;
+      background: #f7f7f8;
+      color: #18181b;
+      font-family: Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+    "
+  >
+    <div
+      style="
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 24px;
+        background: #ffffff;
+        border: 1px solid #e4e4e8;
+        border-radius: 8px;
+      "
+    >
+      <h1 style="margin: 0 0 16px; font-size: 20px">Confirme a troca de e-mail</h1>
+      <p>Recebemos um pedido para trocar o e-mail da sua conta no sistema da Paróquia São José.</p>
+      <p>
+        E-mail atual: <strong>{{ .Email }}</strong><br />
+        E-mail novo: <strong>{{ .NewEmail }}</strong>
+      </p>
+      <p style="margin: 24px 0">
+        <a
+          href="{{ .ConfirmationURL }}"
+          style="
+            display: inline-block;
+            padding: 12px 20px;
+            background: #27406e;
+            color: #ffffff;
+            border-radius: 6px;
+            text-decoration: none;
+          "
+          >Confirmar a troca</a
+        >
+      </p>
+      <p>
+        Enviamos um link para cada endereço. A troca só vale depois que os dois forem abertos. Até
+        lá, continue entrando com o e-mail atual.
+      </p>
+      <p style="color: #52525b; font-size: 14px">
+        O link vale por 1 hora. Se você não pediu esta troca, não abra o link e avise a
+        administração da paróquia.
+      </p>
+    </div>
+  </body>
+</html>
