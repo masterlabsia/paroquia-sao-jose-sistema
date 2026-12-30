@@ -4,8 +4,8 @@ import { AbrirLote } from '@/modules/dizimo/cliente/ui/abrir-lote'
 import { consultarAbertura } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
 import { abrirLote } from '@/modules/dizimo/servidor/acoes/operar-lote'
 
-export default async function Pagina() {
-  const abertura = await consultarAbertura()
+export default async function Pagina({ searchParams }: PageProps<'/dizimo/lotes/novo'>) {
+  const abertura = await consultarAbertura(await searchParams)
 
   return (
     <div className="flex flex-col gap-6">

@@ -127,7 +127,7 @@ export interface PedidoFechamento {
 export const MINIMO_MOTIVO = 10
 export const MAXIMO_MESES = 12
 
-const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+export const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 
 /** "09:00" → "9h"; "18:30" → "18h30". */
 export function horaCurta(horario: string): string {
