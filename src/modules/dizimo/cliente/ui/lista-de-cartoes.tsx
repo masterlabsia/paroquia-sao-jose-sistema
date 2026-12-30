@@ -18,7 +18,9 @@ import {
 
 import {
   passoADesfazer,
+  PRAZO_DE_ASSINAR,
   SITUACOES_CARTAO,
+  VOLTA_PARA,
   type CartaoDoMes,
   type PassoDoCartao,
   type ResultadoCartao,
@@ -50,7 +52,8 @@ const NOME_DO_PASSO: Record<PassoDoCartao, string> = {
   entregue: 'entrega',
 }
 const contribuicao = (p: CartaoDoMes) => (p.contribuiu ? 'Contribuiu' : 'Ainda não contribuiu')
-const cartoes = (n: number) => `${n} ${n === 1 ? 'cartão' : 'cartões'}`
+const marcar = (n: number) =>
+  n === 1 ? 'Marcar 1 cartão como assinado' : `Marcar ${n} cartões como assinados`
 
 export function ListaDeCartoes({
   ano,
@@ -85,10 +88,12 @@ export function ListaDeCartoes({
     setResultado({})
     setPedido(novo)
   }
-  function confirmar(feito: Pedido) {
+  function confirmar(pedido: Pedido) {
     iniciar(async () => {
       const resposta = await (
-        'ids' in feito ? aoAssinar(ano, feito.ids) : aoDesfazer(ano, feito.pessoa.id, feito.passo)
+        'ids' in pedido
+          ? aoAssinar(ano, pedido.ids)
+          : aoDesfazer(ano, pedido.pessoa.id, pedido.passo)
       ).catch(() => ({ erro: 'Sem resposta do servidor. Confira a internet e tente de novo.' }))
       setResultado(resposta)
       if (resposta.erro) return
@@ -103,7 +108,7 @@ export function ListaDeCartoes({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Botao onClick={() => abrir({ ids: escolhidos.size > 0 ? [...escolhidos] : faltam })}>
             {escolhidos.size > 0
-              ? `Marcar ${cartoes(escolhidos.size)} como assinado${escolhidos.size === 1 ? '' : 's'}`
+              ? marcar(escolhidos.size)
               : `Marcar todos como assinados (${faltam.length})`}
           </Botao>
           <p className="text-apoio text-tinta-fraca">
@@ -113,7 +118,7 @@ export function ListaDeCartoes({
       ) : null}
       {prepara && !noPrazo && faltam.length > 0 ? (
         <p className="text-apoio text-tinta-fraca">
-          Dá para marcar como assinado do mês anterior ao do aniversário até o fim do mês seguinte.
+          Dá para marcar como assinado {PRAZO_DE_ASSINAR}.
         </p>
       ) : null}
       {pessoas.length === 0 ? (
@@ -172,9 +177,7 @@ export function ListaDeCartoes({
                         {dia}
                         {/* No celular o título da coluna some: o prazo vai junto. */}
                         {mostraContribuicao ? (
-                          <span className="block">
-                            {pessoa.contribuiu ? 'Contribuiu' : 'Ainda não contribuiu'} em 3 meses
-                          </span>
+                          <span className="block">{contribuicao(pessoa)} em 3 meses</span>
                         ) : null}
                       </span>
                     </th>
@@ -215,9 +218,10 @@ export function ListaDeCartoes({
               <DialogDescription>
                 {'ids' in pedido
                   ? 'Confira se o padre já assinou. Fica registrado com seu nome, e dá para desfazer.'
-                  : `O cartão de ${pedido.pessoa.nome} volta para "${
-                      pedido.passo === 'entregue' ? 'Assinado' : 'A preparar'
-                    }". O histórico guarda os dois passos.`}
+                  : `O cartão de ${pedido.pessoa.nome} volta para "${VOLTA_PARA[pedido.passo]}". O histórico guarda os dois passos.`}
+                {'passo' in pedido && pedido.passo === 'assinado' && !noPrazo
+                  ? ' O prazo de assinar já passou: não vai dar para marcar de novo.'
+                  : null}
               </DialogDescription>
             </DialogHeader>
             {resultado.erro ? (
@@ -242,6 +246,4 @@ export function ListaDeCartoes({
 }
 
 const titulo = (pedido: Pedido) =>
-  'ids' in pedido
-    ? `Marcar ${cartoes(pedido.ids.length)} como assinado${pedido.ids.length === 1 ? '' : 's'}?`
-    : `Desfazer a ${NOME_DO_PASSO[pedido.passo]}?`
+  'ids' in pedido ? `${marcar(pedido.ids.length)}?` : `Desfazer a ${NOME_DO_PASSO[pedido.passo]}?`

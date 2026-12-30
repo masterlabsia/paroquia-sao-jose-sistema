@@ -41,6 +41,14 @@ export type PassoDoCartao = 'assinado' | 'entregue'
 export const passoADesfazer = (situacao: SituacaoCartao): PassoDoCartao | null =>
   situacao === 'a_preparar' ? null : situacao === 'entregue' ? 'entregue' : 'assinado'
 
+/** Para onde o cartão volta quando se desfaz o passo. */
+export const VOLTA_PARA: Record<PassoDoCartao, string> = {
+  assinado: SITUACOES_CARTAO.a_preparar,
+  entregue: SITUACOES_CARTAO.assinado,
+}
+
+export const PRAZO_DE_ASSINAR = 'do mês anterior ao do aniversário até o fim do mês seguinte'
+
 export interface ResultadoCartao {
   erro?: string
   /** O que dizer quando deu certo. */

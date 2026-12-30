@@ -39,7 +39,7 @@ drop function public.fn_cartao_regras();
 -- `security definer` porque ninguém escreve na tabela.
 
 -- Devolve quantos passaram a "assinado" agora. Quem já estava, ficou inativo ou
--- perdeu a data desde que a lista abriu fica de fora, sem erro.
+-- mudou de data desde que a lista abriu fica de fora, sem erro.
 create or replace function public.assinar_cartoes(p_dizimistas uuid[], p_ano integer)
 returns integer
 language plpgsql
@@ -55,16 +55,6 @@ begin
     raise exception 'cartao: só a Pastoral do Dízimo assina.' using errcode = '42501';
   end if;
 
-  -- Do mês anterior ao do aniversário até o fim do mês seguinte.
-  if exists (
-    select 1 from public.dizimista d
-      join public.pessoa p on p.id = d.pessoa_id
-     where d.id = any (p_dizimistas)
-       and abs(p_ano * 12 + p.nascimento_mes - v_mes_atual) > 1
-  ) then
-    raise exception 'cartao: fora do prazo de assinar.' using errcode = 'PS005';
-  end if;
-
   -- Em ordem, para duas listas iguais ao mesmo tempo esperarem uma pela outra em
   -- vez de se travarem. Quem chega depois não muda a autoria.
   insert into public.cartao_aniversario as c (dizimista_id, ano, assinado_por, assinado_em)
@@ -73,12 +63,23 @@ begin
     join public.pessoa p on p.id = d.pessoa_id
    where d.id = any (p_dizimistas)
      and d.status = 'ativo'::public.status_dizimista
-     and p.nascimento_mes is not null
+     -- Do mês anterior ao do aniversário até o fim do mês seguinte.
+     and abs(p_ano * 12 + p.nascimento_mes - v_mes_atual) <= 1
    order by d.id
   on conflict (dizimista_id, ano) do update
      set assinado_por = excluded.assinado_por, assinado_em = excluded.assinado_em
    where c.assinado_em is null;
   get diagnostics v_feitos = row_count;
+
+  -- Só é erro quando a lista inteira está fora do prazo.
+  if v_feitos = 0 and not exists (
+    select 1 from public.dizimista d
+      join public.pessoa p on p.id = d.pessoa_id
+     where d.id = any (p_dizimistas)
+       and abs(p_ano * 12 + p.nascimento_mes - v_mes_atual) <= 1
+  ) then
+    raise exception 'cartao: fora do prazo de assinar.' using errcode = 'PS005';
+  end if;
   return v_feitos;
 end;
 $$;
@@ -96,7 +97,10 @@ declare
   v_agora  boolean;
 begin
   if not (public.tem_papel(array['pastoral_dizimo']::public.papel_sistema[])
-          or public.secretaria_registra()) then
+          -- A Secretaria só opera a mesa dos próprios lotes (R08).
+          or (public.secretaria_registra() and exists (
+            select 1 from public.lote_lancamento l
+             where l.aberto_por = auth.uid() and l.status = 'aberto'::public.status_lote))) then
     raise exception 'cartao: sem permissão para entregar.' using errcode = '42501';
   end if;
 

@@ -6,7 +6,12 @@ import { exigirPapel } from '@/lib/auth/guards'
 import { criarClienteServidor } from '@/lib/supabase/server'
 import { ehUuid } from '@/lib/uuid'
 
-import type { PassoDoCartao, ResultadoCartao } from '../../dominio/cartao'
+import {
+  PRAZO_DE_ASSINAR,
+  VOLTA_PARA,
+  type PassoDoCartao,
+  type ResultadoCartao,
+} from '../../dominio/cartao'
 import { PREPARAM_CARTAO } from '../papeis'
 
 const INVALIDO: ResultadoCartao = {
@@ -20,7 +25,7 @@ function traduzir(erro: { code?: string }): ResultadoCartao {
   switch (erro.code) {
     case 'PS005':
       return {
-        erro: 'Fora do prazo. Marque do mês anterior ao do aniversário até o fim do mês seguinte.',
+        erro: `Fora do prazo. Dá para marcar ${PRAZO_DE_ASSINAR}.`,
       }
     case 'PS007':
       return { erro: 'Este cartão já mudou de situação. A lista foi atualizada.' }
@@ -43,9 +48,9 @@ export async function assinarCartoes(ano: number, dizimistas: string[]): Promise
     p_dizimistas: dizimistas,
     p_ano: ano,
   })
-  if (error) return traduzir(error)
-
+  // Também no erro: se algo mudou, a lista precisa mostrar.
   revalidatePath('/dizimo', 'layout')
+  if (error) return traduzir(error)
   if (data === 0) return { feito: 'Nada mudou: estes cartões já estavam marcados.' }
   return {
     feito:
@@ -68,13 +73,9 @@ export async function desfazerCartao(
     p_ano: ano,
     p_situacao: passo,
   })
-  // Também no erro: se outra pessoa já mudou, a lista precisa mostrar.
   revalidatePath('/dizimo', 'layout')
   if (error) return traduzir(error)
   return {
-    feito:
-      passo === 'entregue'
-        ? 'Entrega desfeita. O cartão voltou para "Assinado".'
-        : 'Assinatura desfeita. O cartão voltou para "A preparar".',
+    feito: `${passo === 'entregue' ? 'Entrega' : 'Assinatura'} desfeita. O cartão voltou para "${VOLTA_PARA[passo]}".`,
   }
 }

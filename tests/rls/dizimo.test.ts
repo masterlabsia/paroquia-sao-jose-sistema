@@ -681,7 +681,15 @@ describe('DIZ-001-R07, R09 e R11: assinar, entregar e desfazer', () => {
     expect(await ler(ids[0]!)).toEqual(antes)
   })
 
-  it('inativo e sem nascimento ficam de fora, sem travar os outros', async () => {
+  it('quem chega depois não toma a autoria de outra pessoa', async () => {
+    const id = await nascido()
+    const { data: outra } = await c.paroco.auth.getUser()
+    await prepararCartao(id, ano, outra.user!.id)
+    expect((await assinar([id])).data).toBe(0)
+    expect(await ler(id)).toMatchObject([{ assinado_por: outra.user!.id }])
+  })
+
+  it('inativo, sem nascimento e fora do prazo ficam de fora, sem travar os outros', async () => {
     const [bom, inativo] = await Promise.all([nascido(), nascido()])
     const semData = (await inscrever()).id
     await c.pastoral_dizimo.rpc('mudar_situacao_dizimista', {
@@ -689,8 +697,11 @@ describe('DIZ-001-R07, R09 e R11: assinar, entregar e desfazer', () => {
       p_ativo: false,
       p_motivo: 'Teste',
     })
-    expect((await assinar([bom, inativo, semData])).data).toBe(1)
+    // O mês foi corrigido depois que a lista abriu.
+    const longe = await nascido(doMes(5))
+    expect((await assinar([bom, inativo, semData, longe])).data).toBe(1)
     expect(await ler(inativo)).toEqual([])
+    expect(await ler(longe)).toEqual([])
   })
 
   it('entrega só o assinado, uma vez, e diz quem já entregou', async () => {
@@ -737,7 +748,7 @@ describe('DIZ-001-R07, R09 e R11: assinar, entregar e desfazer', () => {
     expect(passos.every((l) => l.quem !== 'Sem nome')).toBe(true)
   })
 
-  it('só a Pastoral assina e desfaz; a Secretaria entrega com a chave ligada', async () => {
+  it('só a Pastoral assina e desfaz; a Secretaria entrega com a chave e o próprio lote', async () => {
     const id = await nascido()
     const outros = TODOS_OS_PAPEIS.filter((p) => p !== 'pastoral_dizimo')
     const recusar = async () => {
@@ -757,7 +768,13 @@ describe('DIZ-001-R07, R09 e R11: assinar, entregar e desfazer', () => {
       for (const papel of outros.filter((p) => p !== 'secretaria')) {
         expect((await entregar(id, c[papel])).error?.code, papel).toBe('42501')
       }
+      // A mesa dela é o próprio lote aberto: sem ele, não há onde entregar.
+      expect((await entregar(id, c.secretaria)).error?.code).toBe('42501')
+      const lote = await abrirLote('secretaria', c.secretaria)
       expect((await entregar(id, c.secretaria)).data).toMatchObject([{ agora: true }])
+      const { data: eu } = await c.secretaria.auth.getUser()
+      expect(await ler(id)).toMatchObject([{ entregue_por: eu.user!.id }])
+      await fechar(lote.id, { p_dinheiro: 0 }, c.secretaria)
       expect((await desfazer(id, 'entregue', c.secretaria)).error?.code).toBe('42501')
     } finally {
       await chave(c.paroco, false)
