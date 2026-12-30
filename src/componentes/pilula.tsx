@@ -12,6 +12,7 @@ const VERDE = [
   'Rezado',
   'Suficiente',
   'Fechado',
+  'Assinado',
 ]
 const AMBAR = [
   'Pendente',

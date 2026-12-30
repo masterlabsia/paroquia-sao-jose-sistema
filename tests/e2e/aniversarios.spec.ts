@@ -105,6 +105,8 @@ test.describe('com aniversariantes', () => {
     await expect(linha('Adulto')).toHaveCount(0)
     await expect(page.getByLabel('Situação do cartão')).toHaveValue('a_preparar')
 
+    await expect(page.getByText('Filtro ligado: cartão "A preparar".')).toBeVisible()
+
     // Trocar de mês mantém o filtro.
     await page.getByRole('link', { name: 'Mês seguinte' }).click()
     await expect(page.getByRole('heading', { name: mesAtual })).toHaveCount(0)

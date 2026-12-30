@@ -15,6 +15,14 @@ import { SeletorDeMes } from './seletor-de-mes'
 const ROTA = '/dizimo/aniversarios'
 const OPCOES = Object.entries(SITUACOES_CARTAO).map(([valor, texto]) => ({ valor, texto }))
 
+const emPalavras = ({ situacao, contribuiu }: FiltrosDoMes) =>
+  [
+    situacao && `cartão "${SITUACOES_CARTAO[situacao]}"`,
+    contribuiu && 'contribuiu nos últimos três meses',
+  ]
+    .filter(Boolean)
+    .join(' e ')
+
 export interface CartoesDoMesProps {
   inicio: string
   filtros: FiltrosDoMes
@@ -46,7 +54,8 @@ export function CartoesDoMes({
         key={`${mes} ${JSON.stringify(noEndereco)}`}
         method="get"
         action={ROTA}
-        aria-label="Filtros"
+        role="search"
+        aria-label="Filtrar aniversariantes"
         className="flex flex-wrap items-end gap-4"
       >
         <input type="hidden" name="mes" value={mes} />
@@ -70,6 +79,14 @@ export function CartoesDoMes({
           Filtrar
         </Botao>
       </form>
+      {filtrando && pessoas.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-apoio text-tinta-fraca">
+          Filtro ligado: {emPalavras(filtros)}.
+          <LinkBotao variante="secundario" href={`${ROTA}?mes=${mes}`}>
+            Limpar filtros
+          </LinkBotao>
+        </p>
+      ) : null}
       {pessoas.length > 0 ? (
         <Lista
           pessoas={pessoas}
@@ -144,7 +161,11 @@ function Lista({
                 <th scope="row" className="px-4 pb-2 font-normal">
                   <LinkDaLinha href={`/dizimo/dizimistas/${pessoa.id}`}>{pessoa.nome}</LinkDaLinha>
                   <span className="block text-micro text-tinta-fraca md:hidden">
-                    {mostraContribuicao ? `${dia} · ${contribuicao(pessoa)}` : dia}
+                    {dia}
+                    {/* No celular o título da coluna some: o prazo vai junto. */}
+                    {mostraContribuicao
+                      ? ` · ${contribuicao(pessoa)} nos últimos três meses`
+                      : null}
                   </span>
                 </th>
                 <td className="px-4 py-3 text-corpo tabular-nums max-md:hidden">{dia}</td>
