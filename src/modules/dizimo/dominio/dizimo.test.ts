@@ -10,6 +10,7 @@ import {
   mesesDoPainel,
   naSemana,
 } from './aniversario'
+import { podeAssinar } from './cartao'
 import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
 import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
@@ -161,6 +162,19 @@ describe('DIZ-001-R04: mês no endereço', () => {
   ])('%s → %s', (mes, inicio) => expect(lerMes(mes, '2026-12-29')).toBe(inicio))
 })
 
+describe('DIZ-001-R07: prazo de assinar', () => {
+  it.each([
+    ['2027-01-01', '2026-11-30', false],
+    ['2027-01-01', '2026-12-01', true],
+    ['2027-01-01', '2027-02-28', true],
+    ['2027-01-01', '2027-03-01', false],
+    // Mesmo mês, outro ano.
+    ['2026-01-01', '2026-12-29', false],
+  ])('cartões de %s em %s → %s', (inicio, hoje, pode) =>
+    expect(podeAssinar(inicio, hoje)).toBe(pode),
+  )
+})
+
 describe('DIZ-001-R02: contato conforme a preferência', () => {
   const base = {
     telefone: '21988880000',
@@ -256,6 +270,24 @@ describe('N03: histórico', () => {
       'Alterou: telefone, aniversário, pastorais',
       'Inscreveu',
     ])
+  })
+})
+
+describe('DIZ-001-R11: o cartão no histórico', () => {
+  it.each([
+    ['assinou', 'Marcou o cartão de aniversário como assinado'],
+    ['entregou', 'Entregou o cartão de aniversário'],
+    ['desfez_assinatura', 'Desfez a assinatura do cartão de aniversário'],
+    ['desfez_entrega', 'Desfez a entrega do cartão de aniversário'],
+  ])('%s → %s', (acao, texto) => {
+    const registro = {
+      ocorridoEm: '2027-01-03T11:40:00Z',
+      quem: 'Rita',
+      acao,
+      entidade: 'cartao_aniversario',
+      campos: ['assinado_em', 'assinado_por'],
+    }
+    expect(resumirHistorico([registro])[0]!.texto).toBe(texto)
   })
 })
 

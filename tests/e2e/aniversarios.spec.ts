@@ -45,9 +45,10 @@ test.describe('com aniversariantes', () => {
     // O responsável também pode vir só pelo código de dizimista dele.
     await inscrever('Vinculado', { mirim: true, responsavel_dizimista_id: adulto.id })
     codigo = adulto.codigo
-    const cartao = await pastoral
-      .from('cartao_aniversario')
-      .insert({ dizimista_id: adulto.id, ano: Number(hojeNaParoquia().slice(0, 4)) })
+    const cartao = await pastoral.rpc('assinar_cartoes', {
+      p_dizimistas: [adulto.id],
+      p_ano: Number(hojeNaParoquia().slice(0, 4)),
+    })
     if (cartao.error) throw cartao.error
     await inscrever('Reservada', { preferencia_contato: 'nenhum' })
     await inscrever('Sem Data', { nascimento_dia: null, nascimento_mes: null })
@@ -119,6 +120,56 @@ test.describe('com aniversariantes', () => {
     await expect(page).toHaveURL(/contribuiu=1/)
     await expect(linha('Adulto')).toHaveCount(0)
     await page.context().close()
+  })
+
+  test('DIZ-001-R07 e R11: a Pastoral marca, vê no histórico e desfaz', async ({ browser }) => {
+    const page = await entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo)
+    const linha = (quem: string) => page.getByRole('row').filter({ hasText: nome(quem) })
+    const modal = page.getByRole('dialog')
+    const erros: string[] = []
+    page.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
+    await page.goto('/dizimo/aniversarios')
+
+    await page.getByLabel(`Selecionar ${nome('Mirim')}`).check()
+    await page.getByLabel(`Selecionar ${nome('Reservada')}`).check()
+    await page.getByRole('button', { name: 'Marcar 2 cartões como assinados' }).click()
+    await expect(modal.getByRole('heading')).toHaveText('Marcar 2 cartões como assinados?')
+    await modal.getByRole('button', { name: 'Marcar como assinado' }).click()
+    await expect(page.getByText('2 cartões marcados como assinados.')).toBeVisible()
+    await expect(linha('Mirim')).toContainText('Assinado')
+    await expect(linha('Reservada')).toContainText('Assinado')
+    await expect(linha('Vinculado')).toContainText('A preparar')
+
+    await page.getByRole('button', { name: `Desfazer assinatura de ${nome('Mirim')}` }).click()
+    await modal.getByRole('button', { name: 'Desfazer' }).click()
+    await expect(page.getByText(/^Assinatura desfeita/)).toBeVisible()
+    await expect(linha('Mirim')).toContainText('A preparar')
+
+    await page.getByRole('link', { name: nome('Mirim') }).click()
+    await expect(page.getByText('Marcou o cartão de aniversário como assinado')).toBeVisible()
+    await expect(page.getByText('Desfez a assinatura do cartão de aniversário')).toBeVisible()
+
+    // Longe do aniversário não se marca.
+    await page.goto(
+      `/dizimo/aniversarios?mes=${Number(hojeNaParoquia().slice(0, 4)) - 1}-${DIA.slice(3)}`,
+    )
+    await expect(linha('Vinculado')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Marcar/ })).toHaveCount(0)
+    await expect(page.getByText(/^Dá para marcar como assinado do mês anterior/)).toBeVisible()
+    expect(erros).toEqual([])
+    await page.context().close()
+  })
+
+  test('DIZ-001-R07: quem não é da Pastoral lê a lista e não marca', async ({ browser }) => {
+    const conferir = async (papel: PapelSistema) => {
+      const page = await entrar(browser, CONTA_DO_PAPEL[papel])
+      await page.goto('/dizimo/aniversarios')
+      await expect(page.getByRole('link', { name: nome('Vinculado') })).toBeVisible()
+      await expect(page.getByRole('button', { name: /^(Marcar|Desfazer)/ })).toHaveCount(0)
+      await expect(page.getByLabel(/^Selecionar/)).toHaveCount(0)
+      await page.context().close()
+    }
+    await Promise.all((['secretaria', 'paroco', 'admin'] as const).map(conferir))
   })
 
   test('DIZ-001-R05: para a Secretaria o filtro de contribuição não existe', async ({

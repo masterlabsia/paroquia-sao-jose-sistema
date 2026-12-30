@@ -2,16 +2,41 @@ import postgres from 'postgres'
 
 export const PREFIXO_TESTE = 'Teste Automatizado'
 
+function conectarComoDono() {
+  const url = process.env.DATABASE_URL_INTROSPECCAO
+  if (!url || !['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) {
+    throw new Error('Os testes só entram como dono no banco local.')
+  }
+  return postgres(url, { max: 1 })
+}
+
+/** Cartão de um ano qualquer: pela aplicação, só se assina perto do aniversário. */
+export async function prepararCartao(
+  dizimista: string,
+  ano: number,
+  conta: string,
+  entregue = false,
+) {
+  const sql = conectarComoDono()
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.origem', 'teste:cartao', true)`
+      await tx`insert into public.cartao_aniversario
+        (dizimista_id, ano, assinado_por, assinado_em, entregue_por, entregue_em)
+        values (${dizimista}, ${ano}, ${conta}, now(),
+                ${entregue ? conta : null}, ${entregue ? new Date() : null})`
+    })
+  } finally {
+    await sql.end()
+  }
+}
+
 /**
  * Apaga o que os testes do Dízimo criaram, e só isso. A aplicação não apaga
  * nada, então é preciso entrar como dono do banco — por isso a trava de host.
  */
 export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TESTE) {
-  const url = process.env.DATABASE_URL_INTROSPECCAO
-  if (!url || !['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) {
-    throw new Error('limparDizimo só roda contra o banco local.')
-  }
-  const sql = postgres(url, { max: 1 })
+  const sql = conectarComoDono()
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('app.origem', 'teste:limpeza', true)`

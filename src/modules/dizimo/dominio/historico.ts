@@ -40,6 +40,13 @@ const ROTULOS: Record<string, string> = {
 
 export const ORIGEM_IMPORTACAO = 'script:importa-dizimistas'
 
+const PASSOS_DO_CARTAO: Record<string, string> = {
+  assinou: 'Marcou o cartão de aniversário como assinado',
+  entregou: 'Entregou o cartão de aniversário',
+  desfez_assinatura: 'Desfez a assinatura do cartão de aniversário',
+  desfez_entrega: 'Desfez a entrega do cartão de aniversário',
+}
+
 /**
  * Uma gravação toca pessoa e dizimista e gera várias linhas de auditoria no
  * mesmo instante. Para quem lê, foi um ato só.
@@ -58,6 +65,9 @@ export function resumirHistorico(registros: readonly RegistroHistorico[]): Event
 }
 
 function descrever(linhas: readonly RegistroHistorico[]): string {
+  const cartao = linhas.find((l) => l.entidade === 'cartao_aniversario')
+  if (cartao) return PASSOS_DO_CARTAO[cartao.acao] ?? 'Mudou o cartão de aniversário'
+
   const contribuicoes = linhas.filter((l) => l.entidade === 'contribuicao')
   if (contribuicoes.length > 0) {
     const estornou = contribuicoes.some((l) => l.acao === 'update')

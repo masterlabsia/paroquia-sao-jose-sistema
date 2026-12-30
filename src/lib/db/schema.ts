@@ -572,49 +572,6 @@ export const contribuicao = pgTable(
   ],
 )
 
-export const cartaoAniversario = pgTable(
-  'cartao_aniversario',
-  {
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    dizimistaId: uuid('dizimista_id').notNull(),
-    ano: smallint().notNull(),
-    assinadoPor: uuid('assinado_por').notNull(),
-    assinadoEm: timestamp('assinado_em', { withTimezone: true, mode: 'string' })
-      .defaultNow()
-      .notNull(),
-    entreguePor: uuid('entregue_por'),
-    entregueEm: timestamp('entregue_em', { withTimezone: true, mode: 'string' }),
-  },
-  (table) => [
-    foreignKey({
-      columns: [table.assinadoPor],
-      foreignColumns: [users.id],
-      name: 'cartao_aniversario_assinado_por_fkey',
-    }),
-    foreignKey({
-      columns: [table.dizimistaId],
-      foreignColumns: [dizimista.id],
-      name: 'cartao_aniversario_dizimista_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.entreguePor],
-      foreignColumns: [users.id],
-      name: 'cartao_aniversario_entregue_por_fkey',
-    }),
-    unique('cartao_um_por_ano').on(table.dizimistaId, table.ano),
-    pgPolicy('cartao_leitura', {
-      as: 'permissive',
-      for: 'select',
-      to: ['authenticated'],
-      using: sql`( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema, 'secretaria'::papel_sistema, 'paroco'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel)`,
-    }),
-    pgPolicy('cartao_assinatura', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
-    pgPolicy('cartao_entrega', { as: 'permissive', for: 'update', to: ['authenticated'] }),
-    check('cartao_aniversario_ano_check', sql`(ano >= 2020) AND (ano <= 2100)`),
-    check('cartao_entrega_completa', sql`(entregue_por IS NULL) = (entregue_em IS NULL)`),
-  ],
-)
-
 export const paroquia = pgTable(
   'paroquia',
   {
@@ -708,5 +665,46 @@ CASE modelo
     ELSE ((envio_id IS NULL) AND (lote_id IS NOT NULL) AND (periodo_inicio IS NULL) AND (periodo_fim IS NULL))
 END)`,
     ),
+  ],
+)
+
+export const cartaoAniversario = pgTable(
+  'cartao_aniversario',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    dizimistaId: uuid('dizimista_id').notNull(),
+    ano: smallint().notNull(),
+    assinadoPor: uuid('assinado_por'),
+    assinadoEm: timestamp('assinado_em', { withTimezone: true, mode: 'string' }),
+    entreguePor: uuid('entregue_por'),
+    entregueEm: timestamp('entregue_em', { withTimezone: true, mode: 'string' }),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.assinadoPor],
+      foreignColumns: [users.id],
+      name: 'cartao_aniversario_assinado_por_fkey',
+    }),
+    foreignKey({
+      columns: [table.dizimistaId],
+      foreignColumns: [dizimista.id],
+      name: 'cartao_aniversario_dizimista_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.entreguePor],
+      foreignColumns: [users.id],
+      name: 'cartao_aniversario_entregue_por_fkey',
+    }),
+    unique('cartao_um_por_ano').on(table.dizimistaId, table.ano),
+    pgPolicy('cartao_leitura', {
+      as: 'permissive',
+      for: 'select',
+      to: ['authenticated'],
+      using: sql`( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema, 'secretaria'::papel_sistema, 'paroco'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel)`,
+    }),
+    check('cartao_aniversario_ano_check', sql`(ano >= 2020) AND (ano <= 2100)`),
+    check('cartao_assinatura_completa', sql`(assinado_por IS NULL) = (assinado_em IS NULL)`),
+    check('cartao_entrega_completa', sql`(entregue_por IS NULL) = (entregue_em IS NULL)`),
+    check('cartao_so_entrega_assinado', sql`(entregue_em IS NULL) OR (assinado_em IS NOT NULL)`),
   ],
 )

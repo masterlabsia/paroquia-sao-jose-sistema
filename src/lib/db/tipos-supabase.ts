@@ -76,8 +76,8 @@ export type Database = {
       cartao_aniversario: {
         Row: {
           ano: number
-          assinado_em: string
-          assinado_por: string
+          assinado_em: string | null
+          assinado_por: string | null
           dizimista_id: string
           entregue_em: string | null
           entregue_por: string | null
@@ -85,8 +85,8 @@ export type Database = {
         }
         Insert: {
           ano: number
-          assinado_em?: string
-          assinado_por: string
+          assinado_em?: string | null
+          assinado_por?: string | null
           dizimista_id: string
           entregue_em?: string | null
           entregue_por?: string | null
@@ -94,8 +94,8 @@ export type Database = {
         }
         Update: {
           ano?: number
-          assinado_em?: string
-          assinado_por?: string
+          assinado_em?: string | null
+          assinado_por?: string | null
           dizimista_id?: string
           entregue_em?: string | null
           entregue_por?: string | null
@@ -580,6 +580,10 @@ export type Database = {
           total: number
         }[]
       }
+      assinar_cartoes: {
+        Args: { p_ano: number; p_dizimistas: string[] }
+        Returns: number
+      }
       atualizar_dizimista: {
         Args: { p_dados: Json; p_id: string }
         Returns: undefined
@@ -613,6 +617,10 @@ export type Database = {
         }
         Returns: string
       }
+      desfazer_cartao: {
+        Args: { p_ano: number; p_dizimista: string; p_situacao: string }
+        Returns: undefined
+      }
       dizimistas_basico: {
         Args: never
         Returns: {
@@ -631,6 +639,14 @@ export type Database = {
           p_modelo: Database['public']['Enums']['modelo_recibo']
         }
         Returns: string
+      }
+      entregar_cartao: {
+        Args: { p_ano: number; p_dizimista: string }
+        Returns: {
+          agora: boolean
+          em: string
+          quem: string
+        }[]
       }
       fechar_lote: {
         Args: {
