@@ -10,7 +10,15 @@ import {
   mesesDoPainel,
   naSemana,
 } from './aniversario'
-import { cartaoAEntregar, fraseDaEntrega, podeAssinar } from './cartao'
+import {
+  cartaoAEntregar,
+  fraseDaEntrega,
+  fraseDePreparar,
+  mesAPreparar,
+  mesesDosNaoRetirados,
+  naoRetirados,
+  podeAssinar,
+} from './cartao'
 import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
 import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
@@ -31,7 +39,7 @@ import {
   type ContribuicaoDaPessoa,
 } from './recibo'
 import { resumirHistorico, type RegistroHistorico } from './historico'
-import { missaSugerida } from './missa'
+import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
 
 describe('competência', () => {
   it('é sempre o dia 1 e atravessa o ano', () => {
@@ -40,6 +48,78 @@ describe('competência', () => {
     expect(somarMeses('2026-02-01', -3)).toBe('2025-11-01')
     expect(nomeDaCompetencia('2026-03-01')).toBe('março de 2026')
   })
+})
+
+describe('DIZ-001-R12: missas sem lote', () => {
+  // 2027-01-03 é domingo; 2027-01-02, sábado.
+  const missa = (data: string, horario: string) => ({ origem: 'missa' as const, data, horario })
+  const tem = (hoje: string, hora: string, data: string, horario: string) =>
+    missasSemLote(hoje, hora, []).some((m) => m.data === data && m.horario === horario)
+
+  it.each([
+    ['2027-01-03', '09:30', false],
+    ['2027-01-03', '09:59', false],
+    ['2027-01-03', '10:00', true],
+    ['2027-01-04', '08:00', true],
+    ['2027-01-10', '08:59', true],
+    ['2027-01-10', '09:00', false],
+    ['2027-01-11', '08:00', false],
+  ])('a de domingo, 9h, em %s às %s → %s', (hoje, hora, aparece) =>
+    expect(tem(hoje, hora, '2027-01-03', '09:00')).toBe(aparece),
+  )
+
+  it('traz as que faltam, da mais recente à mais antiga', () => {
+    const lotes = [
+      missa('2027-01-03', '09:00'),
+      { origem: 'secretaria' as const, data: '2027-01-03', horario: null },
+      // Outro horário, no mesmo dia, não vale pela missa da grade.
+      missa('2027-01-02', '17:00'),
+    ]
+    expect(missasSemLote('2027-01-04', '08:00', lotes)).toEqual([
+      { data: '2027-01-03', horario: '18:00' },
+      { data: '2027-01-03', horario: '07:00' },
+      { data: '2027-01-02', horario: '18:00' },
+      { data: '2027-01-02', horario: '16:00' },
+    ])
+  })
+
+  it('atravessa a virada do ano', () => {
+    // 2027-01-01 é sexta: as missas são as de 26 e 27 de dezembro.
+    expect(missasSemLote('2027-01-01', '12:00', []).map((m) => m.data)).toEqual([
+      '2026-12-27',
+      '2026-12-27',
+      '2026-12-27',
+      '2026-12-26',
+      '2026-12-26',
+    ])
+  })
+
+  it('diz a missa em tom neutro', () => {
+    expect(fraseSemLote({ data: '2027-01-03', horario: '09:00' })).toBe('Domingo, 9h: nenhum lote')
+  })
+
+  it.each([
+    [
+      { data: '2027-01-03', horario: '09:00' },
+      { data: '2027-01-03', horario: '09:00' },
+    ],
+    // Só a data vale: o horário não é da grade daquele dia.
+    [
+      { data: '2027-01-03', horario: '16:00' },
+      { data: '2027-01-03', horario: '07:00' },
+    ],
+    [
+      { data: '2027-01-03', horario: 'x' },
+      { data: '2027-01-03', horario: '07:00' },
+    ],
+    [{ data: '2027-01-04' }, { data: '2027-01-04', horario: null }],
+    [{ data: '2027-02-31', horario: '09:00' }, null],
+    [{ data: '2027-01-17', horario: '09:00' }, null],
+    [{ data: ['2027-01-03'], horario: '09:00' }, null],
+    [{ horario: '09:00' }, null],
+  ])('do endereço %j → %j', (endereco, lida) =>
+    expect(lerMissa(endereco, '2027-01-10')).toEqual(lida),
+  )
 })
 
 describe('M04: missa sugerida', () => {
@@ -175,6 +255,21 @@ describe('DIZ-001-R07: prazo de assinar', () => {
   )
 })
 
+describe('DIZ-001-R06: aviso para preparar os cartões do mês seguinte', () => {
+  it.each([
+    ['2026-12-19', null],
+    ['2026-12-20', '2027-01-01'],
+    ['2026-12-31', '2027-01-01'],
+    ['2027-01-01', null],
+    ['2027-01-20', '2027-02-01'],
+  ])('em %s → %s', (hoje, mes) => expect(mesAPreparar(hoje)).toBe(mes))
+
+  it('diz o mês e quantos faltam; com todos assinados, não há aviso', () => {
+    expect(fraseDePreparar('2027-01-01', 18)).toBe('Preparar cartões de janeiro (18)')
+    expect(fraseDePreparar('2027-01-01', 0)).toBeNull()
+  })
+})
+
 describe('DIZ-001-R08: cartão a entregar na mesa', () => {
   const cartao = (ano: number, assinado: boolean, entregue = false) => ({ ano, assinado, entregue })
 
@@ -191,6 +286,44 @@ describe('DIZ-001-R08: cartão a entregar na mesa', () => {
   it('diz o dia, ou o ano quando a data saiu do cadastro', () => {
     expect(fraseDaEntrega({ dia: 12, mes: 1 }, 2027)).toBe('Aniversário em 12/01: entregar cartão')
     expect(fraseDaEntrega(null, 2027)).toBe('Cartão de aniversário de 2027: entregar')
+  })
+})
+
+describe('DIZ-001-R10: cartões não retirados', () => {
+  const pessoa = (dia: number, mes: number, ano: number, assinado = true, entregue = false) => ({
+    aniversario: { dia, mes },
+    cartoes: [{ ano, assinado, entregue }],
+  })
+
+  it.each([
+    ['2027-01-12', false],
+    ['2027-01-13', true],
+    ['2027-02-28', true],
+    ['2027-03-01', false],
+  ])('aniversário em 12/01, assinado e sem entrega, em %s → %s', (hoje, aparece) =>
+    expect(naoRetirados([pessoa(12, 1, 2027)], hoje)).toHaveLength(aparece ? 1 : 0),
+  )
+
+  it('a preparar, entregue ou de outro ano não conta', () => {
+    const fora = [
+      pessoa(12, 1, 2027, false),
+      pessoa(12, 1, 2027, true, true),
+      pessoa(12, 1, 2026),
+      { aniversario: { dia: 12, mes: 1 }, cartoes: [] },
+    ]
+    expect(naoRetirados(fora, '2027-01-13')).toEqual([])
+  })
+
+  it('29/02 vale 28/02 no ano comum', () => {
+    expect(naoRetirados([pessoa(29, 2, 2027)], '2027-02-28')).toEqual([])
+    expect(naoRetirados([pessoa(29, 2, 2027)], '2027-03-01')).toHaveLength(1)
+  })
+
+  it('do mais antigo ao mais novo, na virada do ano também', () => {
+    const janeiro = pessoa(5, 1, 2027)
+    const dezembro = pessoa(30, 12, 2026)
+    expect(naoRetirados([janeiro, dezembro], '2027-01-10')).toEqual([dezembro, janeiro])
+    expect(mesesDosNaoRetirados('2027-01-10')).toEqual([12, 1])
   })
 })
 

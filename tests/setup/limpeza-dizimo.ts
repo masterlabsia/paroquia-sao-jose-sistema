@@ -31,6 +31,19 @@ export async function prepararCartao(
   }
 }
 
+/** Com contribuição ou recibo, a FK recusa: para esses, `limparDizimo`. */
+export async function apagarLotesVazios(lotes: string[]) {
+  const sql = conectarComoDono()
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.origem', 'teste:limpeza', true)`
+      await tx`delete from public.lote_lancamento where id = any(${lotes}::uuid[])`
+    })
+  } finally {
+    await sql.end()
+  }
+}
+
 /**
  * Apaga o que os testes do Dízimo criaram, e só isso. A aplicação não apaga
  * nada, então é preciso entrar como dono do banco — por isso a trava de host.

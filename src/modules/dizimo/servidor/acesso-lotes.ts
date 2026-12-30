@@ -10,6 +10,8 @@ export interface AcessoAosLotes {
   pastoral: boolean
   /** Secretaria com a chave ligada: só origem "secretaria", só os próprios. */
   secretaria: boolean
+  /** Os de todo mundo, e não só os próprios. */
+  leTodos: boolean
 }
 
 /**
@@ -25,13 +27,14 @@ export async function acessoAosLotes(papeis: readonly PapelSistema[]): Promise<A
     if (error) throw new Error(`Não foi possível conferir o acesso aos lotes: ${error.message}`)
     secretaria = data
   }
-  return { pastoral, secretaria }
+  const leTodos =
+    pastoral || (['paroco', 'admin', 'tesouraria'] as const).some((papel) => papeis.includes(papel))
+  return { pastoral, secretaria, leTodos }
 }
 
 export async function exigirLeituraDeLotes(papeis: readonly PapelSistema[]) {
   const acesso = await acessoAosLotes(papeis)
-  const le = (['paroco', 'admin', 'tesouraria'] as const).some((papel) => papeis.includes(papel))
-  if (!le && !acesso.pastoral && !acesso.secretaria) notFound()
+  if (!acesso.leTodos && !acesso.secretaria) notFound()
   return acesso
 }
 

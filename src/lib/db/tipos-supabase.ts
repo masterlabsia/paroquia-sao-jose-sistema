@@ -507,6 +507,8 @@ export type Database = {
           aprovado_por: string | null
           ativo: boolean | null
           auth_user_id: string
+          autorizacao: string | null
+          autorizado_em: string | null
           concedido_em: string | null
           concedido_por: string | null
           id: string
@@ -525,6 +527,8 @@ export type Database = {
           aprovado_por?: string | null
           ativo?: boolean | null
           auth_user_id: string
+          autorizacao?: string | null
+          autorizado_em?: string | null
           concedido_em?: string | null
           concedido_por?: string | null
           id?: string
@@ -543,6 +547,8 @@ export type Database = {
           aprovado_por?: string | null
           ativo?: boolean | null
           auth_user_id?: string
+          autorizacao?: string | null
+          autorizado_em?: string | null
           concedido_em?: string | null
           concedido_por?: string | null
           id?: string
@@ -579,6 +585,15 @@ export type Database = {
           situacao: string
           total: number
         }[]
+      }
+      aprovar_com_autorizacao: {
+        Args: {
+          p_autorizacao: string
+          p_autorizado_em: string
+          p_papeis: Database['public']['Enums']['papel_sistema'][]
+          p_usuario: string
+        }
+        Returns: number
       }
       assinar_cartoes: {
         Args: { p_ano: number; p_dizimistas: string[] }

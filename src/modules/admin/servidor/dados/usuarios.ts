@@ -11,7 +11,9 @@ export async function buscarUsuarios(): Promise<UsuarioComAcesso[]> {
     supabase.rpc('usuarios_do_sistema'),
     supabase
       .from('usuario_papel')
-      .select('id, auth_user_id, papel, status, solicitado_por, solicitado_em, motivo')
+      .select(
+        'id, auth_user_id, papel, status, solicitado_por, solicitado_em, motivo, aprovado_por, autorizado_em, autorizacao',
+      )
       .in('status', ['solicitado', 'aprovado'])
       .order('solicitado_em'),
   ])
@@ -33,6 +35,14 @@ export async function buscarUsuarios(): Promise<UsuarioComAcesso[]> {
         solicitadoPor: linha.solicitado_por,
         solicitadoEm: linha.solicitado_em,
         motivo: linha.motivo,
+        autorizacao:
+          linha.autorizacao && linha.autorizado_em && linha.aprovado_por
+            ? {
+                data: linha.autorizado_em,
+                como: linha.autorizacao,
+                registradaPor: linha.aprovado_por,
+              }
+            : null,
       })),
   }))
 }
