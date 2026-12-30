@@ -476,6 +476,30 @@ describe('0009: resumo dos lotes', () => {
     expect(await pedir('pastoral_dizimo')).toEqual([])
     expect(await pedir('pastoral_dizimo', mes)).toHaveLength(1)
   })
+
+  it('DIZ-002-R01: soma por forma, pela data do lote e não pela competência', async () => {
+    const { id } = await inscrever()
+    const lote = await abrirLote()
+    await registrar(lote.id, id, { valor: 0.1 })
+    await registrar(lote.id, id, { valor: 0.2, competencia: '2000-12-01' })
+    await registrar(lote.id, id, { valor: 30, forma: 'debito' })
+    await registrar(lote.id, id, { valor: 50, forma: 'pix' })
+    const { data: errada } = await registrar(lote.id, id, { valor: 7, forma: 'pix' })
+    await c.pastoral_dizimo
+      .from('contribuicao')
+      .update({ motivo_estorno: 'valor digitado errado' })
+      .eq('id', errada.id)
+
+    const pedir = async (p_inicio: string, p_fim: string) => {
+      const { data, error } = await c.tesouraria.rpc('resumo_dos_lotes', { p_inicio, p_fim })
+      expect(error).toBeNull()
+      return (data as { id: string }[]).filter((l) => l.id === lote.id)
+    }
+    expect(await pedir('2001-01-01', '2001-12-31')).toMatchObject([
+      { contribuicoes: 4, total: 80.3, dinheiro: 0.3, debito: 30, credito: 0, pix: 50 },
+    ])
+    expect(await pedir('2000-12-01', '2000-12-31')).toEqual([])
+  })
 })
 
 describe('M30: a chave da Secretaria', () => {

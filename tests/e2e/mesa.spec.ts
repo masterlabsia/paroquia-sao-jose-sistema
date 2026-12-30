@@ -187,6 +187,10 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
   await secretaria.goto('/dizimo')
   await expect(secretaria.getByRole('link', { name: 'Abrir lote' })).toBeVisible()
   await expect(secretaria.getByRole('region', { name: 'Missas sem lote' })).toHaveCount(0)
+  // DIZ-002-R01 e R07: nem total do mês, nem parcial só com os lotes dela.
+  await expect(secretaria.getByRole('link', { name: 'Lotes', exact: false })).toBeVisible()
+  await expect(secretaria.getByText(/^(Total de|Sem lotes em)/)).toHaveCount(0)
+  expect((await secretaria.goto('/dizimo/prestacao-de-contas'))?.status()).toBe(404)
   await secretaria.goto('/dizimo/lotes/novo')
   await expect(secretaria.getByLabel('De onde vem')).toHaveCount(0)
   await secretaria.getByRole('button', { name: 'Abrir lote' }).click()

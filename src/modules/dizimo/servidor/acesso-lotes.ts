@@ -2,8 +2,10 @@ import 'server-only'
 
 import { notFound } from 'next/navigation'
 
-import type { PapelSistema } from '@/lib/auth/papeis'
+import { temAlgumPapel, type PapelSistema } from '@/lib/auth/papeis'
 import { criarClienteServidor } from '@/lib/supabase/server'
+
+import { LEEM_TODOS_OS_LOTES } from './papeis'
 
 export interface AcessoAosLotes {
   /** Abre lote de qualquer origem e registra em todos. */
@@ -27,9 +29,7 @@ export async function acessoAosLotes(papeis: readonly PapelSistema[]): Promise<A
     if (error) throw new Error(`Não foi possível conferir o acesso aos lotes: ${error.message}`)
     secretaria = data
   }
-  const leTodos =
-    pastoral || (['paroco', 'admin', 'tesouraria'] as const).some((papel) => papeis.includes(papel))
-  return { pastoral, secretaria, leTodos }
+  return { pastoral, secretaria, leTodos: temAlgumPapel(papeis, LEEM_TODOS_OS_LOTES) }
 }
 
 export async function exigirLeituraDeLotes(papeis: readonly PapelSistema[]) {

@@ -965,11 +965,15 @@ export type Database = {
         Args: { p_fim?: string; p_inicio?: string }
         Returns: {
           contribuicoes: number
+          credito: number
           data: string
+          debito: number
+          dinheiro: number
           em_conferencia: boolean
           horario: string
           id: string
           origem: Database['public']['Enums']['origem_lote']
+          pix: number
           sem_conferencia: boolean
           status: Database['public']['Enums']['status_lote']
           total: number

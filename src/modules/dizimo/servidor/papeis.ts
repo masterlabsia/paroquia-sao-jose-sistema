@@ -20,6 +20,8 @@ export const LEEM_LOTES = [
   'pastoral_dizimo',
   'secretaria',
 ] as const
+// DIZ-002-R01. A Secretaria não: somaria só os próprios lotes, um total errado.
+export const LEEM_TODOS_OS_LOTES = ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'] as const
 export const OPERAM_LOTES = ['pastoral_dizimo', 'secretaria'] as const
 // DIZ-004-R05 e R06: o Pároco e a Administração indicam e podem ser indicados.
 export const CONFEREM_LOTES = ['paroco', 'admin', ...OPERAM_LOTES] as const
