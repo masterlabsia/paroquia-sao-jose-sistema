@@ -106,6 +106,9 @@ echo "==> schema (public)"
   echo 'grant insert, update on public.paroquia to authenticated;'
   echo 'grant select, insert, update on public.usuario_papel to authenticated;'
   echo 'grant select on public.audit_log to authenticated;'
+  echo
+  echo '-- O único gatilho nosso fora de `public`, que o dump acima não traz (0014).'
+  echo 'create trigger conta_audit after update of encrypted_password, email on auth.users for each row when (new.encrypted_password is distinct from old.encrypted_password or new.email is distinct from old.email) execute function public.fn_audit_conta();'
 } > "${DESTINO}/schema.sql"
 
 echo "==> dados da plataforma (contas e storage)"
