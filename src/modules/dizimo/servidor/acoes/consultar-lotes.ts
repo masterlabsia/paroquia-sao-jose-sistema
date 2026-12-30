@@ -56,6 +56,8 @@ export async function consultarInicio() {
   return {
     cadastro: LEEM_CADASTRO.some((papel) => papeis.includes(papel)),
     opera,
+    // Quem lê todos os lotes tem a prestação de contas (DIZ-002-R06).
+    conselho: papeis.includes('conselho_economico') && !acesso.leTodos,
     pastoral: acesso.pastoral,
     abertos,
     semLote,

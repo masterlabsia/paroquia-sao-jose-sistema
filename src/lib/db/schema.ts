@@ -189,14 +189,18 @@ export const auditLog = pgTable(
       'btree',
       table.ocorridoEm.desc().nullsFirst().op('timestamptz_ops'),
     ),
+    pgPolicy('audit_log_escrita_app_admin', {
+      as: 'permissive',
+      for: 'insert',
+      to: ['app_admin'],
+      withCheck: sql`((ator_id IS NOT NULL) OR (ator_origem IS NOT NULL))`,
+    }),
+    pgPolicy('audit_log_leitura_app_admin', { as: 'permissive', for: 'select', to: ['app_admin'] }),
     pgPolicy('audit_log_leitura_autorizada', {
       as: 'permissive',
       for: 'select',
       to: ['authenticated'],
-      using: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'conselho_economico'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel)`,
     }),
-    pgPolicy('audit_log_leitura_app_admin', { as: 'permissive', for: 'select', to: ['app_admin'] }),
-    pgPolicy('audit_log_escrita_app_admin', { as: 'permissive', for: 'insert', to: ['app_admin'] }),
     check(
       'audit_log_acao_valida',
       sql`acao = ANY (ARRAY['insert'::text, 'update'::text, 'delete'::text, 'select_sensivel'::text, 'login'::text, 'login_falha'::text, 'export'::text])`,
@@ -271,22 +275,23 @@ export const usuarioPapel = pgTable(
       foreignColumns: [users.id],
       name: 'usuario_papel_solicitado_por_fkey',
     }),
-    pgPolicy('usuario_papel_leitura', {
+    pgPolicy('usuario_papel_aprovacao', {
+      as: 'permissive',
+      for: 'update',
+      to: ['authenticated'],
+      using: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema]) AS tem_papel)`,
+      withCheck: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema]) AS tem_papel)`,
+    }),
+    pgPolicy('usuario_papel_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
+    pgPolicy('usuario_papel_leitura_app_admin', {
       as: 'permissive',
       for: 'select',
-      to: ['authenticated'],
-      using: sql`((auth_user_id = ( SELECT auth.uid() AS uid)) OR ( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel))`,
+      to: ['app_admin'],
     }),
     pgPolicy('usuario_papel_solicitacao', {
       as: 'permissive',
       for: 'insert',
       to: ['authenticated'],
-    }),
-    pgPolicy('usuario_papel_aprovacao', { as: 'permissive', for: 'update', to: ['authenticated'] }),
-    pgPolicy('usuario_papel_leitura_app_admin', {
-      as: 'permissive',
-      for: 'select',
-      to: ['app_admin'],
     }),
     check(
       'usuario_papel_autorizacao_completa',
@@ -649,15 +654,15 @@ export const loteLancamento = pgTable(
       foreignColumns: [users.id],
       name: 'lote_lancamento_fechado_por_fkey',
     }),
-    pgPolicy('lote_fechamento', {
+    pgPolicy('lote_abertura', {
       as: 'permissive',
-      for: 'update',
+      for: 'insert',
       to: ['authenticated'],
-      using: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((aberto_por = ( SELECT auth.uid() AS uid)) AND ( SELECT secretaria_registra() AS secretaria_registra)))`,
-      withCheck: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((aberto_por = ( SELECT auth.uid() AS uid)) AND ( SELECT secretaria_registra() AS secretaria_registra)))`,
+      withCheck: sql`((aberto_por = ( SELECT auth.uid() AS uid)) AND (( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((origem = 'secretaria'::origem_lote) AND ( SELECT secretaria_registra() AS secretaria_registra))))`,
     }),
+    pgPolicy('lote_fechamento', { as: 'permissive', for: 'update', to: ['authenticated'] }),
     pgPolicy('lote_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
-    pgPolicy('lote_abertura', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
+    pgPolicy('lote_leitura_app_admin', { as: 'permissive', for: 'select', to: ['app_admin'] }),
     check(
       'lote_conferencia_completa',
       sql`(conferencia_pedida_em IS NULL) = (conferencia_pedida_por IS NULL)`,
@@ -752,21 +757,21 @@ export const contribuicao = pgTable(
     }),
     unique('contribuicao_envio_unico').on(table.competencia, table.envioId),
     unique('contribuicao_substitui_id_key').on(table.substituiId),
-    pgPolicy('contribuicao_leitura', {
+    pgPolicy('contribuicao_estorno', {
       as: 'permissive',
-      for: 'select',
+      for: 'update',
       to: ['authenticated'],
-      using: sql`(( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema, 'tesouraria'::papel_sistema, 'pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
+      using: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
    FROM lote_lancamento l
   WHERE ((l.id = contribuicao.lote_id) AND (l.aberto_por = ( SELECT auth.uid() AS uid)))))))`,
     }),
-    pgPolicy('contribuicao_registro', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
-    pgPolicy('contribuicao_estorno', { as: 'permissive', for: 'update', to: ['authenticated'] }),
+    pgPolicy('contribuicao_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
     pgPolicy('contribuicao_leitura_app_admin', {
       as: 'permissive',
       for: 'select',
       to: ['app_admin'],
     }),
+    pgPolicy('contribuicao_registro', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
     check('contribuicao_competencia_dia_1', sql`EXTRACT(day FROM competencia) = (1)::numeric`),
     check(
       'contribuicao_estorno_completo',
@@ -791,14 +796,15 @@ export const paroquia = pgTable(
     reciboMensagem: text('recibo_mensagem'),
   },
   (table) => [
-    pgPolicy('paroquia_leitura', {
+    pgPolicy('paroquia_atualizacao', {
       as: 'permissive',
-      for: 'select',
+      for: 'update',
       to: ['authenticated'],
-      using: sql`true`,
+      using: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel)`,
+      withCheck: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel)`,
     }),
     pgPolicy('paroquia_escrita', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
-    pgPolicy('paroquia_atualizacao', { as: 'permissive', for: 'update', to: ['authenticated'] }),
+    pgPolicy('paroquia_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
     pgPolicy('paroquia_leitura_app_admin', { as: 'permissive', for: 'select', to: ['app_admin'] }),
     check('paroquia_recibo_cabecalho_check', sql`length(recibo_cabecalho) <= 200`),
     check('paroquia_recibo_mensagem_check', sql`length(recibo_mensagem) <= 300`),

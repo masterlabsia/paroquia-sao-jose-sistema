@@ -303,6 +303,38 @@ test('DIZ-002-R04: imprimir o extrato do período', async ({ browser }) => {
   await page.context().close()
 })
 
+test('DIZ-002-R06: o Conselho vê o ano, mês a mês, sem lote nem nome', async ({ browser }) => {
+  const lote = await criarLote({ origem: 'missa', data: '2005-10-02', horario: '09:00' })
+  await registrar(lote, 300, 'dinheiro', '2005-10-02', '2005-09-01')
+
+  const page = await entrar(browser, CONTA_DO_PAPEL.conselho_economico)
+  await page.goto('/dizimo?ano=2005')
+  await expect(page.getByRole('heading', { name: '2005', exact: true })).toBeVisible()
+  const linha = (mes: string) => page.getByRole('row').filter({ hasText: mes })
+  await expect(linha('outubro')).toContainText(/R\$\s300,00/)
+  await expect(linha('outubro')).toContainText('menos de 5')
+  await expect(linha('setembro')).toContainText('Sem lotes')
+  await expect(linha('setembro')).not.toContainText('R$')
+  await expect(page.getByText('mês em andamento')).toHaveCount(0)
+  await expect(page.locator('main a[href*="/dizimo/"]')).toHaveCount(0)
+  await expect(page.locator('main')).not.toContainText(/Dinheiro|PIX|9h/)
+  expect(await page.content()).not.toContain(PREFIXO)
+
+  // O mesmo total do Pároco.
+  const paroco = await entrar(browser, CONTA_DO_PAPEL.paroco)
+  await paroco.goto(`${ROTA}?mes=2005-10`)
+  await expect(totais(paroco)).toContainText(/R\$\s300,00/)
+  await paroco.context().close()
+
+  await page.getByRole('link', { name: 'Ano anterior' }).click()
+  await expect(page.getByRole('heading', { name: '2004', exact: true })).toBeVisible()
+  await page.goto('/dizimo')
+  const hoje = hojeNaParoquia()
+  await expect(linha(MESES[mesDe(hoje) - 1]!)).toContainText('mês em andamento')
+  await expect(page.getByRole('link', { name: 'Ano seguinte' })).toHaveCount(0)
+  await page.context().close()
+})
+
 test('DIZ-002-R07: a entrada do Dízimo leva ao mês; Secretaria e Conselho não veem', async ({
   browser,
 }) => {

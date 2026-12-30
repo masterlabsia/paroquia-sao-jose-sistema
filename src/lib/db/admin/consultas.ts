@@ -60,13 +60,16 @@ export async function adminQuery_verificarCoberturaRls(
 }
 
 export interface LinhaResumoDizimo {
-  competencia: string
-  contribuintes: number
+  /** O dia 1 do mês. Mês sem lote não vem. */
+  mes: string
   total: string
+  /** Nulo abaixo de 5: o número exato não sai do banco. */
+  contribuintes: number | null
 }
 
 /**
- * Total do dízimo por mês, para o Conselho Econômico (SDD 001, seção 7).
+ * Total do dízimo por mês, para o Conselho Econômico (DIZ-002-R06). Pela data do
+ * lote, como o Pároco vê em `resumo_dos_lotes`, e não pela competência.
  *
  * Regra 3 por desenho: sem nome, código, lote ou forma. Total de um lote
  * pequeno, ou de uma forma que só uma pessoa usou, seria o valor dela.
@@ -79,15 +82,17 @@ export async function adminQuery_resumoDizimo(
     { atorId, origem: 'app:resumo-dizimo', entidade: 'contribuicao', detalhe: { ano } },
     async (tx) => {
       const resultado = await tx.execute(sql`
-        select to_char(c.competencia, 'YYYY-MM-DD')   as competencia,
-               count(distinct c.dizimista_id)::int    as contribuintes,
-               sum(c.valor)::text                     as total
-          from public.contribuicao c
-         where c.estornado_em is null
-           and c.competencia >= make_date(${ano}::int, 1, 1)
-           and c.competencia <  make_date(${ano}::int + 1, 1, 1)
-         group by c.competencia
-         order by c.competencia
+        select to_char(l.data, 'YYYY-MM') || '-01'    as mes,
+               coalesce(sum(c.valor), 0)::text        as total,
+               case when count(distinct c.dizimista_id) >= 5
+                    then count(distinct c.dizimista_id)::int
+               end                                    as contribuintes
+          from public.lote_lancamento l
+          left join public.contribuicao c on c.lote_id = l.id and c.estornado_em is null
+         where l.data >= make_date(${ano}::int, 1, 1)
+           and l.data <  make_date(${ano}::int + 1, 1, 1)
+         group by 1
+         order by 1
       `)
 
       return resultado as unknown as LinhaResumoDizimo[]

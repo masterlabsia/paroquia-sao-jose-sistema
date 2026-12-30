@@ -1,0 +1,69 @@
+import { Cartao } from '@/componentes/cartao'
+import { Valor } from '@/componentes/valor'
+
+import type { MesDoAno } from '../../dominio/resumo'
+import { PassosDoPeriodo } from './seletor-de-mes'
+
+export interface ResumoDoConselhoProps {
+  ano: number
+  meses: readonly MesDoAno[]
+  /** O ano de hoje: não há seguinte. */
+  ultimo: boolean
+}
+
+/** Só totais: sem lote, forma, nome ou código (DIZ-002-R06). */
+export function ResumoDoConselho({ ano, meses, ultimo }: ResumoDoConselhoProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      <PassosDoPeriodo
+        rotulo="Ano"
+        titulo={String(ano)}
+        anterior={`/dizimo?ano=${ano - 1}`}
+        seguinte={ultimo ? null : `/dizimo?ano=${ano + 1}`}
+      />
+      <Cartao className="overflow-x-auto p-0">
+        <table className="w-full text-left">
+          <thead className="bg-rebaixo text-micro text-tinta-fraca">
+            <tr>
+              <th scope="col" className="px-4 py-3 font-medium">
+                Mês
+              </th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">
+                Contribuintes
+              </th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">
+                Total
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {meses.map(({ mes, nome, emAndamento, soma }) => (
+              <tr key={mes} className="border-t border-linha">
+                <th scope="row" className="px-4 py-3 text-corpo font-normal text-tinta">
+                  <span className="block">{nome}</span>
+                  {emAndamento ? (
+                    <span className="block text-micro text-tinta-fraca">mês em andamento</span>
+                  ) : null}
+                </th>
+                {soma ? (
+                  <>
+                    <td className="px-4 py-3 text-right text-corpo tabular-nums">
+                      {soma.contribuintes ?? 'menos de 5'}
+                    </td>
+                    <td className="px-4 py-3 text-right text-corpo">
+                      <Valor>{soma.total}</Valor>
+                    </td>
+                  </>
+                ) : (
+                  <td colSpan={2} className="px-4 py-3 text-right text-apoio text-tinta-fraca">
+                    Sem lotes
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Cartao>
+    </div>
+  )
+}
