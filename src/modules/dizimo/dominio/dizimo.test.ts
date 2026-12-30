@@ -10,7 +10,15 @@ import {
   mesesDoPainel,
   naSemana,
 } from './aniversario'
-import { cartaoAEntregar, fraseDaEntrega, podeAssinar } from './cartao'
+import {
+  cartaoAEntregar,
+  fraseDaEntrega,
+  fraseDePreparar,
+  mesAPreparar,
+  mesesDosNaoRetirados,
+  naoRetirados,
+  podeAssinar,
+} from './cartao'
 import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
 import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
@@ -175,6 +183,21 @@ describe('DIZ-001-R07: prazo de assinar', () => {
   )
 })
 
+describe('DIZ-001-R06: aviso para preparar os cartões do mês seguinte', () => {
+  it.each([
+    ['2026-12-19', null],
+    ['2026-12-20', '2027-01-01'],
+    ['2026-12-31', '2027-01-01'],
+    ['2027-01-01', null],
+    ['2027-01-20', '2027-02-01'],
+  ])('em %s → %s', (hoje, mes) => expect(mesAPreparar(hoje)).toBe(mes))
+
+  it('diz o mês e quantos faltam; com todos assinados, não há aviso', () => {
+    expect(fraseDePreparar('2027-01-01', 18)).toBe('Preparar cartões de janeiro (18)')
+    expect(fraseDePreparar('2027-01-01', 0)).toBeNull()
+  })
+})
+
 describe('DIZ-001-R08: cartão a entregar na mesa', () => {
   const cartao = (ano: number, assinado: boolean, entregue = false) => ({ ano, assinado, entregue })
 
@@ -191,6 +214,44 @@ describe('DIZ-001-R08: cartão a entregar na mesa', () => {
   it('diz o dia, ou o ano quando a data saiu do cadastro', () => {
     expect(fraseDaEntrega({ dia: 12, mes: 1 }, 2027)).toBe('Aniversário em 12/01: entregar cartão')
     expect(fraseDaEntrega(null, 2027)).toBe('Cartão de aniversário de 2027: entregar')
+  })
+})
+
+describe('DIZ-001-R10: cartões não retirados', () => {
+  const pessoa = (dia: number, mes: number, ano: number, assinado = true, entregue = false) => ({
+    aniversario: { dia, mes },
+    cartoes: [{ ano, assinado, entregue }],
+  })
+
+  it.each([
+    ['2027-01-12', false],
+    ['2027-01-13', true],
+    ['2027-02-28', true],
+    ['2027-03-01', false],
+  ])('aniversário em 12/01, assinado e sem entrega, em %s → %s', (hoje, aparece) =>
+    expect(naoRetirados([pessoa(12, 1, 2027)], hoje)).toHaveLength(aparece ? 1 : 0),
+  )
+
+  it('a preparar, entregue ou de outro ano não conta', () => {
+    const fora = [
+      pessoa(12, 1, 2027, false),
+      pessoa(12, 1, 2027, true, true),
+      pessoa(12, 1, 2026),
+      { aniversario: { dia: 12, mes: 1 }, cartoes: [] },
+    ]
+    expect(naoRetirados(fora, '2027-01-13')).toEqual([])
+  })
+
+  it('29/02 vale 28/02 no ano comum', () => {
+    expect(naoRetirados([pessoa(29, 2, 2027)], '2027-02-28')).toEqual([])
+    expect(naoRetirados([pessoa(29, 2, 2027)], '2027-03-01')).toHaveLength(1)
+  })
+
+  it('do mais antigo ao mais novo, na virada do ano também', () => {
+    const janeiro = pessoa(5, 1, 2027)
+    const dezembro = pessoa(30, 12, 2026)
+    expect(naoRetirados([janeiro, dezembro], '2027-01-10')).toEqual([dezembro, janeiro])
+    expect(mesesDosNaoRetirados('2027-01-10')).toEqual([12, 1])
   })
 })
 
