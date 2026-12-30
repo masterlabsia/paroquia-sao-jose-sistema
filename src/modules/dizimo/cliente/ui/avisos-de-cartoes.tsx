@@ -24,7 +24,7 @@ export function CartoesNaoRetirados({ pessoas }: { pessoas: Aniversariante[] }) 
     <section aria-labelledby="cartoes-nao-retirados" className="flex flex-col gap-3">
       <div>
         <h2 id="cartoes-nao-retirados" className="text-subtitulo text-tinta">
-          Cartões não retirados
+          Cartões não retirados ({pessoas.length})
         </h2>
         <p className="mt-1 text-apoio text-tinta-fraca">
           O aniversário já passou e o cartão está assinado. Ele é entregue quando a pessoa vier à

@@ -6,11 +6,13 @@ import { cartaoAEntregar, type CartaoAEntregar, type CartaoDoAno } from '../../d
 
 // Caminho A: a RLS decide o que cada papel recebe.
 
-export const lerCartao = (linha: {
+export interface LinhaCartao {
   ano: number
   assinado_em: string | null
   entregue_em: string | null
-}): CartaoDoAno => ({
+}
+
+export const lerCartao = (linha: LinhaCartao): CartaoDoAno => ({
   ano: linha.ano,
   assinado: linha.assinado_em !== null,
   entregue: linha.entregue_em !== null,

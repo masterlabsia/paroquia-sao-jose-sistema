@@ -7,7 +7,7 @@ import type { Dizimista } from '../../dominio/cadastro'
 import type { CartaoDoAno, CartaoDoMes, FiltrosDoMes, SituacaoCartao } from '../../dominio/cartao'
 import { contatoDe } from '../../dominio/contato'
 import { anoDe, mesDe, type DataIso } from '../../dominio/data'
-import { lerCartao } from './cartoes'
+import { lerCartao, type LinhaCartao } from './cartoes'
 
 // Caminho A: a RLS decide o que cada papel recebe.
 
@@ -103,6 +103,6 @@ interface Linha {
     mirim: boolean
     responsavel_nome: string | null
     responsavel: { pessoa: { nome: string } } | null
-    cartao_aniversario: Parameters<typeof lerCartao>[0][]
+    cartao_aniversario: LinhaCartao[]
   }
 }

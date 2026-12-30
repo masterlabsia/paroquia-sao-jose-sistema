@@ -61,7 +61,9 @@ test.describe('com aniversariantes', () => {
     const [anoOntem, mesOntem, diaOntem] = ONTEM.split('-').map(Number)
     const deOntem = { nascimento_dia: diaOntem, nascimento_mes: mesOntem }
     await inscrever('De Ontem Sem Assinar', deOntem)
+    const inativoComCartao = await inscrever('De Ontem Inativo', deOntem)
     const naoRetirados = [
+      inativoComCartao,
       await inscrever('De Ontem', deOntem),
       await inscrever('De Ontem Reservada', { ...deOntem, preferencia_contato: 'nenhum' }),
     ]
@@ -70,6 +72,12 @@ test.describe('com aniversariantes', () => {
       p_ano: anoOntem,
     })
     if (antigos.error) throw antigos.error
+    const inativado = await pastoral.rpc('mudar_situacao_dizimista', {
+      p_id: inativoComCartao.id,
+      p_ativo: false,
+      p_motivo: 'Teste',
+    })
+    if (inativado.error) throw inativado.error
     const mesSeguinte = Number(MES_SEGUINTE.slice(5, 7))
     await inscrever('Do Mês Seguinte', { nascimento_dia: 10, nascimento_mes: mesSeguinte })
 
@@ -159,6 +167,7 @@ test.describe('com aniversariantes', () => {
       await expect(linha('De Ontem Reservada')).toContainText('Prefere não receber contato')
       await expect(linha('De Ontem Reservada')).not.toContainText('90000')
       await expect(linha('De Ontem Sem Assinar')).toHaveCount(0)
+      await expect(linha('De Ontem Inativo')).toHaveCount(0)
       // Assinado, mas o aniversário é hoje.
       await expect(linha('Adulto')).toHaveCount(0)
       // R09: entregar é só na mesa.
@@ -166,6 +175,19 @@ test.describe('com aniversariantes', () => {
       await page.context().close()
     }
     await Promise.all((['pastoral_dizimo', 'secretaria', 'paroco', 'admin'] as const).map(conferir))
+  })
+
+  test('DIZ-001-R01, R06 e R10: Tesouraria e Conselho abrem o módulo sem aniversário nem cartão', async ({
+    browser,
+  }) => {
+    for (const papel of ['tesouraria', 'conselho_economico'] as const) {
+      const page = await entrar(browser, CONTA_DO_PAPEL[papel])
+      expect((await page.goto('/dizimo'))?.status(), papel).toBe(200)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Aniversários' })).toHaveCount(0)
+      await expect(page.getByText(/cartões/i)).toHaveCount(0)
+      await page.context().close()
+    }
   })
 
   test('DIZ-001-R04 e R05: a Pastoral filtra a lista do mês', async ({ browser }) => {
@@ -303,17 +325,4 @@ test('DIZ-001-R04: quem não lê o cadastro recebe "não encontrado" na lista do
   await Promise.all(
     (['tesouraria', 'conselho_economico', 'cantina', 'acao_social'] as const).map(recusar),
   )
-})
-
-test('DIZ-001-R01, R06 e R10: Tesouraria e Conselho abrem o módulo sem aniversário nem cartão', async ({
-  browser,
-}) => {
-  for (const papel of ['tesouraria', 'conselho_economico'] as const) {
-    const page = await entrar(browser, CONTA_DO_PAPEL[papel])
-    expect((await page.goto('/dizimo'))?.status(), papel).toBe(200)
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Aniversários' })).toHaveCount(0)
-    await expect(page.getByText(/cartões/i)).toHaveCount(0)
-    await page.context().close()
-  }
 })

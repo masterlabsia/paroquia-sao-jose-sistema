@@ -102,7 +102,10 @@ export const fraseDaEntrega = (aniversario: Aniversario | null, ano: number): st
 export const mesesDosNaoRetirados = (hoje: DataIso): number[] =>
   [somarMeses(competenciaDe(hoje), -1), hoje].map(mesDe)
 
-/** Assinados, com o dia já passado e ainda no prazo do painel (DIZ-001-R10). */
+/**
+ * Assinados, com o dia já passado e ainda no prazo do painel (DIZ-001-R10). A
+ * lista do mês decide "não retirado" no banco, sem prazo: `aniversariantes_do_mes`.
+ */
 export function naoRetirados<
   T extends { aniversario: Aniversario; cartoes: readonly CartaoDoAno[] },
 >(pessoas: readonly T[], hoje: DataIso): T[] {
