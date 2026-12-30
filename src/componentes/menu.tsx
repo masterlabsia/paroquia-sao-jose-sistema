@@ -47,6 +47,7 @@ export function Menu(props: MenuProps) {
   return (
     <>
       <div
+        data-recolhido={recolhido || undefined}
         className={cn(
           'coluna-menu sticky top-0 z-10 h-dvh shrink-0 py-3 pl-3 max-md:hidden print:hidden',
           recolhido ? 'w-[84px]' : 'w-[272px]',

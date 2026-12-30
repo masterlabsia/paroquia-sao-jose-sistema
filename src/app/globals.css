@@ -248,6 +248,27 @@
       radial-gradient(circle at 250px 620px, var(--color-forma-2) 0 150px, transparent 250px);
   }
 
+  /* No escuro as formas são brilhos menores, que cabem inteiros na coluna. Com o
+     menu recolhido encolhem junto. */
+  .dark .coluna-menu::before {
+    --brilho: 1;
+    mask-image: none;
+    background-image:
+      radial-gradient(
+        circle at calc(40px * var(--brilho)) 110px,
+        var(--color-forma-1) 0 calc(110px * var(--brilho)),
+        transparent calc(200px * var(--brilho))
+      ),
+      radial-gradient(
+        circle at calc(120px * var(--brilho)) 640px,
+        var(--color-forma-2) 0 calc(70px * var(--brilho)),
+        transparent calc(145px * var(--brilho))
+      );
+  }
+  .dark .coluna-menu[data-recolhido]::before {
+    --brilho: 0.35;
+  }
+
   .vidro {
     border: 1px solid var(--color-vidro-borda);
     border-radius: var(--radius-menu);
@@ -274,6 +295,9 @@
   }
 
   @media (prefers-reduced-transparency: reduce) {
+    .coluna-menu::before {
+      display: none;
+    }
     .vidro {
       background-color: var(--color-superficie);
       backdrop-filter: none;
