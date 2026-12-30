@@ -6,7 +6,7 @@ export interface RegistroHistorico {
   acao: string
   entidade: string
   campos: string[]
-  /** De quem é a aprovação, ou quem foi indicado e por quê. */
+  /** De quem é a aprovação, quem foi indicado e por quê, ou que correção se pediu. */
   detalhe?: string | null
 }
 
@@ -43,6 +43,12 @@ const ROTULOS: Record<string, string> = {
 }
 
 export const ORIGEM_IMPORTACAO = 'script:importa-dizimistas'
+
+const PASSOS_DA_CORRECAO: Record<string, string> = {
+  pediu: 'Pediu',
+  aprovou: 'Aprovou',
+  recusou: 'Recusou',
+}
 
 const PASSOS_DO_CARTAO: Record<string, string> = {
   assinou: 'Marcou o cartão de aniversário como assinado',
@@ -81,6 +87,10 @@ function aprovacoesQueCairam(linhas: readonly RegistroHistorico[]): string {
 function descrever(linhas: readonly RegistroHistorico[]): string {
   const cartao = linhas.find((l) => l.entidade === 'cartao_aniversario')
   if (cartao) return PASSOS_DO_CARTAO[cartao.acao] ?? 'Mudou o cartão de aniversário'
+
+  // Aprovar também estorna e registra, no mesmo ato: a decisão é que conta.
+  const correcao = linhas.find((l) => l.entidade === 'correcao_pedida')
+  if (correcao) return `${PASSOS_DA_CORRECAO[correcao.acao]} ${correcao.detalhe}`
 
   const contribuicoes = linhas.filter((l) => l.entidade === 'contribuicao')
   if (contribuicoes.length > 0) {

@@ -184,6 +184,82 @@ export type Database = {
           },
         ]
       }
+      correcao_pedida: {
+        Row: {
+          aprovada: boolean | null
+          competencia: string | null
+          contribuicao_id: string
+          decidido_em: string | null
+          decidido_por: string | null
+          dizimista_id: string | null
+          envio_id: string | null
+          forma: Database['public']['Enums']['forma_contribuicao'] | null
+          id: string
+          lote_id: string
+          motivo: string
+          motivo_recusa: string | null
+          pedido_em: string
+          pedido_por: string
+          valor: number | null
+        }
+        Insert: {
+          aprovada?: boolean | null
+          competencia?: string | null
+          contribuicao_id: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          dizimista_id?: string | null
+          envio_id?: string | null
+          forma?: Database['public']['Enums']['forma_contribuicao'] | null
+          id?: string
+          lote_id: string
+          motivo: string
+          motivo_recusa?: string | null
+          pedido_em?: string
+          pedido_por: string
+          valor?: number | null
+        }
+        Update: {
+          aprovada?: boolean | null
+          competencia?: string | null
+          contribuicao_id?: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          dizimista_id?: string | null
+          envio_id?: string | null
+          forma?: Database['public']['Enums']['forma_contribuicao'] | null
+          id?: string
+          lote_id?: string
+          motivo?: string
+          motivo_recusa?: string | null
+          pedido_em?: string
+          pedido_por?: string
+          valor?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'correcao_pedida_contribuicao_id_fkey'
+            columns: ['contribuicao_id']
+            isOneToOne: false
+            referencedRelation: 'contribuicao'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'correcao_pedida_dizimista_id_fkey'
+            columns: ['dizimista_id']
+            isOneToOne: false
+            referencedRelation: 'dizimista'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'correcao_pedida_lote_id_fkey'
+            columns: ['lote_id']
+            isOneToOne: false
+            referencedRelation: 'lote_lancamento'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       dizimista: {
         Row: {
           atualizado_em: string | null
@@ -725,6 +801,10 @@ export type Database = {
         }
         Returns: string
       }
+      decidir_correcao: {
+        Args: { p_aprova: boolean; p_motivo?: string; p_pedido: string }
+        Returns: undefined
+      }
       desfazer_cartao: {
         Args: { p_ano: number; p_dizimista: string; p_situacao: string }
         Returns: undefined
@@ -838,6 +918,18 @@ export type Database = {
           p_lote: string
         }
         Returns: undefined
+      }
+      pedir_correcao: {
+        Args: {
+          p_competencia?: string
+          p_contribuicao: string
+          p_dizimista?: string
+          p_envio?: string
+          p_forma?: Database['public']['Enums']['forma_contribuicao']
+          p_motivo: string
+          p_valor?: number
+        }
+        Returns: string
       }
       pode_recibo: {
         Args: {

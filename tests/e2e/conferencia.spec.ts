@@ -191,3 +191,65 @@ test('DIZ-004-R05 e R06: o Pároco passa o fechamento, e quem recebe indica quem
     await expect(paroco.getByText(ato, { exact: true })).toBeVisible()
   }
 })
+
+test('DIZ-004-R10: em lote fechado, a correção espera outra pessoa', async ({ browser }) => {
+  prefixo = `${PREFIXO} Correção`
+  const nome = `${prefixo} Joaquim ${Date.now()}`
+  await inscrever(nome)
+  const [rosa, joao] = await Promise.all([
+    entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
+    entrar(browser, CONTA_PASTORAL_2),
+  ])
+  const lote = await abrirLote(rosa, '2002-05-12', '9h')
+  lotes.push(lote)
+  await registrar(rosa, nome, '60')
+  await rosa.getByRole('button', { name: 'Fechar lote' }).click()
+  await rosa.getByLabel('Dinheiro contado').fill('60')
+  await rosa.getByRole('dialog').getByRole('button', { name: 'Fechar lote' }).click()
+  await expect(rosa.getByText('Fechado', { exact: true })).toBeVisible()
+
+  const totais = (page: Page) => page.getByRole('region', { name: 'Totais do lote' })
+  const pedir = async () => {
+    await joao.getByRole('button', { name: /^Corrigir/ }).click()
+    await joao.getByLabel('Valor').fill('50')
+    await joao.getByLabel('Motivo').fill('valor digitado errado')
+    await joao.getByRole('button', { name: 'Enviar pedido' }).click()
+    await expect(
+      joao.getByRole('heading', { name: '1 correção esperando aprovação' }),
+    ).toBeVisible()
+  }
+  await joao.goto(`/dizimo/lotes/${lote}`)
+  await pedir()
+  await expect(totais(joao)).toContainText('60,00')
+  await expect(joao.getByRole('button', { name: /^(Corrigir|Estornar)/ })).toHaveCount(0)
+  await expect(joao.getByRole('button', { name: 'Aprovar pedido' })).toHaveCount(0)
+
+  await rosa.reload()
+  await expect(rosa.getByText(/^Passa a ser: .*R\$\s50,00/)).toBeVisible()
+  await rosa.getByRole('button', { name: 'Recusar' }).click()
+  // Abrir o campo não envia nada.
+  await rosa.waitForTimeout(1000)
+  await expect(rosa.getByText(/^Escreva o motivo/)).toHaveCount(0)
+  await rosa.getByRole('button', { name: 'Recusar pedido' }).click()
+  await expect(rosa.getByText(/^Escreva o motivo/)).toBeVisible()
+  await rosa.getByLabel('Motivo da recusa').fill('o valor registrado está certo')
+  await rosa.getByRole('button', { name: 'Recusar pedido' }).click()
+  await expect(rosa.getByRole('heading', { name: /esperando aprovação/ })).toHaveCount(0)
+  await expect(totais(rosa)).toContainText('60,00')
+
+  await expect(joao.getByRole('button', { name: /^Corrigir/ })).toBeVisible({ timeout: 10_000 })
+  await pedir()
+  await rosa.reload()
+  await rosa.getByRole('button', { name: 'Aprovar pedido' }).click()
+  await expect(totais(rosa)).toContainText('50,00')
+  await expect(rosa.getByText('Fechado', { exact: true })).toBeVisible()
+  await expect(totais(joao)).toContainText('50,00', { timeout: 10_000 })
+
+  await rosa.getByRole('button', { name: 'Ver histórico do lote' }).click()
+  for (const ato of [
+    'Aprovou a correção pedida por João Siqueira: valor digitado errado',
+    'Recusou a correção pedida por João Siqueira: o valor registrado está certo',
+  ]) {
+    await expect(rosa.getByText(ato, { exact: true })).toBeVisible()
+  }
+})

@@ -107,7 +107,7 @@ export function FecharLote({
             <DialogDescription>
               {pedindo
                 ? 'Quem trabalhou no lote confere os registros e o dinheiro contado. Se algo mudar depois, todos conferem de novo.'
-                : 'Depois de fechado, o lote não reabre e não recebe contribuição nova. Um erro ainda pode ser corrigido.'}
+                : 'Depois de fechado, o lote não reabre e não recebe contribuição nova. Corrigir um erro passa a pedir a aprovação de outra pessoa.'}
             </DialogDescription>
           </DialogHeader>
 

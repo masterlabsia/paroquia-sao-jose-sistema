@@ -23,6 +23,8 @@ export const LEEM_LOTES = [
 export const OPERAM_LOTES = ['pastoral_dizimo', 'secretaria'] as const
 // DIZ-004-R05 e R06: o Pároco e a Administração indicam e podem ser indicados.
 export const CONFEREM_LOTES = ['paroco', 'admin', ...OPERAM_LOTES] as const
+// DIZ-004-R10. A Secretaria pede, mas não decide.
+export const DECIDEM_CORRECAO = ['pastoral_dizimo', 'paroco', 'admin'] as const
 export const PASSAM_FECHAMENTO = ['paroco', 'admin'] as const
 
 export const escreveCadastro = (papeis: readonly PapelSistema[]) =>

@@ -18,6 +18,8 @@ export interface RegistrosDoLoteProps {
   lote: Lote
   registros: Registro[]
   opera: boolean
+  /** Contribuições com pedido de correção em espera. */
+  emEspera: ReadonlySet<string>
   aoMexer: (registro: Registro, modo: Correcao) => void
   aoPedirRecibo: (registro: Registro) => void
 }
@@ -28,6 +30,7 @@ export function RegistrosDoLote({
   lote,
   registros,
   opera,
+  emEspera,
   aoMexer,
   aoPedirRecibo,
 }: RegistrosDoLoteProps) {
@@ -81,6 +84,9 @@ export function RegistrosDoLote({
                 <span className="block text-micro text-tinta-fraca">
                   {r.corrige ? 'Corrigido' : 'Registrado'} por {r.quem} em {dataHora(r.em)}
                 </span>
+                {emEspera.has(r.id) ? (
+                  <span className="block text-micro text-ambar">Correção esperando aprovação</span>
+                ) : null}
                 {r.estornadoEm ? (
                   <span className="block text-micro text-tinta-fraca">
                     Estornado por {r.estornadoPor} em {dataHora(r.estornadoEm)}: {r.motivoEstorno}
@@ -102,22 +108,26 @@ export function RegistrosDoLote({
                       >
                         Recibo
                       </Botao>
-                      <Botao
-                        variante="discreto"
-                        className="px-3"
-                        aria-label={`Corrigir a contribuição de ${r.dizimista.nome}`}
-                        onClick={() => aoMexer(r, 'corrigir')}
-                      >
-                        Corrigir
-                      </Botao>
-                      <Botao
-                        variante="discreto"
-                        className="px-3"
-                        aria-label={`Estornar a contribuição de ${r.dizimista.nome}`}
-                        onClick={() => aoMexer(r, 'estornar')}
-                      >
-                        Estornar
-                      </Botao>
+                      {emEspera.has(r.id) ? null : (
+                        <>
+                          <Botao
+                            variante="discreto"
+                            className="px-3"
+                            aria-label={`Corrigir a contribuição de ${r.dizimista.nome}`}
+                            onClick={() => aoMexer(r, 'corrigir')}
+                          >
+                            Corrigir
+                          </Botao>
+                          <Botao
+                            variante="discreto"
+                            className="px-3"
+                            aria-label={`Estornar a contribuição de ${r.dizimista.nome}`}
+                            onClick={() => aoMexer(r, 'estornar')}
+                          >
+                            Estornar
+                          </Botao>
+                        </>
+                      )}
                     </span>
                   )}
                 </td>
