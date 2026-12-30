@@ -39,7 +39,13 @@ import {
   type ContribuicaoDaPessoa,
 } from './recibo'
 import { resumirHistorico, type RegistroHistorico } from './historico'
-import { faltaAprovar, faseDoFechamento } from './conferencia'
+import {
+  faltaAprovar,
+  faseDoFechamento,
+  fraseDeQuemFecha,
+  paraConferir,
+  paraFechar,
+} from './conferencia'
 import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
 
 describe('competência', () => {
@@ -551,8 +557,9 @@ describe('recibos', () => {
 })
 
 describe('DIZ-004: a conferência na mesa', () => {
-  const joao = { quem: 'João', em: null, eu: false }
-  const ana = { quem: 'Ana', em: null, eu: false }
+  const base = { em: null, eu: false, noLugarDe: [] }
+  const joao = { ...base, id: 'j', quem: 'João' }
+  const ana = { ...base, id: 'a', quem: 'Ana' }
   const aprovada = { em: '2027-01-03T14:40:00Z' }
 
   it.each([
@@ -571,6 +578,26 @@ describe('DIZ-004: a conferência na mesa', () => {
     expect(faseDoFechamento({ lote: { emConferencia }, aprovacoes })).toBe(fase),
   )
 
+  it('R05 e R06: quem pode ser indicado', () => {
+    const pessoas = [
+      { id: 'r', nome: 'Rosa', fecha: true },
+      { id: 'j', nome: 'João', fecha: true },
+      { id: 'p', nome: 'Padre', fecha: false },
+    ]
+    const nomes = (lista: readonly { nome: string }[]) => lista.map((p) => p.nome)
+    expect(nomes(paraConferir(pessoas, 'r', 'j'))).toEqual(['Padre'])
+    expect(nomes(paraFechar(pessoas, 'r'))).toEqual(['João'])
+  })
+
+  it('R01 e R06: quem fecha', () => {
+    expect(fraseDeQuemFecha('Rosa', { id: 'r', nome: 'Rosa', indicadoPor: null })).toBe(
+      'Aberto por Rosa. Só quem abriu fecha este lote.',
+    )
+    expect(fraseDeQuemFecha('Rosa', { id: 'j', nome: 'João', indicadoPor: 'Padre' })).toBe(
+      'Aberto por Rosa. Quem fecha é João, por indicação de Padre.',
+    )
+  })
+
   const linha = (dados: Partial<RegistroHistorico>): RegistroHistorico => ({
     ocorridoEm: '2027-01-03T11:40:00Z',
     quem: 'Ana',
@@ -586,6 +613,10 @@ describe('DIZ-004: a conferência na mesa', () => {
       'Pediu a conferência',
     ],
     [[linha({ entidade: 'lote_aprovacao', acao: 'insert' })], 'Conferiu e aprovou'],
+    [
+      [linha({ entidade: 'lote_indicacao', acao: 'insert', detalhe: 'João para fechar: viajou' })],
+      'Indicou João para fechar: viajou',
+    ],
     [
       [linha({ entidade: 'contribuicao', acao: 'insert' }), linha({ campos: ['versao'] }), caiu],
       'Registrou uma contribuição. Caiu a aprovação de João',

@@ -1,10 +1,12 @@
+import { juntar } from './conferencia'
+
 export interface RegistroHistorico {
   ocorridoEm: string
   quem: string
   acao: string
   entidade: string
   campos: string[]
-  /** De quem é a aprovação da linha. */
+  /** De quem é a aprovação, ou quem foi indicado e por quê. */
   detalhe?: string | null
 }
 
@@ -72,7 +74,7 @@ function aprovacoesQueCairam(linhas: readonly RegistroHistorico[]): string {
     .filter((l) => l.entidade === 'lote_aprovacao' && l.acao === 'update')
     .map((l) => l.detalhe ?? 'Sem nome')
   if (nomes.length === 0) return ''
-  const quem = new Intl.ListFormat('pt-BR').format(nomes)
+  const quem = juntar(nomes)
   return nomes.length === 1 ? `. Caiu a aprovação de ${quem}` : `. Caíram as aprovações de ${quem}`
 }
 
@@ -92,6 +94,9 @@ function descrever(linhas: readonly RegistroHistorico[]): string {
   if (linhas.some((l) => l.entidade === 'lote_aprovacao' && l.acao === 'insert')) {
     return 'Conferiu e aprovou'
   }
+  const indicacoes = linhas.filter((l) => l.entidade === 'lote_indicacao')
+  if (indicacoes.length > 0) return `Indicou ${indicacoes.map((l) => l.detalhe).join('; ')}`
+
   const lote = linhas.find((l) => l.entidade === 'lote_lancamento')
   if (lote?.acao === 'insert') return 'Abriu o lote'
   if (lote?.campos.includes('status')) return 'Fechou o lote'

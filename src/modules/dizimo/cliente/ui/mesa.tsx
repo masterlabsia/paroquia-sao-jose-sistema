@@ -11,7 +11,13 @@ import { CABECALHO_AUTOMATICO } from '@/lib/auth/inatividade'
 
 import type { ItemDizimista } from '../../dominio/cadastro'
 import { competenciaDe } from '../../dominio/competencia'
-import { faseDoFechamento, type PedidoAprovacao } from '../../dominio/conferencia'
+import {
+  faseDoFechamento,
+  fraseDeQuemFecha,
+  type Indicavel,
+  type PedidoAprovacao,
+  type PedidoIndicacao,
+} from '../../dominio/conferencia'
 import type { EventoHistorico } from '../../dominio/historico'
 import {
   corrigidoDepoisDeFechar,
@@ -35,6 +41,7 @@ import { CorrigirRegistro, type Correcao } from './corrigir-registro'
 import { CartaoPix } from './dados-pix'
 import { FecharLote } from './fechar-lote'
 import { HistoricoDoLote } from './historico-do-lote'
+import { IndicarPessoa } from './indicar-pessoa'
 import { MudarHorario } from './mudar-horario'
 import { RecibosDoLote, type RecibosDoLoteProps } from './recibos-do-lote'
 import { RegistrarContribuicao } from './registrar-contribuicao'
@@ -45,6 +52,9 @@ import { useRecibo } from './use-recibo'
 export interface MesaProps {
   inicial: EstadoDoLote
   opera: boolean
+  /** Pároco e administração passam o fechamento a outra pessoa. */
+  passa: boolean
+  indicaveis: Indicavel[]
   hoje: string
   pix: DadosPix
   escolhido: ItemDizimista | null
@@ -56,6 +66,7 @@ export interface MesaProps {
     estornar: (id: string, motivo: string) => Promise<ResultadoMesa>
     corrigir: (pedido: PedidoCorrecao) => Promise<ResultadoMesa>
     pedirConferencia: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
+    indicar: (pedido: PedidoIndicacao) => Promise<ResultadoMesa>
     aprovar: (pedido: PedidoAprovacao) => Promise<ResultadoMesa>
     fechar: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
     mudarHorario: (lote: string, horario: string) => Promise<ResultadoMesa>
@@ -131,6 +142,8 @@ function useEstadoDoLote(inicial: EstadoDoLote) {
 export function Mesa({
   inicial,
   opera,
+  passa,
+  indicaveis,
   hoje,
   pix,
   escolhido,
@@ -143,10 +156,13 @@ export function Mesa({
     recibo.emitir(() => acoes.emitirRecibo({ modelo: 'devolucao', envio, cupom }))
   const { estado, semConexao, atualizar } = useEstadoDoLote(inicial)
   const [mexendo, setMexendo] = useState<{ registro: Registro; modo: Correcao } | null>(null)
-  const [aberta, setAberta] = useState<'pedir' | 'fechar' | 'horario' | null>(null)
-  const { lote, registros, fecha } = estado
+  const [aberta, setAberta] = useState<
+    'pedir' | 'fechar' | 'horario' | 'conferente' | 'passagem' | null
+  >(null)
+  const { lote, registros, fecha, quemFecha } = estado
   const fase = faseDoFechamento(estado)
-  const registra = opera && lote.situacao === 'aberto'
+  const aberto = lote.situacao === 'aberto'
+  const registra = opera && aberto
 
   // O dizimista recém-inscrito vem no endereço. Recarregar não o escolhe de novo.
   useEffect(() => {
@@ -164,11 +180,16 @@ export function Mesa({
           </span>
         }
         acao={
-          registra ? (
+          registra || (passa && aberto) ? (
             <div className="flex flex-wrap gap-3">
-              {lote.origem === 'missa' ? (
+              {registra && lote.origem === 'missa' ? (
                 <Botao variante="discreto" onClick={() => setAberta('horario')}>
                   Mudar horário
+                </Botao>
+              ) : null}
+              {passa ? (
+                <Botao variante="discreto" onClick={() => setAberta('passagem')}>
+                  Passar o fechamento
                 </Botao>
               ) : null}
               {fecha && (fase === 'pedir' || lote.emConferencia) ? (
@@ -189,10 +210,8 @@ export function Mesa({
         }
       />
 
-      {lote.situacao === 'aberto' && !fecha ? (
-        <p className="text-apoio text-tinta-fraca">
-          Aberto por {lote.abertoPor}. Só quem abriu fecha este lote.
-        </p>
+      {aberto && (!fecha || quemFecha.indicadoPor) ? (
+        <p className="text-apoio text-tinta-fraca">{fraseDeQuemFecha(lote.abertoPor, quemFecha)}</p>
       ) : null}
       {semConexao ? (
         <Aviso tom="atencao" role="status">
@@ -208,7 +227,12 @@ export function Mesa({
       ) : null}
 
       {lote.emConferencia ? (
-        <Conferencia estado={estado} aoAprovar={acoes.aprovar} aoConcluir={atualizar} />
+        <Conferencia
+          estado={estado}
+          aoAprovar={acoes.aprovar}
+          aoIndicar={fecha || passa ? () => setAberta('conferente') : undefined}
+          aoConcluir={atualizar}
+        />
       ) : null}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
@@ -237,7 +261,7 @@ export function Mesa({
           <HistoricoDoLote id={lote.id} aoVer={acoes.verHistorico} />
         </div>
         <div className="flex flex-col gap-6">
-          <TotaisDoLote lote={lote} registros={registros} />
+          <TotaisDoLote lote={lote} registros={registros} indicadoPor={quemFecha.indicadoPor} />
           <RecibosDoLote lote={lote} {...recibos} aoEmitir={acoes.emitirRecibo} />
           {registra ? <CartaoPix {...pix} /> : null}
         </div>
@@ -264,6 +288,16 @@ export function Mesa({
           aoCancelar={() => setAberta(null)}
           modo={aberta}
           aoEnviar={aberta === 'pedir' ? acoes.pedirConferencia : acoes.fechar}
+          aoConcluir={atualizar}
+        />
+      ) : null}
+      {(aberta === 'conferente' || aberta === 'passagem') && aberto ? (
+        <IndicarPessoa
+          para={aberta === 'passagem' ? 'fechar' : 'conferir'}
+          estado={estado}
+          indicaveis={indicaveis}
+          aoFechar={() => setAberta(null)}
+          aoIndicar={acoes.indicar}
           aoConcluir={atualizar}
         />
       ) : null}

@@ -129,3 +129,65 @@ test('DIZ-004-R02 a R04, R07 e R09: pedir, aprovar, mudar, aprovar de novo e fec
     await expect(rosa.getByText(ato, { exact: true })).toHaveCount(vezes)
   }
 })
+
+test('DIZ-004-R05 e R06: o Pároco passa o fechamento, e quem recebe indica quem confere', async ({
+  browser,
+}) => {
+  prefixo = `${PREFIXO} Indicação`
+  const nome = `${prefixo} Joaquim ${Date.now()}`
+  await inscrever(nome)
+  const [rosa, joao, paroco] = await Promise.all([
+    entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
+    entrar(browser, CONTA_PASTORAL_2),
+    entrar(browser, CONTA_DO_PAPEL.paroco),
+  ])
+  const lote = await abrirLote(rosa, DOMINGO, '18h')
+  lotes.push(lote)
+  await registrar(rosa, nome, '100')
+
+  await joao.goto(`/dizimo/lotes/${lote}`)
+  await expect(joao.getByRole('button', { name: 'Passar o fechamento' })).toHaveCount(0)
+  await paroco.goto(`/dizimo/lotes/${lote}`)
+  await paroco.getByRole('button', { name: 'Passar o fechamento' }).click()
+  await paroco.getByLabel('Quem vai fechar').selectOption('João Siqueira')
+  await paroco.getByRole('button', { name: 'Indicar', exact: true }).click()
+  await expect(paroco.getByText(/^Escreva o motivo/)).toBeVisible()
+  await paroco.getByLabel('Motivo').fill('perdeu o acesso ao sistema')
+  await paroco.getByRole('button', { name: 'Indicar', exact: true }).click()
+
+  const frase =
+    'Aberto por Rita Camargo. Quem fecha é João Siqueira, por indicação de Padre Antônio Ribeiro.'
+  for (const page of [paroco, joao, rosa]) {
+    await expect(page.getByText(frase)).toBeVisible({ timeout: 10_000 })
+  }
+  await expect(rosa.getByRole('button', { name: 'Fechar lote' })).toHaveCount(0)
+
+  await joao.getByRole('button', { name: 'Pedir conferência' }).click()
+  await joao.getByLabel('Dinheiro contado').fill('100')
+  await joao.getByRole('dialog').getByRole('button', { name: 'Pedir conferência' }).click()
+  await expect(joao.getByText('Falta a aprovação de Rita Camargo.')).toBeVisible()
+
+  await joao.getByRole('button', { name: 'Indicar outra pessoa' }).click()
+  const quem = joao.getByLabel('Quem vai conferir')
+  await expect(quem.getByRole('option', { name: 'João Siqueira' })).toHaveCount(0)
+  await quem.selectOption('Padre Antônio Ribeiro')
+  await joao.getByLabel('Motivo').fill('perdeu o acesso ao sistema')
+  await joao.getByRole('button', { name: 'Indicar', exact: true }).click()
+  await expect(joao.getByText('Falta a aprovação de Padre Antônio Ribeiro.')).toBeVisible()
+
+  await paroco.getByRole('button', { name: 'Conferi e aprovo' }).click({ timeout: 10_000 })
+  await expect(paroco.getByText(/^Aprovado por Padre Antônio Ribeiro/)).toBeVisible()
+  await joao.getByRole('button', { name: 'Fechar lote' }).click()
+  await joao.getByRole('dialog').getByRole('button', { name: 'Fechar lote' }).click()
+  await expect(
+    joao.getByText(/^Fechado por João Siqueira em .*, por indicação de Padre Antônio Ribeiro$/),
+  ).toBeVisible()
+
+  await paroco.getByRole('button', { name: 'Ver histórico do lote' }).click()
+  for (const ato of [
+    'Indicou João Siqueira para fechar: perdeu o acesso ao sistema',
+    'Indicou Padre Antônio Ribeiro para conferir no lugar de Rita Camargo: perdeu o acesso ao sistema',
+  ]) {
+    await expect(paroco.getByText(ato, { exact: true })).toBeVisible()
+  }
+})

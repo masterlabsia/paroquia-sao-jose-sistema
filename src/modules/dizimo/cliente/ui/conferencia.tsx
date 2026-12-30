@@ -7,12 +7,14 @@ import { Botao } from '@/componentes/botao'
 import { Cartao } from '@/componentes/cartao'
 import { hojeNaParoquia, horaNaParoquia, dataHora } from '@/lib/hoje'
 
-import { faltaAprovar, type PedidoAprovacao } from '../../dominio/conferencia'
+import { faltaAprovar, juntar, type PedidoAprovacao } from '../../dominio/conferencia'
 import { horaCurta, type EstadoDoLote, type ResultadoMesa } from '../../dominio/mesa'
 
 export interface ConferenciaProps {
   estado: EstadoDoLote
   aoAprovar: (pedido: PedidoAprovacao) => Promise<ResultadoMesa>
+  /** Só para quem pode indicar outra pessoa. */
+  aoIndicar?: () => void
   aoConcluir: () => Promise<void>
 }
 
@@ -24,8 +26,8 @@ function quando(em: string) {
 }
 
 /** Quem já aprovou, quem falta e, para quem falta, o botão (DIZ-004-R02 e R03). */
-export function Conferencia({ estado, aoAprovar, aoConcluir }: ConferenciaProps) {
-  const { lote, aprovacoes, mudou, fecha } = estado
+export function Conferencia({ estado, aoAprovar, aoIndicar, aoConcluir }: ConferenciaProps) {
+  const { lote, aprovacoes, mudou, fecha, quemFecha } = estado
   const [erro, setErro] = useState<string>()
   const [pendente, iniciar] = useTransition()
   const falta = faltaAprovar(aprovacoes)
@@ -43,7 +45,7 @@ export function Conferencia({ estado, aoAprovar, aoConcluir }: ConferenciaProps)
       <div className="text-corpo text-tinta">
         {aprovacoes.map((a) =>
           a.em ? (
-            <p key={a.quem}>
+            <p key={a.id}>
               Aprovado por {a.quem} {quando(a.em)}
             </p>
           ) : null,
@@ -51,12 +53,19 @@ export function Conferencia({ estado, aoAprovar, aoConcluir }: ConferenciaProps)
         <p className="font-medium">
           {falta ?? (fecha ? 'Todos aprovaram. Já dá para fechar.' : 'Todos aprovaram.')}
         </p>
+        {aprovacoes
+          .filter((a) => a.noLugarDe.length > 0)
+          .map((a) => (
+            <p key={a.id} className="text-apoio text-tinta-fraca">
+              {a.quem} confere no lugar de {juntar(a.noLugarDe)}.
+            </p>
+          ))}
       </div>
       {minha ? (
         <>
           <p className="text-apoio text-tinta-fraca">
             Confira nesta tela as contribuições, os totais e o dinheiro contado. Se achar um erro,
-            não aprove: corrija o registro ou fale com {lote.abertoPor}.
+            não aprove: corrija o registro ou fale com {quemFecha.nome}.
           </p>
           <Botao
             variante="secundario"
@@ -76,6 +85,11 @@ export function Conferencia({ estado, aoAprovar, aoConcluir }: ConferenciaProps)
             {pendente ? 'Salvando…' : 'Conferi e aprovo'}
           </Botao>
         </>
+      ) : null}
+      {falta && aoIndicar ? (
+        <Botao variante="discreto" onClick={aoIndicar}>
+          Indicar outra pessoa
+        </Botao>
       ) : null}
       {erro ? (
         <Aviso tom="erro" role="alert">

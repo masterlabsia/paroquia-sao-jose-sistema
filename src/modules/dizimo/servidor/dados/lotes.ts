@@ -2,6 +2,7 @@ import 'server-only'
 
 import { criarClienteServidor } from '@/lib/supabase/server'
 
+import type { Indicavel } from '../../dominio/conferencia'
 import type { DataIso } from '../../dominio/data'
 import type { Forma } from '../../dominio/lote'
 import type { DadosPix, EstadoDoLote, Registro, ResumoLote } from '../../dominio/mesa'
@@ -74,9 +75,18 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
   // velhos com a versão nova, e alguém aprovaria o que não viu. Nesta ordem, uma
   // mudança no meio deixa a versão velha, e o banco recusa a aprovação.
   const consulta = await supabase.from('lote_lancamento').select().eq('id', id).maybeSingle()
-  const [equipe, aprovam, cairam, linhas] = await Promise.all([
+  const [equipe, aprovam, conferentes, passagem, cairam, linhas] = await Promise.all([
     supabase.rpc('nomes_da_equipe'),
     supabase.rpc('quem_aprova_o_lote', { p_lote: id }),
+    supabase.rpc('conferentes_do_lote', { p_lote: id }),
+    supabase
+      .from('lote_indicacao')
+      .select('indicado, indicado_por')
+      .eq('lote_id', id)
+      .is('no_lugar_de', null)
+      .order('indicado_em', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
     supabase
       .from('lote_aprovacao')
       .select('id')
@@ -85,7 +95,13 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
       .limit(1),
     buscarContribuicoes(id),
   ])
-  const erro = consulta.error ?? equipe.error ?? aprovam.error ?? cairam.error
+  const erro =
+    consulta.error ??
+    equipe.error ??
+    aprovam.error ??
+    conferentes.error ??
+    passagem.error ??
+    cairam.error
   if (erro) throw new Error(`Não foi possível abrir o lote: ${erro.message}`)
   const l = consulta.data
   if (!l) return null
@@ -95,10 +111,28 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
   const nomes = new Map(equipe.data!.map((p) => [p.id, p.nome]))
   const nomeDe = (conta: string) => nomes.get(conta) ?? 'Sem nome'
 
+  const quemFecha = passagem.data?.indicado ?? l.aberto_por
+
   return {
-    fecha: l.aberto_por === eu,
+    abriu: l.aberto_por === eu,
+    fecha: quemFecha === eu,
+    quemFecha: {
+      id: quemFecha,
+      nome: nomeDe(quemFecha),
+      // Devolvido a quem abriu: volta a ser como se nunca tivesse passado.
+      indicadoPor:
+        passagem.data && quemFecha !== l.aberto_por ? nomeDe(passagem.data.indicado_por) : null,
+    },
     aprovacoes: aprovam
-      .data!.map((a) => ({ quem: nomeDe(a.pessoa), em: a.aprovado_em, eu: a.pessoa === eu }))
+      .data!.map((a) => ({
+        id: a.pessoa,
+        quem: nomeDe(a.pessoa),
+        noLugarDe: conferentes
+          .data!.filter((c) => c.confere === a.pessoa && c.trabalhou !== a.pessoa)
+          .map((c) => nomeDe(c.trabalhou)),
+        em: a.aprovado_em,
+        eu: a.pessoa === eu,
+      }))
       .sort((a, b) => a.quem.localeCompare(b.quem, 'pt-BR')),
     mudou: cairam.data!.length > 0 || mudouDesde(l.conferencia_pedida_em, linhas),
     lote: {
@@ -143,6 +177,13 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
       }
     }),
   }
+}
+
+export async function buscarIndicaveis(): Promise<Indicavel[]> {
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase.rpc('quem_pode_ser_indicado')
+  if (error) throw new Error(`Não foi possível carregar quem pode ser indicado: ${error.message}`)
+  return data.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 }
 
 const mudouDesde = (

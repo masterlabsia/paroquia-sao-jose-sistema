@@ -10,7 +10,7 @@ import { criarClienteServidor } from '@/lib/supabase/server'
 import { ehUuid } from '@/lib/uuid'
 
 import { somarMeses } from '../../dominio/competencia'
-import type { PedidoAprovacao } from '../../dominio/conferencia'
+import type { PedidoAprovacao, PedidoIndicacao } from '../../dominio/conferencia'
 import { ehDataIso, type DataIso } from '../../dominio/data'
 import { resumirHistorico, type EventoHistorico } from '../../dominio/historico'
 import { FORMAS, type Forma } from '../../dominio/lote'
@@ -26,7 +26,7 @@ import {
 } from '../../dominio/mesa'
 import { exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarHistoricoDoLote, buscarLoteDaMissa, buscarRepetida } from '../dados/lotes'
-import { LEEM_LOTES, OPERAM_LOTES } from '../papeis'
+import { CONFEREM_LOTES, LEEM_LOTES, OPERAM_LOTES } from '../papeis'
 
 // Os argumentos vêm do navegador: o tipo do TypeScript não vale nada aqui.
 // A autoria (`aberto_por`, `lancado_por`) falta de propósito nos inserts: o banco
@@ -51,7 +51,7 @@ function traduzir(erro: { code?: string }): ResultadoMesa {
     case 'PS004':
       return { erro: 'Este registro já foi estornado, talvez no outro computador.' }
     case 'PS009':
-      return { erro: 'Só quem abriu o lote pede a conferência e fecha. Nada foi gravado.' }
+      return { erro: 'O fechamento deste lote é de outra pessoa. Nada foi gravado.' }
     case 'PS010':
       return { erro: 'Falta a aprovação de quem trabalhou no lote. Nada foi gravado.' }
     case 'PS011':
@@ -60,6 +60,10 @@ function traduzir(erro: { code?: string }): ResultadoMesa {
       return { erro: 'Quem fecha o lote não pode aprovar.' }
     case 'PS013':
       return { erro: 'O lote mudou agora há pouco. Confira de novo antes de aprovar.' }
+    case 'PS014':
+      return { erro: 'Esta pessoa não pode ser indicada. Escolha outra.' }
+    case 'PS015':
+      return { erro: 'Não falta mais a aprovação desta pessoa. Nada foi gravado.' }
     case 'P0002':
       return { erro: 'Não encontrei este registro. Recarregue a página.' }
     case '42501':
@@ -307,8 +311,8 @@ export async function fecharLote(pedido: PedidoFechamento): Promise<ResultadoMes
 }
 
 export async function aprovarLote(pedido: PedidoAprovacao): Promise<ResultadoMesa> {
-  const papeis = await exigirPapel(...OPERAM_LOTES)
-  await exigirOperacaoDeLotes(papeis)
+  const papeis = await exigirPapel(...CONFEREM_LOTES)
+  await exigirLeituraDeLotes(papeis)
   if (!ehObjeto(pedido) || !ehUuid(pedido.lote) || !Number.isInteger(pedido.versao)) return INVALIDO
   const supabase = await criarClienteServidor()
   const { error } = await supabase.rpc('aprovar_lote', {
@@ -320,6 +324,27 @@ export async function aprovarLote(pedido: PedidoAprovacao): Promise<ResultadoMes
       erro: 'O contado não bate com o registrado, e falta a justificativa. Avise quem abriu o lote.',
     }
   }
+  return error ? traduzir(error) : {}
+}
+
+/** DIZ-004-R05 e R06. Quem pode indicar, e a quem, o banco confere. */
+export async function indicarNoLote(pedido: PedidoIndicacao): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...CONFEREM_LOTES)
+  await exigirLeituraDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.lote)) return INVALIDO
+  const { noLugarDe, indicado } = pedido
+  const motivo = lerMotivo(pedido.motivo)
+  const erros: ResultadoMesa['erros'] = {}
+  if (noLugarDe !== null && !ehUuid(noLugarDe)) erros.no_lugar_de = 'Escolha a pessoa.'
+  if (!ehUuid(indicado)) erros.indicado = 'Escolha a pessoa.'
+  if (!motivo) erros.motivo = MOTIVO_CURTO
+  if (Object.keys(erros).length > 0 || !motivo) return { erros }
+
+  const supabase = await criarClienteServidor()
+  const comum = { p_lote: pedido.lote, p_indicado: indicado, p_motivo: motivo }
+  const { error } = await (noLugarDe === null
+    ? supabase.rpc('passar_fechamento', comum)
+    : supabase.rpc('indicar_conferente', { ...comum, p_no_lugar_de: noLugarDe }))
   return error ? traduzir(error) : {}
 }
 

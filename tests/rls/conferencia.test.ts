@@ -357,3 +357,191 @@ describe('DIZ-004-R02 a R04: pedir, aprovar e fechar', () => {
     }
   })
 })
+
+describe('DIZ-004-R05: indicar outra pessoa para conferir', () => {
+  const MOTIVO = 'passou mal e foi embora'
+  const indicar = async (
+    lote: string,
+    de: SupabaseClient,
+    para: SupabaseClient,
+    quem = rosa,
+    p_motivo = MOTIVO,
+  ) =>
+    quem.rpc('indicar_conferente', {
+      p_lote: lote,
+      p_no_lugar_de: await idDe(de),
+      p_indicado: await idDe(para),
+      p_motivo,
+    })
+
+  async function emConferencia(...quem: SupabaseClient[]) {
+    const lote = await abrir()
+    for (const pessoa of quem) await registrar(lote, pessoa, 100 / quem.length)
+    await pedir(lote)
+    return lote
+  }
+
+  it('passa a faltar a pessoa indicada, e não mais a outra', async () => {
+    const lote = await emConferencia(ana)
+    expect((await indicar(lote, ana, joao)).error).toBeNull()
+    expect(await situacao(lote)).toEqual({ [await idDe(joao)]: false })
+    expect((await aprovar(lote, ana)).error?.code).toBe('42501')
+    expect((await aprovar(lote, joao)).error).toBeNull()
+    expect((await rosa.rpc('fechar_lote', { p_lote: lote })).data).toBe('fechado')
+    expect((await ler(lote)).sem_conferencia).toBe(false)
+  })
+
+  it('pode ser quem já trabalhou, o Pároco ou a Administração', async () => {
+    const lote = await emConferencia(joao, ana)
+    await aprovar(lote, joao)
+    // João já conferiu o mesmo lote: vale pelos dois.
+    await indicar(lote, ana, joao)
+    expect(await situacao(lote)).toEqual({ [await idDe(joao)]: true })
+
+    for (const quem of [c.paroco, c.admin]) {
+      const outro = await emConferencia(ana)
+      expect((await indicar(outro, ana, quem, quem)).error).toBeNull()
+      expect((await aprovar(outro, quem)).error).toBeNull()
+      expect((await rosa.rpc('fechar_lote', { p_lote: outro })).data).toBe('fechado')
+    }
+  })
+
+  it('troca de novo se a pessoa indicada também faltar, e pode voltar à primeira', async () => {
+    const lote = await emConferencia(ana)
+    await indicar(lote, ana, joao)
+    await indicar(lote, joao, c.paroco)
+    expect(await situacao(lote)).toEqual({ [await idDe(c.paroco)]: false })
+    await indicar(lote, c.paroco, ana)
+    expect(await situacao(lote)).toEqual({ [await idDe(ana)]: false })
+  })
+
+  it('recusa quem fecha, quem não pode conferir, motivo vazio e quem já aprovou', async () => {
+    const lote = await emConferencia(joao, ana)
+    expect((await indicar(lote, ana, rosa)).error?.code).toBe('PS012')
+    for (const papel of ['secretaria', 'tesouraria', 'conselho_economico'] as const) {
+      expect((await indicar(lote, ana, c[papel])).error?.code, papel).toBe('PS014')
+    }
+    expect((await indicar(lote, ana, joao, rosa, '   ')).error?.code).toBe('23514')
+    await aprovar(lote, joao)
+    expect((await indicar(lote, joao, ana)).error?.code).toBe('PS015')
+    expect((await indicar(lote, c.admin, ana)).error?.code).toBe('PS015')
+  })
+
+  it('só quem fecha, o Pároco e a Administração indicam', async () => {
+    const lote = await emConferencia(joao, ana)
+    for (const quem of [joao, c.secretaria, c.tesouraria, c.conselho_economico]) {
+      expect((await indicar(lote, ana, joao, quem)).error?.code).toBe('42501')
+    }
+    const direto = await rosa.from('lote_indicacao').insert({ lote_id: lote, motivo: MOTIVO })
+    expect(direto.error?.code).toBe('42501')
+  })
+})
+
+describe('DIZ-004-R06: passar o fechamento', () => {
+  const passar = async (
+    lote: string,
+    para: SupabaseClient,
+    quem = c.paroco,
+    p_motivo = 'perdeu o acesso ao sistema',
+  ) => quem.rpc('passar_fechamento', { p_lote: lote, p_indicado: await idDe(para), p_motivo })
+
+  it('quem recebe pede e fecha; quem abriu passa a precisar aprovar', async () => {
+    const lote = await abrir()
+    await registrar(lote, rosa, 60)
+    await registrar(lote, joao, 40)
+    expect((await passar(lote, joao)).error).toBeNull()
+    expect(await situacao(lote)).toEqual({ [await idDe(rosa)]: false })
+    expect((await pedir(lote, rosa)).error?.code).toBe('PS009')
+    expect((await pedir(lote, joao)).error).toBeNull()
+    expect((await aprovar(lote, joao)).error?.code).toBe('PS012')
+    expect((await joao.rpc('fechar_lote', { p_lote: lote })).error?.code).toBe('PS010')
+
+    // João, que agora fecha, também pode indicar alguém no lugar de Rosa.
+    const { error } = await joao.rpc('indicar_conferente', {
+      p_lote: lote,
+      p_no_lugar_de: await idDe(rosa),
+      p_indicado: await idDe(ana),
+      p_motivo: 'perdeu o acesso ao sistema',
+    })
+    expect(error).toBeNull()
+    expect((await aprovar(lote, ana)).error).toBeNull()
+    expect((await joao.rpc('fechar_lote', { p_lote: lote })).data).toBe('fechado')
+    expect(await ler(lote)).toMatchObject({
+      aberto_por: await idDe(rosa),
+      fechado_por: await idDe(joao),
+      sem_conferencia: false,
+    })
+  })
+
+  it('quem ia conferir no lugar de outro e recebe o fechamento deixa de conferir', async () => {
+    const lote = await abrir()
+    await registrar(lote, ana)
+    await pedir(lote)
+    await rosa.rpc('indicar_conferente', {
+      p_lote: lote,
+      p_no_lugar_de: await idDe(ana),
+      p_indicado: await idDe(joao),
+      p_motivo: 'passou mal e foi embora',
+    })
+    await aprovar(lote, joao)
+    await passar(lote, joao)
+    expect(await situacao(lote)).toEqual({ [await idDe(ana)]: false })
+    expect((await joao.rpc('fechar_lote', { p_lote: lote })).error?.code).toBe('PS010')
+  })
+
+  it('só o Pároco e a Administração passam, só para a Pastoral e com motivo', async () => {
+    const lote = await abrir()
+    for (const quem of [rosa, joao, c.secretaria, c.tesouraria, c.conselho_economico]) {
+      expect((await passar(lote, joao, quem)).error?.code).toBe('42501')
+    }
+    for (const papel of ['secretaria', 'tesouraria', 'admin'] as const) {
+      expect((await passar(lote, c[papel])).error?.code, papel).toBe('PS014')
+    }
+    expect((await passar(lote, joao, c.admin, ' ')).error?.code).toBe('23514')
+    expect((await passar(lote, joao, c.admin)).error).toBeNull()
+    expect((await passar(lote, joao, c.admin)).error?.code).toBe('PS014')
+    await fechar(lote, joao, 0)
+    expect((await passar(lote, ana)).error?.code).toBe('PS003')
+  })
+
+  it('o lote da Secretaria com a chave desligada tem saída', async () => {
+    await chave(true)
+    let lote: string
+    try {
+      lote = await abrir(c.secretaria, 'secretaria')
+      await registrar(lote, c.secretaria)
+      await passar(lote, joao)
+      await pedir(lote, joao)
+      expect((await aprovar(lote, c.secretaria)).error).toBeNull()
+      await registrar(lote, joao, 10)
+    } finally {
+      await chave(false)
+    }
+    await pedir(lote, joao, { p_dinheiro: 110 })
+    expect((await aprovar(lote, c.secretaria)).error?.code).toBe('42501')
+    await c.paroco.rpc('indicar_conferente', {
+      p_lote: lote,
+      p_no_lugar_de: await idDe(c.secretaria),
+      p_indicado: await idDe(rosa),
+      p_motivo: 'a Secretaria deixou de registrar',
+    })
+    expect((await aprovar(lote, rosa)).error).toBeNull()
+    expect((await joao.rpc('fechar_lote', { p_lote: lote })).data).toBe('fechado')
+  })
+
+  it('R09: a Tesouraria lê no histórico quem indicou, quem foi indicado e o motivo', async () => {
+    const lote = await abrir()
+    await passar(lote, joao)
+    const { data } = await c.tesouraria.rpc('historico_do_registro', {
+      p_entidade: 'lote_lancamento',
+      p_id: lote,
+    })
+    expect(data).toContainEqual(
+      expect.objectContaining({
+        quem: 'Padre Antônio Ribeiro',
+        entidade: 'lote_indicacao',
+        detalhe: 'João Siqueira para fechar: perdeu o acesso ao sistema',
+      }),
+    )
+  })
+})

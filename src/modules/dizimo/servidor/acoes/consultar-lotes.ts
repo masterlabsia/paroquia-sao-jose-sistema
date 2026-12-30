@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 
 import { exigirPapel } from '@/lib/auth/guards'
+import { temAlgumPapel } from '@/lib/auth/papeis'
 import { obterUsuario } from '@/lib/auth/sessao'
 import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
 import { ehUuid } from '@/lib/uuid'
@@ -17,9 +18,9 @@ import { COOKIE_PAPEL, COOKIE_RECIBO, lerEscolhaRecibo, lerPapel } from '../../d
 import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarCartaoAEntregar } from '../dados/cartoes'
 import { buscarDizimista } from '../dados/dizimistas'
-import { buscarDadosPix, buscarEstado, buscarResumos } from '../dados/lotes'
+import { buscarDadosPix, buscarEstado, buscarIndicaveis, buscarResumos } from '../dados/lotes'
 import { buscarOriginal } from '../dados/recibos'
-import { LEEM_CADASTRO, LEEM_LOTES, OPERAM_LOTES } from '../papeis'
+import { LEEM_CADASTRO, LEEM_LOTES, OPERAM_LOTES, PASSAM_FECHAMENTO } from '../papeis'
 
 // Leitura para RSC e rota, sem 'use server': com a diretiva viraria endpoint público.
 
@@ -82,12 +83,17 @@ export async function consultarMesa(id: string, dizimistaId: unknown) {
   if (!inicial) notFound()
 
   const jarra = await cookies()
-  const opera = acesso.pastoral || (acesso.secretaria && inicial.fecha)
+  const opera = acesso.pastoral || (acesso.secretaria && inicial.abriu)
+  const passa = temAlgumPapel(papeis, PASSAM_FECHAMENTO)
   // M20: quem acabou de ser inscrito volta já escolhido.
   const escolhido = opera && ehUuid(dizimistaId) ? await buscarDizimista(dizimistaId) : null
   return {
     inicial,
     opera,
+    passa,
+    // Para quem opera também: o fechamento pode passar a esta pessoa com a tela aberta.
+    indicaveis:
+      inicial.lote.situacao === 'aberto' && (opera || passa) ? await buscarIndicaveis() : [],
     hoje: hojeNaParoquia(),
     pix: await buscarDadosPix(),
     escolhaRecibo: lerEscolhaRecibo(jarra.get(COOKIE_RECIBO)?.value),
