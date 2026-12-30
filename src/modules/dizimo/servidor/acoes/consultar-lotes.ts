@@ -6,14 +6,16 @@ import { notFound } from 'next/navigation'
 import { exigirPapel } from '@/lib/auth/guards'
 import { temAlgumPapel } from '@/lib/auth/papeis'
 import { obterUsuario } from '@/lib/auth/sessao'
+import { reais } from '@/lib/dinheiro'
 import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
 import { ehUuid } from '@/lib/uuid'
 
 import type { CartaoAEntregar } from '../../dominio/cartao'
-import { lerMes, somarMeses } from '../../dominio/competencia'
-import { somarDias } from '../../dominio/data'
+import { competenciaDe, lerMes, somarMeses } from '../../dominio/competencia'
+import { somarDias, type DataIso } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
 import { lerMissa, missasSemLote, missaSugerida, type Missa } from '../../dominio/missa'
+import { fraseDoMes, somarLotes } from '../../dominio/periodo'
 import { COOKIE_PAPEL, COOKIE_RECIBO, lerEscolhaRecibo, lerPapel } from '../../dominio/recibo'
 import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarCartaoAEntregar } from '../dados/cartoes'
@@ -24,6 +26,7 @@ import {
   DECIDEM_CORRECAO,
   LEEM_CADASTRO,
   LEEM_LOTES,
+  LEEM_TODOS_OS_LOTES,
   OPERAM_LOTES,
   PASSAM_FECHAMENTO,
 } from '../papeis'
@@ -35,10 +38,12 @@ export async function consultarInicio() {
   const papeis = await exigirPapel(...LEEM_LOTES, 'conselho_economico')
   const acesso = await acessoAosLotes(papeis)
   const opera = acesso.pastoral || acesso.secretaria
-  const [abertos, semLote] = await Promise.all([
+  const [abertos, semLote, mes] = await Promise.all([
     opera || acesso.leTodos ? buscarResumos() : null,
     // A Secretaria só vê os próprios lotes: para ela, toda missa pareceria sem lote.
     acesso.leTodos ? buscarMissasSemLote() : [],
+    // DIZ-002-R07: pelo mesmo motivo, um total só com os lotes dela enganaria.
+    acesso.leTodos ? buscarMes(competenciaDe(hojeNaParoquia())) : null,
   ])
   return {
     cadastro: LEEM_CADASTRO.some((papel) => papeis.includes(papel)),
@@ -46,6 +51,21 @@ export async function consultarInicio() {
     pastoral: acesso.pastoral,
     abertos,
     semLote,
+    mes: mes && {
+      inicio: mes.inicio,
+      titulo: fraseDoMes(
+        mes.inicio,
+        mes.lotes.length > 0 ? reais(somarLotes(mes.lotes).total) : null,
+      ),
+    },
+  }
+}
+
+/** Os lotes com data no mês. A competência das contribuições não entra. */
+async function buscarMes(inicio: DataIso) {
+  return {
+    inicio,
+    lotes: await buscarResumos({ inicio, fim: somarDias(somarMeses(inicio, 1), -1) }),
   }
 }
 
@@ -60,12 +80,17 @@ async function buscarMissasSemLote(): Promise<Missa[]> {
 export async function consultarLotes(mes: unknown) {
   const papeis = await exigirPapel(...LEEM_LOTES)
   const acesso = await exigirLeituraDeLotes(papeis)
-  const inicio = lerMes(mes, hojeNaParoquia())
   return {
-    inicio,
+    ...(await buscarMes(lerMes(mes, hojeNaParoquia()))),
     opera: acesso.pastoral || acesso.secretaria,
-    lotes: await buscarResumos({ inicio, fim: somarDias(somarMeses(inicio, 1), -1) }),
   }
+}
+
+/** DIZ-002-R01. A Secretaria não entra, nem com a chave ligada. */
+export async function consultarPrestacao(mes: unknown) {
+  await exigirPapel(...LEEM_TODOS_OS_LOTES)
+  const { inicio, lotes } = await buscarMes(lerMes(mes, hojeNaParoquia()))
+  return { inicio, lotes, totais: somarLotes(lotes) }
 }
 
 /** Do endereço vêm a data e o horário de uma missa sem lote (DIZ-001-R12). */

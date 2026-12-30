@@ -47,6 +47,7 @@ import {
   paraFechar,
 } from './conferencia'
 import { correcoesEsperando } from './correcao'
+import { fraseDeAbertos, fraseDoMes, somarLotes } from './periodo'
 import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
 
 describe('competência', () => {
@@ -646,4 +647,44 @@ describe('DIZ-004: a conferência na mesa', () => {
   ])('R09: o histórico conta', (linhas, texto) =>
     expect(resumirHistorico(linhas).map((e) => e.texto)).toEqual([texto]),
   )
+})
+
+describe('DIZ-002-R01 e R03: o total do período', () => {
+  const lote = (dados: object) => ({
+    situacao: 'fechado' as const,
+    contribuicoes: 1,
+    total: 0,
+    formas: { dinheiro: 0, debito: 0, credito: 0, pix: 0 },
+    ...dados,
+  })
+
+  it('soma os lotes por forma, sem erro de centavo', () => {
+    expect(
+      somarLotes([
+        lote({ total: 0.1, formas: { dinheiro: 0.1, debito: 0, credito: 0, pix: 0 } }),
+        lote({
+          situacao: 'aberto',
+          contribuicoes: 3,
+          total: 50.2,
+          formas: { dinheiro: 0.2, debito: 0, credito: 0, pix: 50 },
+        }),
+        lote({ situacao: 'divergente', contribuicoes: 0 }),
+      ]),
+    ).toEqual({
+      total: 50.3,
+      formas: { dinheiro: 0.3, debito: 0, credito: 0, pix: 50 },
+      contribuicoes: 4,
+      abertos: 1,
+    })
+  })
+
+  it('R07: a frase da entrada do Dízimo', () => {
+    expect(fraseDoMes('2027-01-01', 'R$ 500,00')).toBe('Total de janeiro: R$ 500,00')
+    expect(fraseDoMes('2027-01-01', null)).toBe('Sem lotes em janeiro')
+  })
+
+  it('avisa quantos lotes ainda estão abertos', () => {
+    expect(fraseDeAbertos(1)).toBe('1 lote ainda aberto: os valores podem mudar')
+    expect(fraseDeAbertos(2)).toBe('2 lotes ainda abertos: os valores podem mudar')
+  })
 })

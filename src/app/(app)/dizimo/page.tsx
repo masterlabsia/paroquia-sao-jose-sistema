@@ -25,7 +25,7 @@ function Atalho({ href, titulo, texto }: { href: string; titulo: string; texto: 
 }
 
 export default async function Pagina() {
-  const { cadastro, opera, pastoral, abertos, semLote } = await consultarInicio()
+  const { cadastro, opera, pastoral, abertos, semLote, mes } = await consultarInicio()
   // O Conselho entra pelos totais do mês, e essa tela ainda não existe.
   if (!cadastro && !abertos) return <EmConstrucao modulo="dizimo" />
 
@@ -47,6 +47,13 @@ export default async function Pagina() {
       ) : null}
       <MissasSemLote missas={semLote} abre={pastoral} />
       <div className="grid gap-4 md:grid-cols-2">
+        {mes ? (
+          <Atalho
+            href={`/dizimo/prestacao-de-contas?mes=${mes.inicio.slice(0, 7)}`}
+            titulo={mes.titulo}
+            texto="Prestação de contas: a soma por forma e por lote."
+          />
+        ) : null}
         {cadastro ? (
           <Atalho
             href="/dizimo/dizimistas"

@@ -12,14 +12,10 @@ const VEEM_CONTRIBUICAO = ['pastoral_dizimo', 'paroco', 'admin'] as const
 export const PREPARAM_CARTAO = ['pastoral_dizimo'] as const
 // DIZ-001-R03: a Administração vê os aniversários só dentro do módulo.
 const VEEM_ALERTA = ['pastoral_dizimo', 'secretaria', 'paroco'] as const
+// DIZ-002-R01. A Secretaria não: somaria só os próprios lotes, um total errado.
+export const LEEM_TODOS_OS_LOTES = ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'] as const
 // A Secretaria só com a chave ligada, e só nos próprios lotes: `acesso-lotes.ts`.
-export const LEEM_LOTES = [
-  'paroco',
-  'admin',
-  'tesouraria',
-  'pastoral_dizimo',
-  'secretaria',
-] as const
+export const LEEM_LOTES = [...LEEM_TODOS_OS_LOTES, 'secretaria'] as const
 export const OPERAM_LOTES = ['pastoral_dizimo', 'secretaria'] as const
 // DIZ-004-R05 e R06: o Pároco e a Administração indicam e podem ser indicados.
 export const CONFEREM_LOTES = ['paroco', 'admin', ...OPERAM_LOTES] as const

@@ -23,12 +23,17 @@ export async function buscarResumos(periodo?: {
     periodo ? { p_inicio: periodo.inicio, p_fim: periodo.fim } : {},
   )
   if (error) throw new Error(`Não foi possível carregar os lotes: ${error.message}`)
-  return data.map(({ status, horario, sem_conferencia, em_conferencia, ...l }) => ({
-    ...l,
-    semConferencia: sem_conferencia,
-    emConferencia: em_conferencia,
-    horario: hora(horario),
-    situacao: status,
+  return data.map((l) => ({
+    id: l.id,
+    origem: l.origem,
+    data: l.data,
+    contribuicoes: l.contribuicoes,
+    total: l.total,
+    formas: { dinheiro: l.dinheiro, debito: l.debito, credito: l.credito, pix: l.pix },
+    semConferencia: l.sem_conferencia,
+    emConferencia: l.em_conferencia,
+    horario: hora(l.horario),
+    situacao: l.status,
   }))
 }
 

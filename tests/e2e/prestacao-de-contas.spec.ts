@@ -1,0 +1,136 @@
+import { randomUUID } from 'node:crypto'
+
+import { expect, test, type Page } from '@playwright/test'
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+import type { PapelSistema } from '@/lib/auth/papeis'
+import { hojeNaParoquia } from '@/lib/hoje'
+import { competenciaDe, MESES, nomeDaCompetencia } from '@/modules/dizimo/dominio/competencia'
+import { mesDe } from '@/modules/dizimo/dominio/data'
+
+import { clienteDoPapel } from '../setup/clientes'
+import { limparDizimo } from '../setup/limpeza-dizimo'
+import { CONTA_DO_PAPEL } from '../setup/matriz-rbac'
+import { entrar } from './apoio'
+
+// Janeiro de 2004: longe dos lotes de quem desenvolve e dos outros testes.
+
+const PREFIXO = 'Teste Prestação'
+const ROTA = '/dizimo/prestacao-de-contas'
+const lotes: string[] = []
+let api: SupabaseClient
+let dizimista: string
+
+test.describe.configure({ mode: 'serial' })
+test.beforeAll(async () => {
+  const { config } = await import('dotenv')
+  config({ path: '.env.local', quiet: true })
+  api = await clienteDoPapel('pastoral_dizimo')
+  const { data, error } = await api.rpc('inscrever_dizimista', {
+    p_dados: { nome: `${PREFIXO} Rosa`, telefone: '21900000000' },
+  })
+  if (error) throw error
+  dizimista = data[0].id
+})
+test.afterAll(() => limparDizimo(lotes, PREFIXO))
+
+async function criarLote(dados: { origem: string; data: string; horario?: string }) {
+  const { data, error } = await api.from('lote_lancamento').insert(dados).select('id').single()
+  if (error) throw error
+  lotes.push(data.id)
+  return data.id as string
+}
+
+async function registrar(lote: string, valor: number, forma: string, data: string, mes: string) {
+  const { error } = await api.from('contribuicao').insert({
+    lote_id: lote,
+    dizimista_id: dizimista,
+    competencia: mes,
+    valor,
+    forma,
+    data_pagamento: data,
+    envio_id: randomUUID(),
+  })
+  if (error) throw error
+}
+
+async function fechar(lote: string, dados: object) {
+  const { error } = await api.rpc('fechar_lote', { p_lote: lote, ...dados })
+  if (error) throw error
+}
+
+const totais = (page: Page) => page.getByRole('region', { name: 'Total do período' })
+
+test('DIZ-002-R01 e R03: o mês soma os lotes e avisa o que pode mudar', async ({ browser }) => {
+  const primeiro = await criarLote({ origem: 'missa', data: '2004-01-04', horario: '09:00' })
+  await registrar(primeiro, 200, 'dinheiro', '2004-01-04', '2004-01-01')
+  // De dezembro, devolvida em janeiro: soma em janeiro.
+  await registrar(primeiro, 100, 'pix', '2004-01-04', '2003-12-01')
+  await fechar(primeiro, { p_dinheiro: 190, p_justificativa: 'faltaram dez reais na contagem' })
+  const segundo = await criarLote({ origem: 'missa', data: '2004-01-11', horario: '09:00' })
+  await registrar(segundo, 200, 'debito', '2004-01-11', '2004-01-01')
+
+  const paroco = await entrar(browser, CONTA_DO_PAPEL.paroco)
+  await paroco.goto(`${ROTA}?mes=2004-01`)
+  await expect(paroco.getByRole('heading', { name: 'janeiro de 2004' })).toBeVisible()
+  await expect(totais(paroco)).toContainText(/3 contribuições.*R\$\s500,00/)
+  await expect(totais(paroco)).toContainText(/Dinheiro\s*R\$\s200,00/)
+  await expect(totais(paroco)).toContainText(/Cartão de débito\s*R\$\s200,00/)
+  await expect(totais(paroco)).toContainText(/PIX\s*R\$\s100,00/)
+  const aviso = paroco.getByText(/ainda aberto/)
+  await expect(aviso).toHaveText('1 lote ainda aberto: os valores podem mudar.')
+  await expect(paroco.getByRole('row', { name: /04\/01\/2004/ })).toContainText('Divergente')
+
+  await fechar(segundo, { p_dinheiro: 0 })
+  await paroco.reload()
+  await expect(totais(paroco)).toBeVisible()
+  await expect(aviso).toHaveCount(0)
+
+  await paroco.getByRole('link', { name: 'Mês anterior' }).click()
+  await expect(paroco.getByRole('heading', { name: 'dezembro de 2003' })).toBeVisible()
+  await expect(paroco.getByRole('heading', { name: 'Nenhum lote neste mês' })).toBeVisible()
+  await expect(totais(paroco)).toHaveCount(0)
+  await paroco.getByRole('link', { name: 'Mês seguinte' }).click()
+  await paroco.getByRole('link', { name: 'Missa de domingo, 9h' }).first().click()
+  await expect(paroco).toHaveURL(new RegExp(`/dizimo/lotes/${segundo}$`))
+
+  const atual = nomeDaCompetencia(competenciaDe(hojeNaParoquia()))
+  await paroco.goto(`${ROTA}?mes=2004-13`)
+  await expect(paroco.getByRole('heading', { name: atual })).toBeVisible()
+  await paroco.context().close()
+})
+
+test('DIZ-002-R07: a entrada do Dízimo leva ao mês; Secretaria e Conselho não veem', async ({
+  browser,
+}) => {
+  const hoje = hojeNaParoquia()
+  const mes = MESES[mesDe(hoje) - 1]
+  const lote = await criarLote({ origem: 'pix_direto', data: hoje })
+  await registrar(lote, 50, 'pix', hoje, competenciaDe(hoje))
+
+  const ver = async (papel: PapelSistema) => {
+    const page = await entrar(browser, CONTA_DO_PAPEL[papel])
+    // De novo se não bater: outro teste pode mexer num lote deste mês entre as duas telas.
+    await expect(async () => {
+      await page.goto('/dizimo')
+      const link = page.getByRole('link', { name: `Total de ${mes}` })
+      const valor = /R\$\s[\d.]+,\d{2}/.exec((await link.textContent())!)![0]
+      expect(valor, papel).not.toBe('R$\u00a00,00')
+      await link.click()
+      await expect(page.getByRole('heading', { name: 'Prestação de contas' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: `${mes} de` })).toBeVisible()
+      await expect(totais(page), papel).toContainText(valor, { timeout: 2000 })
+    }).toPass({ timeout: 40_000 })
+    await page.context().close()
+  }
+  const naoVer = async (papel: PapelSistema) => {
+    const page = await entrar(browser, CONTA_DO_PAPEL[papel])
+    await page.goto('/dizimo')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByText(/^(Total de|Sem lotes em)/), papel).toHaveCount(0)
+    expect((await page.goto(ROTA))?.status(), papel).toBe(404)
+    await page.context().close()
+  }
+  await Promise.all([ver('pastoral_dizimo'), ver('tesouraria'), naoVer('secretaria')])
+  await Promise.all([ver('paroco'), ver('admin'), naoVer('conselho_economico')])
+})

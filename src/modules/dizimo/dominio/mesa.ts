@@ -35,6 +35,7 @@ export interface ResumoLote extends Identidade {
   situacao: SituacaoLote
   contribuicoes: number
   total: number
+  formas: Record<Forma, number>
   emConferencia: boolean
   semConferencia: boolean
 }
