@@ -49,7 +49,7 @@ export default async function Pagina() {
       <div className="grid gap-4 md:grid-cols-2">
         {mes ? (
           <Atalho
-            href={`/dizimo/prestacao-de-contas?mes=${mes.inicio.slice(0, 7)}`}
+            href={mes.endereco}
             titulo={mes.titulo}
             texto="Prestação de contas: a soma por forma e por lote."
           />

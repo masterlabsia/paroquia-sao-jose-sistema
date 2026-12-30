@@ -5,7 +5,31 @@ import { nomeDaCompetencia, somarMeses } from '../../dominio/competencia'
 const CLASSE =
   'inline-flex min-h-11 items-center rounded-campo px-3 text-rotulo text-azul hover:bg-realce'
 
-/** O mês fica no endereço: dá para voltar, recarregar e mandar o link. */
+export interface PassosDoPeriodoProps {
+  /** "Mês" ou "Semana": abre os textos dos links, curtos para caber no celular. */
+  rotulo: string
+  titulo: string
+  anterior: string
+  seguinte: string
+}
+
+/** O período fica no endereço: dá para voltar, recarregar e mandar o link. */
+export function PassosDoPeriodo({ rotulo, titulo, anterior, seguinte }: PassosDoPeriodoProps) {
+  return (
+    <nav aria-label={rotulo} className="flex flex-wrap items-center gap-2">
+      <Link href={anterior} className={CLASSE}>
+        ← {rotulo} anterior
+      </Link>
+      <h2 className="min-w-44 text-center text-subtitulo text-tinta max-sm:order-first max-sm:w-full max-sm:text-left">
+        {titulo}
+      </h2>
+      <Link href={seguinte} className={CLASSE}>
+        {rotulo} seguinte →
+      </Link>
+    </nav>
+  )
+}
+
 export function SeletorDeMes({
   inicio,
   base,
@@ -19,16 +43,11 @@ export function SeletorDeMes({
   const link = (meses: number) =>
     `${base}?${new URLSearchParams({ mes: somarMeses(inicio, meses).slice(0, 7), ...filtros })}`
   return (
-    <nav aria-label="Mês" className="flex flex-wrap items-center gap-2">
-      <Link href={link(-1)} className={CLASSE}>
-        ← Mês anterior
-      </Link>
-      <h2 className="min-w-44 text-center text-subtitulo text-tinta max-sm:order-first max-sm:w-full max-sm:text-left">
-        {nomeDaCompetencia(inicio)}
-      </h2>
-      <Link href={link(1)} className={CLASSE}>
-        Mês seguinte →
-      </Link>
-    </nav>
+    <PassosDoPeriodo
+      rotulo="Mês"
+      titulo={nomeDaCompetencia(inicio)}
+      anterior={link(-1)}
+      seguinte={link(1)}
+    />
   )
 }

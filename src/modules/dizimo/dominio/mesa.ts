@@ -8,6 +8,13 @@ export const ORIGENS = ['missa', 'secretaria', 'pix_direto'] as const
 export type OrigemLote = (typeof ORIGENS)[number]
 export type SituacaoLote = 'aberto' | 'fechado' | 'divergente'
 
+/** No plural, para agrupar os lotes de um período (DIZ-002-R02). */
+export const ROTULO_ORIGEM: Record<OrigemLote, string> = {
+  missa: 'Missas',
+  secretaria: 'Secretaria',
+  pix_direto: 'PIX direto',
+}
+
 export const SEM_CONFERENCIA = 'Sem segunda conferência'
 
 const ROTULO_SITUACAO: Record<SituacaoLote, string> = {

@@ -161,3 +161,4 @@ Nenhuma bloqueia a construção.
 | 30/12/2026 | Vini Peixoto, PO         | O Conselho vê o total sempre, e a quantidade só a partir de 5 contribuintes (R06)                                                  |
 | 30/12/2026 | Vini Peixoto, PO         | A Secretaria guarda um envelope por dia, com a lista do que recebeu (R08)                                                          |
 | 30/12/2026 | Vini Peixoto, PO         | SPEC aprovada                                                                                                                      |
+| 30/12/2026 | Vini Peixoto, PO         | "Divergente" é a situação do lote quando fechou. Correção aprovada depois não a muda (R03)                                         |
