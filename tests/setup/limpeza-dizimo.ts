@@ -83,9 +83,19 @@ export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TE
         await tx<{ id: string }[]>`
           select id from public.dizimista where pessoa_id = any(${pessoas}::uuid[])`
       ).map((l) => l.id)
-      await tx`delete from public.recibo where lote_id = any(${lotes}::uuid[]) and via_de is not null`
-      await tx`delete from public.recibo where lote_id = any(${lotes}::uuid[])
-                 or (lote_id is null and periodo_inicio < '2002-01-01')`
+      // Extrato de período não tem lote: vão os que somaram um lote daqui, e só de
+      // datas que nenhum uso real alcança.
+      const recibos = (
+        await tx<{ id: string }[]>`
+          select r.id from public.recibo r
+           where r.lote_id = any(${lotes}::uuid[])
+              or (r.periodo_fim < '2010-01-01' and exists (
+                    select 1 from public.lote_lancamento l
+                     where l.id = any(${lotes}::uuid[])
+                       and l.data between r.periodo_inicio and r.periodo_fim))`
+      ).map((l) => l.id)
+      await tx`delete from public.recibo where id = any(${recibos}::uuid[]) and via_de is not null`
+      await tx`delete from public.recibo where id = any(${recibos}::uuid[])`
       await tx`delete from public.correcao_pedida where lote_id = any(${lotes}::uuid[])`
       await tx`delete from public.contribuicao where lote_id = any(${lotes}::uuid[])
                  and substitui_id is not null`

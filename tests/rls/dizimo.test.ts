@@ -605,6 +605,36 @@ describe('recibos', () => {
     expect(JSON.stringify(mes)).not.toContain(PREFIXO_TESTE)
   })
 
+  it('DIZ-002-R04: o extrato do período fica como saiu, e cada um tem número próprio', async () => {
+    const { id } = await inscrever()
+    const lote = await abrirLote()
+    await registrar(lote.id, id, { valor: 30 })
+    const { data: engano } = await registrar(lote.id, id, { valor: 20, forma: 'pix' })
+    const pedido = { p_modelo: 'extrato_periodo', p_inicio: lote.data, p_fim: lote.data }
+
+    const { data: primeiro, error } = await emitir(pedido, c.tesouraria)
+    expect(error).toBeNull()
+    await c.pastoral_dizimo
+      .from('contribuicao')
+      .update({ motivo_estorno: 'valor digitado errado' })
+      .eq('id', engano.id)
+    const { data: segundo } = await emitir(pedido, c.tesouraria)
+
+    const antes = await ler(primeiro, c.tesouraria)
+    const depois = await ler(segundo, c.tesouraria)
+    expect(antes.conteudo).toMatchObject({ total: 50, pix: 20, lotes: 1, lotes_abertos: 1 })
+    expect(depois.conteudo).toMatchObject({ total: 30, pix: 0, contribuicoes: 1 })
+    expect(depois.numero).toBeGreaterThan(antes.numero)
+
+    const emitem = ['pastoral_dizimo', 'tesouraria', 'paroco', 'admin']
+    for (const papel of TODOS_OS_PAPEIS) {
+      const esperado = emitem.includes(papel) ? undefined : '42501'
+      expect((await emitir(pedido, c[papel])).error?.code, papel).toBe(esperado)
+      const { data: lido } = await c[papel].from('recibo').select('numero').eq('id', primeiro)
+      expect(lido, papel).toHaveLength(emitem.includes(papel) ? 1 : 0)
+    }
+  })
+
   it('quem não pode ver a origem não emite, e ninguém forja um recibo', async () => {
     const { id } = await inscrever()
     const lote = await abrirLote()

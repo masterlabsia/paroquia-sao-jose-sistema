@@ -29,7 +29,7 @@ import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../
 import { buscarCartaoAEntregar } from '../dados/cartoes'
 import { buscarDizimista } from '../dados/dizimistas'
 import { buscarDadosPix, buscarEstado, buscarIndicaveis, buscarResumos } from '../dados/lotes'
-import { buscarOriginal } from '../dados/recibos'
+import { buscarExtratosEmitidos, buscarOriginal } from '../dados/recibos'
 import {
   DECIDEM_CORRECAO,
   LEEM_CADASTRO,
@@ -99,12 +99,18 @@ export async function consultarPrestacao(endereco: { mes?: unknown; domingo?: un
   const papeis = await exigirPapel(...LEEM_TODOS_OS_LOTES)
   const hoje = hojeNaParoquia()
   const periodo = lerPeriodo(endereco, hoje)
+  const [lotes, emitidos] = await Promise.all([
+    buscarResumos(periodo),
+    buscarExtratosEmitidos(periodo),
+  ])
   return {
     periodo,
     outroTipo: trocarTipo(periodo, hoje),
-    lotes: await buscarResumos(periodo),
+    lotes,
+    emitidos,
     hoje,
     abre: papeis.includes('pastoral_dizimo'),
+    papel: lerPapel((await cookies()).get(COOKIE_PAPEL)?.value),
   }
 }
 

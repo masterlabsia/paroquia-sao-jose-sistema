@@ -11,7 +11,7 @@ import { mesDe, somarDias } from '@/modules/dizimo/dominio/data'
 import { clienteDoPapel } from '../setup/clientes'
 import { limparDizimo } from '../setup/limpeza-dizimo'
 import { CONTA_DO_PAPEL } from '../setup/matriz-rbac'
-import { entrar } from './apoio'
+import { entrar, vigiarImpressora } from './apoio'
 
 // Janeiro de 2004: longe dos lotes de quem desenvolve e dos outros testes.
 
@@ -264,6 +264,42 @@ test('DIZ-002-R05: copiar o extrato, do lote e do período', async ({ browser })
   await expect(page.getByRole('heading', { name: 'maio de 2005' })).toBeVisible()
   await expect(copiar).toBeVisible()
   await expect(page.getByLabel('Copie o texto abaixo')).toHaveCount(0)
+  await page.context().close()
+})
+
+test('DIZ-002-R04: imprimir o extrato do período', async ({ browser }) => {
+  const lote = await criarLote({ origem: 'missa', data: '2005-07-03', horario: '09:00' })
+  await registrar(lote, 200, 'dinheiro', '2005-07-03', '2005-07-01')
+  await registrar(lote, 100, 'pix', '2005-07-03', '2005-08-01')
+
+  const page = await entrar(browser, CONTA_DO_PAPEL.tesouraria)
+  await page.goto(`${ROTA}?domingo=2005-07-03`)
+  const impressos = await vigiarImpressora(page)
+  const imprimir = page.getByRole('button', { name: 'Imprimir extrato' })
+  // A mesa registra com esta tela aberta: o papel soma na hora, e a tela acompanha.
+  await registrar(lote, 50, 'pix', '2005-07-03', '2005-07-01')
+  await expect(totais(page)).toContainText(/R\$\s300,00/)
+  await imprimir.click()
+  await expect.poll(() => impressos.length).toBe(1)
+  await expect(totais(page)).toContainText(/R\$\s350,00/)
+  await imprimir.click()
+  await expect.poll(() => impressos.length).toBe(2)
+  expect(impressos[1]).not.toBe(impressos[0])
+
+  // Quem quer reabrir acha pelo número.
+  const saidos = page.getByRole('link', { name: /^Extrato nº \d+$/ })
+  await expect(saidos).toHaveCount(2)
+  await saidos.last().click()
+  await expect(page).toHaveURL(new RegExp(`${impressos[0]}$`))
+  const folha = page.locator('[data-recibo]')
+  await expect(folha).toContainText('27/06/2005 a 03/07/2005')
+  await expect(folha).toContainText('1 lote')
+  await expect(folha).toContainText(/Dinheiro\s*R\$\s200,00/)
+  await expect(folha).toContainText(/PIX\s*R\$\s150,00/)
+  await expect(folha).toContainText('1 lote ainda aberto: os valores podem mudar.')
+  await expect(folha).not.toContainText(PREFIXO)
+  await page.getByRole('link', { name: 'Voltar para a prestação de contas' }).click()
+  await expect(page.getByRole('heading', { name: '27/06/2005 a 03/07/2005' })).toBeVisible()
   await page.context().close()
 })
 

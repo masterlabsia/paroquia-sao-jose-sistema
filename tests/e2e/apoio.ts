@@ -33,3 +33,19 @@ export async function abrirLote(page: Page, domingo: string, horario: string) {
   await page.waitForURL(/\/dizimo\/lotes\/[0-9a-f-]{36}$/)
   return page.url().split('/').at(-1)!
 }
+
+/** Anota o que iria para a impressora, inclusive a partir do quadro invisível. */
+export async function vigiarImpressora(page: Page) {
+  const impressos: string[] = []
+  await page.context().exposeFunction('anotarImpressao', (caminho: string) => {
+    impressos.push(caminho)
+  })
+  await page.context().addInitScript(() => {
+    window.print = () =>
+      (window as unknown as { anotarImpressao: (c: string) => void }).anotarImpressao(
+        window.location.pathname,
+      )
+  })
+  await page.reload()
+  return impressos
+}
