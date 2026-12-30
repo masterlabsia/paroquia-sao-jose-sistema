@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { Aviso } from '@/componentes/aviso'
 import { Cartao } from '@/componentes/cartao'
 import { Valor } from '@/componentes/valor'
@@ -5,7 +7,16 @@ import { Valor } from '@/componentes/valor'
 import { FORMAS, ROTULO_FORMA } from '../../dominio/lote'
 import { fraseDeAbertos, type TotaisDoPeriodo as Totais } from '../../dominio/periodo'
 
-export function TotaisDoPeriodo({ total, formas, contribuicoes, abertos }: Totais) {
+export interface TotaisDoPeriodoProps {
+  totais: Totais
+  /** O que se faz com o total. */
+  children?: ReactNode
+}
+
+export function TotaisDoPeriodo({
+  totais: { total, formas, contribuicoes, abertos },
+  children,
+}: TotaisDoPeriodoProps) {
   return (
     <Cartao aria-label="Total do período">
       <h3 className="text-rotulo text-tinta-fraca">
@@ -32,6 +43,7 @@ export function TotaisDoPeriodo({ total, formas, contribuicoes, abertos }: Totai
           {fraseDeAbertos(abertos)}.
         </Aviso>
       ) : null}
+      {children ? <div className="mt-4">{children}</div> : null}
     </Cartao>
   )
 }

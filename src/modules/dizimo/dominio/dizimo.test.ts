@@ -57,6 +57,7 @@ import {
   trocarTipo,
   vizinho,
 } from './periodo'
+import { textoDoExtrato } from './extrato'
 import { diasDaSecretaria } from './secretaria'
 import { lerAbertura } from './abertura'
 import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
@@ -789,4 +790,37 @@ describe('DIZ-002-R08: os dias da Secretaria', () => {
   ])('do endereço %o', (endereco, [origem, data, horario]) =>
     expect(lerAbertura(endereco, '2026-12-30', '10:00')).toEqual({ origem, data, horario }),
   )
+})
+
+describe('DIZ-002-R05: o texto para o grupo', () => {
+  const totais = {
+    total: 300,
+    formas: { dinheiro: 200, debito: 0, credito: 0, pix: 100 },
+    contribuicoes: 3,
+    abertos: 0,
+  }
+  const emReais = (valor: number) => `R$ ${valor},00`
+
+  it('traz o que é, as formas, a quantidade e o total', () => {
+    expect(textoDoExtrato(['Missa de domingo, 9h', '03/01/2027'], totais, emReais)).toBe(
+      [
+        'Dízimo',
+        'Missa de domingo, 9h',
+        '03/01/2027',
+        '',
+        'Dinheiro: R$ 200,00',
+        'Cartão de débito: R$ 0,00',
+        'Cartão de crédito: R$ 0,00',
+        'PIX: R$ 100,00',
+        '',
+        '3 contribuições',
+        'Total: R$ 300,00',
+      ].join('\n'),
+    )
+  })
+
+  it('com lote aberto, diz que pode mudar', () => {
+    const texto = textoDoExtrato(['janeiro de 2027'], { ...totais, abertos: 2 }, emReais)
+    expect(texto.endsWith('\n\n2 lotes ainda abertos: os valores podem mudar.')).toBe(true)
+  })
 })

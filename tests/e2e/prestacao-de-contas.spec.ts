@@ -222,6 +222,44 @@ test('DIZ-002-R08: no domingo, a Pastoral abre os dias da Secretaria', async ({ 
   await Promise.all([page.context().close(), paroco.context().close()])
 })
 
+test('DIZ-002-R05: copiar o extrato, do lote e do período', async ({ browser }) => {
+  const lote = await criarLote({ origem: 'missa', data: '2005-05-01', horario: '09:00' })
+  await registrar(lote, 200, 'dinheiro', '2005-05-01', '2005-05-01')
+  await registrar(lote, 100, 'pix', '2005-05-01', '2005-06-01')
+
+  const page = await entrar(browser, CONTA_DO_PAPEL.tesouraria)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const colado = () => page.evaluate(() => navigator.clipboard.readText())
+  const copiar = page.getByRole('button', { name: 'Copiar extrato' })
+  const aberto = '1 lote ainda aberto: os valores podem mudar.'
+
+  await page.goto(`/dizimo/lotes/${lote}`)
+  await copiar.click()
+  await expect(page.getByText('Extrato copiado', { exact: true })).toBeVisible()
+  const formas =
+    'Dinheiro: R$ 200,00\nCartão de débito: R$ 0,00\nCartão de crédito: R$ 0,00\nPIX: R$ 100,00'
+  const fim = `${formas}\n\n2 contribuições\nTotal: R$ 300,00\n\n${aberto}`
+  // O texto inteiro: não sobra lugar para nome, código, telefone nem equipe.
+  expect(await colado()).toBe(`Dízimo\nMissa de domingo, 9h\n01/05/2005\n\n${fim}`)
+
+  await page.goto(`${ROTA}?domingo=2005-05-01`)
+  await copiar.click()
+  await expect(page.getByText('Extrato copiado', { exact: true })).toBeVisible()
+  expect(await colado()).toBe(`Dízimo\nFim de semana, 25/04/2005 a 01/05/2005\n\n${fim}`)
+
+  // O navegador recusa: o texto aparece, pronto para copiar à mão.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+  })
+  await page.goto(`${ROTA}?mes=2005-05`)
+  await copiar.click()
+  await expect(page.getByLabel('Copie o texto abaixo')).toHaveValue(
+    `Dízimo\nmaio de 2005\n\n${fim}`,
+  )
+  await expect(page.getByText('Extrato copiado', { exact: true })).toHaveCount(0)
+  await page.context().close()
+})
+
 test('DIZ-002-R07: a entrada do Dízimo leva ao mês; Secretaria e Conselho não veem', async ({
   browser,
 }) => {

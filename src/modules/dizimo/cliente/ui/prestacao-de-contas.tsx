@@ -1,8 +1,10 @@
 import Link from 'next/link'
 
 import { EstadoVazio } from '@/componentes/estado-vazio'
+import { reais } from '@/lib/dinheiro'
 import { cn } from '@/lib/utils'
 
+import { extratoDoPeriodo } from '../../dominio/extrato'
 import type { OrigemLote, ResumoLote } from '../../dominio/mesa'
 import {
   enderecoDoPeriodo,
@@ -11,6 +13,7 @@ import {
   vizinho,
   type Periodo,
 } from '../../dominio/periodo'
+import { CopiarExtrato } from './copiar-extrato'
 import { DiasDaSecretaria } from './dias-da-secretaria'
 import { ListaLotes } from './lista-lotes'
 import { SecaoDaOrigem } from './secao-da-origem'
@@ -41,6 +44,7 @@ export function PrestacaoDeContas({
 }: PrestacaoDeContasProps) {
   const mensal = periodo.tipo === 'mes'
   const temLote = lotes.length > 0
+  const totais = somarLotes(lotes)
   return (
     <>
       <div className="flex flex-col items-start gap-3">
@@ -75,7 +79,9 @@ export function PrestacaoDeContas({
           O total aparece quando a Pastoral do Dízimo abrir o primeiro lote do período.
         </EstadoVazio>
       ) : (
-        <TotaisDoPeriodo {...somarLotes(lotes)} />
+        <TotaisDoPeriodo totais={totais}>
+          <CopiarExtrato texto={extratoDoPeriodo(periodo, totais, reais)} />
+        </TotaisDoPeriodo>
       )}
       {mensal ? (
         temLote && <ListaLotes lotes={lotes} />
