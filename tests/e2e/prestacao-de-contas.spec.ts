@@ -100,6 +100,47 @@ test('DIZ-002-R01 e R03: o mês soma os lotes e avisa o que pode mudar', async (
   await paroco.context().close()
 })
 
+test('DIZ-002-R02: o fim de semana soma missas, Secretaria e PIX da semana', async ({
+  browser,
+}) => {
+  const quarta = await criarLote({ origem: 'secretaria', data: '2004-12-29' })
+  await registrar(quarta, 30, 'dinheiro', '2004-12-29', '2004-12-01')
+  await fechar(quarta, { p_dinheiro: 30 })
+  const sexta = await criarLote({ origem: 'pix_direto', data: '2004-12-31' })
+  await registrar(sexta, 50, 'pix', '2004-12-31', '2004-12-01')
+  await fechar(sexta, {})
+  const domingo = await criarLote({ origem: 'missa', data: '2005-01-02', horario: '09:00' })
+  await registrar(domingo, 100, 'dinheiro', '2005-01-02', '2005-01-01')
+  const segunda = await criarLote({ origem: 'secretaria', data: '2005-01-03' })
+  await registrar(segunda, 7, 'dinheiro', '2005-01-03', '2005-01-01')
+
+  const page = await entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo)
+  const parte = (nome: string) => page.getByRole('region', { name: nome, exact: true })
+  await page.goto(`${ROTA}?domingo=2005-01-02`)
+  await expect(page.getByRole('heading', { name: '27/12/2004 a 02/01/2005' })).toBeVisible()
+  await expect(totais(page)).toContainText(/3 contribuições.*R\$\s180,00/)
+  await expect(page.getByText('1 lote ainda aberto: os valores podem mudar.')).toBeVisible()
+  await expect(parte('Missas')).toContainText(/1 lote.*R\$\s100,00/)
+  await expect(parte('Secretaria')).toContainText(/1 lote.*R\$\s30,00/)
+  await expect(parte('PIX direto')).toContainText(/1 lote.*R\$\s50,00/)
+
+  await page.getByRole('link', { name: 'Semana seguinte' }).click()
+  await expect(page.getByRole('heading', { name: '03/01/2005 a 09/01/2005' })).toBeVisible()
+  await expect(parte('Secretaria')).toContainText(/R\$\s7,00/)
+  await expect(parte('Missas')).toContainText('Nenhum lote')
+
+  await page.goto(`${ROTA}?mes=2004-12`)
+  await expect(totais(page)).toContainText(/R\$\s80,00/)
+  const tipo = page.getByRole('navigation', { name: 'Tipo de período' })
+  await expect(tipo.getByRole('link', { name: 'Mês' })).toHaveAttribute('aria-current', 'true')
+  await tipo.getByRole('link', { name: 'Fim de semana' }).click()
+  await expect(page.getByRole('heading', { name: '20/12/2004 a 26/12/2004' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nenhum lote neste fim de semana' })).toBeVisible()
+  await tipo.getByRole('link', { name: 'Mês' }).click()
+  await expect(page.getByRole('heading', { name: 'dezembro de 2004' })).toBeVisible()
+  await page.context().close()
+})
+
 test('DIZ-002-R07: a entrada do Dízimo leva ao mês; Secretaria e Conselho não veem', async ({
   browser,
 }) => {

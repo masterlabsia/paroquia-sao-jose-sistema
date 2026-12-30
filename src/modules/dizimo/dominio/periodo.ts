@@ -1,7 +1,55 @@
-import { MESES } from './competencia'
-import { mesDe, type DataIso } from './data'
+import { competenciaDe, lerMes, MESES, nomeDaCompetencia, somarMeses } from './competencia'
+import { diaDaSemana, ehDataIso, formatarData, mesDe, somarDias, type DataIso } from './data'
 import { emCentavos, FORMAS, type Forma } from './lote'
 import type { ResumoLote } from './mesa'
+
+/** O fim de semana vai de segunda a domingo (DIZ-002-R02). */
+export interface Periodo {
+  tipo: 'mes' | 'fim-de-semana'
+  inicio: DataIso
+  fim: DataIso
+}
+
+const mesInteiro = (inicio: DataIso): Periodo => ({
+  tipo: 'mes',
+  inicio,
+  fim: somarDias(somarMeses(inicio, 1), -1),
+})
+
+/** A semana, de segunda a domingo, em que o dia cai. */
+const semanaDe = (dia: DataIso): Periodo => {
+  const fim = somarDias(dia, (7 - diaDaSemana(dia)) % 7)
+  return { tipo: 'fim-de-semana', inicio: somarDias(fim, -6), fim }
+}
+
+/** De segunda a sexta, o último que terminou. De sábado em diante, o atual. */
+const fimDeSemanaAtual = (hoje: DataIso) =>
+  semanaDe([0, 6].includes(diaDaSemana(hoje)) ? hoje : somarDias(hoje, -7))
+
+/** `mes=aaaa-mm` ou `domingo=aaaa-mm-dd`, do endereço. O inválido vira o atual. */
+export function lerPeriodo(
+  { mes, domingo }: { mes?: unknown; domingo?: unknown },
+  hoje: DataIso,
+): Periodo {
+  if (domingo === undefined) return mesInteiro(lerMes(mes, hoje))
+  return ehDataIso(domingo) ? semanaDe(domingo) : fimDeSemanaAtual(hoje)
+}
+
+export const vizinho = ({ tipo, inicio }: Periodo, passo: 1 | -1): Periodo =>
+  tipo === 'mes' ? mesInteiro(somarMeses(inicio, passo)) : semanaDe(somarDias(inicio, 7 * passo))
+
+/** Do mês, o último domingo dele, ou o atual se for o mês de hoje. */
+export function trocarTipo({ tipo, inicio, fim }: Periodo, hoje: DataIso): Periodo {
+  if (tipo === 'fim-de-semana') return mesInteiro(competenciaDe(fim))
+  if (inicio === competenciaDe(hoje)) return fimDeSemanaAtual(hoje)
+  return semanaDe(somarDias(fim, -diaDaSemana(fim)))
+}
+
+export const nomeDoPeriodo = ({ tipo, inicio, fim }: Periodo) =>
+  tipo === 'mes' ? nomeDaCompetencia(inicio) : `${formatarData(inicio)} a ${formatarData(fim)}`
+
+export const enderecoDoPeriodo = ({ tipo, inicio, fim }: Periodo) =>
+  `/dizimo/prestacao-de-contas?${tipo === 'mes' ? `mes=${inicio.slice(0, 7)}` : `domingo=${fim}`}`
 
 export interface TotaisDoPeriodo {
   total: number

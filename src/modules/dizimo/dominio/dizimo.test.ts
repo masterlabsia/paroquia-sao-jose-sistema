@@ -47,7 +47,16 @@ import {
   paraFechar,
 } from './conferencia'
 import { correcoesEsperando } from './correcao'
-import { fraseDeAbertos, fraseDoMes, somarLotes } from './periodo'
+import {
+  enderecoDoPeriodo,
+  fraseDeAbertos,
+  fraseDoMes,
+  lerPeriodo,
+  nomeDoPeriodo,
+  somarLotes,
+  trocarTipo,
+  vizinho,
+} from './periodo'
 import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
 
 describe('competência', () => {
@@ -686,5 +695,53 @@ describe('DIZ-002-R01 e R03: o total do período', () => {
   it('avisa quantos lotes ainda estão abertos', () => {
     expect(fraseDeAbertos(1)).toBe('1 lote ainda aberto: os valores podem mudar')
     expect(fraseDeAbertos(2)).toBe('2 lotes ainda abertos: os valores podem mudar')
+  })
+})
+
+describe('DIZ-002-R02: o fim de semana', () => {
+  const hoje = '2026-12-30' // quarta
+  const virada = { tipo: 'fim-de-semana', inicio: '2026-12-28', fim: '2027-01-03' } as const
+  const dezembro = { tipo: 'mes', inicio: '2026-12-01', fim: '2026-12-31' } as const
+
+  it('vai de segunda a domingo, atravessando o ano', () => {
+    expect(lerPeriodo({ domingo: '2027-01-03' }, hoje)).toEqual(virada)
+    // Qualquer dia da semana leva à semana dele.
+    expect(lerPeriodo({ domingo: '2026-12-28' }, hoje)).toEqual(virada)
+    expect(lerPeriodo({ domingo: '2027-01-04' }, hoje).inicio).toBe('2027-01-04')
+  })
+
+  it.each([
+    ['segunda', '2026-12-28', '2026-12-27'],
+    ['sexta', '2027-01-01', '2026-12-27'],
+    ['sábado', '2027-01-02', '2027-01-03'],
+    ['domingo', '2027-01-03', '2027-01-03'],
+  ])('sem data válida, na %s abre o certo', (_, dia, domingo) => {
+    expect(lerPeriodo({ domingo: '2027-02-31' }, dia).fim).toBe(domingo)
+    expect(lerPeriodo({ domingo: '' }, dia).fim).toBe(domingo)
+  })
+
+  it('sem nada no endereço, ou com mês inválido, abre o mês atual', () => {
+    expect(lerPeriodo({}, hoje)).toEqual(dezembro)
+    expect(lerPeriodo({ mes: '2026-13' }, hoje)).toEqual(dezembro)
+    expect(lerPeriodo({ mes: '2026-02' }, hoje).fim).toBe('2026-02-28')
+  })
+
+  it('anda para o anterior e o seguinte', () => {
+    expect(vizinho(virada, 1)).toMatchObject({ inicio: '2027-01-04', fim: '2027-01-10' })
+    expect(vizinho(virada, -1)).toMatchObject({ inicio: '2026-12-21', fim: '2026-12-27' })
+    expect(vizinho(dezembro, 1)).toMatchObject({ inicio: '2027-01-01', fim: '2027-01-31' })
+  })
+
+  it('ao trocar o tipo, fica perto de onde estava', () => {
+    expect(trocarTipo(dezembro, hoje).fim).toBe('2026-12-27')
+    expect(trocarTipo(lerPeriodo({ mes: '2026-10' }, hoje), hoje).fim).toBe('2026-10-25')
+    expect(trocarTipo(virada, hoje).inicio).toBe('2027-01-01')
+  })
+
+  it('o nome e o endereço', () => {
+    expect(nomeDoPeriodo(virada)).toBe('28/12/2026 a 03/01/2027')
+    expect(nomeDoPeriodo(dezembro)).toBe('dezembro de 2026')
+    expect(enderecoDoPeriodo(virada)).toBe('/dizimo/prestacao-de-contas?domingo=2027-01-03')
+    expect(enderecoDoPeriodo(dezembro)).toBe('/dizimo/prestacao-de-contas?mes=2026-12')
   })
 })

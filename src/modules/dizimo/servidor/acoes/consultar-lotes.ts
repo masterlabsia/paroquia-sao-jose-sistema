@@ -15,7 +15,7 @@ import { competenciaDe, lerMes, somarMeses } from '../../dominio/competencia'
 import { somarDias, type DataIso } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
 import { lerMissa, missasSemLote, missaSugerida, type Missa } from '../../dominio/missa'
-import { fraseDoMes, somarLotes } from '../../dominio/periodo'
+import { fraseDoMes, lerPeriodo, somarLotes, trocarTipo } from '../../dominio/periodo'
 import { COOKIE_PAPEL, COOKIE_RECIBO, lerEscolhaRecibo, lerPapel } from '../../dominio/recibo'
 import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarCartaoAEntregar } from '../dados/cartoes'
@@ -87,10 +87,11 @@ export async function consultarLotes(mes: unknown) {
 }
 
 /** DIZ-002-R01. A Secretaria não entra, nem com a chave ligada. */
-export async function consultarPrestacao(mes: unknown) {
+export async function consultarPrestacao(endereco: { mes?: unknown; domingo?: unknown }) {
   await exigirPapel(...LEEM_TODOS_OS_LOTES)
-  const { inicio, lotes } = await buscarMes(lerMes(mes, hojeNaParoquia()))
-  return { inicio, lotes, totais: somarLotes(lotes) }
+  const hoje = hojeNaParoquia()
+  const periodo = lerPeriodo(endereco, hoje)
+  return { periodo, outroTipo: trocarTipo(periodo, hoje), lotes: await buscarResumos(periodo) }
 }
 
 /** Do endereço vêm a data e o horário de uma missa sem lote (DIZ-001-R12). */
