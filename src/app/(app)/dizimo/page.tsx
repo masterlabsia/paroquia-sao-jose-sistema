@@ -6,11 +6,11 @@ import { AniversariosDoPainel } from '@/modules/dizimo/cliente/ui/aniversarios-d
 import { CartoesNaoRetirados, PrepararCartoes } from '@/modules/dizimo/cliente/ui/avisos-de-cartoes'
 import { ListaLotes } from '@/modules/dizimo/cliente/ui/lista-lotes'
 import { MissasSemLote } from '@/modules/dizimo/cliente/ui/missas-sem-lote'
+import { ResumoDoConselho } from '@/modules/dizimo/cliente/ui/resumo-do-conselho'
 import { consultarAniversariosDoPainel } from '@/modules/dizimo/servidor/acoes/consultar-aniversarios'
 import { consultarInicio } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
+import { consultarResumoDoConselho } from '@/modules/dizimo/servidor/acoes/consultar-resumo'
 import { MODULOS } from '@/modules/registro'
-
-import { EmConstrucao } from '../em-construcao'
 
 function Atalho({ href, titulo, texto }: { href: string; titulo: string; texto: string }) {
   return (
@@ -24,20 +24,23 @@ function Atalho({ href, titulo, texto }: { href: string; titulo: string; texto: 
   )
 }
 
-export default async function Pagina() {
-  const { cadastro, opera, pastoral, abertos, semLote } = await consultarInicio()
-  // O Conselho entra pelos totais do mês, e essa tela ainda não existe.
-  if (!cadastro && !abertos) return <EmConstrucao modulo="dizimo" />
-
+export default async function Pagina({ searchParams }: PageProps<'/dizimo'>) {
+  const { cadastro, opera, conselho, pastoral, abertos, semLote, mes } = await consultarInicio()
+  const resumo = conselho ? await consultarResumoDoConselho((await searchParams).ano) : null
   const aniversarios = cadastro ? await consultarAniversariosDoPainel() : null
   const modulo = MODULOS.find((m) => m.id === 'dizimo')!
   return (
     <div className="flex flex-col gap-8">
       <CabecalhoPagina
         titulo={modulo.rotulo}
-        descricao={modulo.descricao}
+        descricao={
+          cadastro || abertos
+            ? modulo.descricao
+            : 'O total de cada mês, pela data dos lotes, sem as contribuições estornadas.'
+        }
         acao={opera ? <LinkBotao href="/dizimo/lotes/novo">Abrir lote</LinkBotao> : null}
       />
+      {resumo ? <ResumoDoConselho {...resumo} /> : null}
       {aniversarios?.preparar ? <PrepararCartoes {...aniversarios.preparar} /> : null}
       {abertos && abertos.length > 0 ? (
         <section className="flex flex-col gap-3">
@@ -47,6 +50,13 @@ export default async function Pagina() {
       ) : null}
       <MissasSemLote missas={semLote} abre={pastoral} />
       <div className="grid gap-4 md:grid-cols-2">
+        {mes ? (
+          <Atalho
+            href={mes.endereco}
+            titulo={mes.titulo}
+            texto="Prestação de contas: a soma por forma e por lote."
+          />
+        ) : null}
         {cadastro ? (
           <Atalho
             href="/dizimo/dizimistas"

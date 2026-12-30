@@ -37,7 +37,26 @@ export async function apagarLotesVazios(lotes: string[]) {
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('app.origem', 'teste:limpeza', true)`
+      await tx`delete from public.lote_indicacao where lote_id = any(${lotes}::uuid[])`
+      await tx`delete from public.lote_aprovacao where lote_id = any(${lotes}::uuid[])`
       await tx`delete from public.lote_lancamento where id = any(${lotes}::uuid[])`
+    })
+  } finally {
+    await sql.end()
+  }
+}
+
+/**
+ * Para quem liga a chave, se o teste parar no meio. Não entra em `limparDizimo`:
+ * a chave é uma só, e a limpeza de um arquivo a desligava no meio do outro.
+ */
+export async function desligarChaveDaSecretaria() {
+  const sql = conectarComoDono()
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.origem', 'teste:limpeza', true)`
+      await tx`update public.paroquia set secretaria_registra_dizimo = false
+                 where secretaria_registra_dizimo`
     })
   } finally {
     await sql.end()
@@ -64,12 +83,25 @@ export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TE
         await tx<{ id: string }[]>`
           select id from public.dizimista where pessoa_id = any(${pessoas}::uuid[])`
       ).map((l) => l.id)
-      await tx`delete from public.recibo where lote_id = any(${lotes}::uuid[]) and via_de is not null`
-      await tx`delete from public.recibo where lote_id = any(${lotes}::uuid[])
-                 or (lote_id is null and periodo_inicio < '2002-01-01')`
+      // Extrato de período não tem lote: vão os que somaram um lote daqui, e só de
+      // datas que nenhum uso real alcança.
+      const recibos = (
+        await tx<{ id: string }[]>`
+          select r.id from public.recibo r
+           where r.lote_id = any(${lotes}::uuid[])
+              or (r.periodo_fim < '2010-01-01' and exists (
+                    select 1 from public.lote_lancamento l
+                     where l.id = any(${lotes}::uuid[])
+                       and l.data between r.periodo_inicio and r.periodo_fim))`
+      ).map((l) => l.id)
+      await tx`delete from public.recibo where id = any(${recibos}::uuid[]) and via_de is not null`
+      await tx`delete from public.recibo where id = any(${recibos}::uuid[])`
+      await tx`delete from public.correcao_pedida where lote_id = any(${lotes}::uuid[])`
       await tx`delete from public.contribuicao where lote_id = any(${lotes}::uuid[])
                  and substitui_id is not null`
       await tx`delete from public.contribuicao where lote_id = any(${lotes}::uuid[])`
+      await tx`delete from public.lote_indicacao where lote_id = any(${lotes}::uuid[])`
+      await tx`delete from public.lote_aprovacao where lote_id = any(${lotes}::uuid[])`
       await tx`delete from public.lote_lancamento where id = any(${lotes}::uuid[])`
       await tx`delete from public.cartao_aniversario where dizimista_id = any(${dizimistas}::uuid[])`
       await tx`update public.dizimista set responsavel_dizimista_id = null
@@ -82,8 +114,6 @@ export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TE
       await tx.unsafe(
         `alter table public.dizimista alter column codigo restart with ${Number(resto!.proximo)}`,
       )
-      await tx`update public.paroquia set secretaria_registra_dizimo = false
-                 where secretaria_registra_dizimo`
     })
   } finally {
     await sql.end()

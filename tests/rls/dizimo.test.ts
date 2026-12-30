@@ -11,7 +11,12 @@ import { competenciaDe, somarMeses } from '@/modules/dizimo/dominio/competencia'
 import { somarDias } from '@/modules/dizimo/dominio/data'
 
 import { clienteDoPapel } from '../setup/clientes'
-import { limparDizimo, prepararCartao, PREFIXO_TESTE } from '../setup/limpeza-dizimo'
+import {
+  desligarChaveDaSecretaria,
+  limparDizimo,
+  prepararCartao,
+  PREFIXO_TESTE,
+} from '../setup/limpeza-dizimo'
 import { TODOS_OS_PAPEIS } from '../setup/matriz-rbac'
 
 // SDD 001. Os lotes ficam em 2001, longe de qualquer dado de quem desenvolve, e
@@ -80,9 +85,13 @@ const chave = (quem: SupabaseClient, ligada: boolean) =>
 
 beforeAll(async () => {
   for (const papel of TODOS_OS_PAPEIS) c[papel] = await clienteDoPapel(papel)
+  await desligarChaveDaSecretaria()
   await limparDizimo([])
 })
-afterAll(() => limparDizimo(lotes))
+afterAll(async () => {
+  await desligarChaveDaSecretaria()
+  await limparDizimo(lotes)
+})
 
 describe('M13 a M17: inscrição', () => {
   it('salva só com nome e telefone, e recusa sem um dos dois', async () => {
@@ -240,17 +249,70 @@ describe('quem vê o quê, com dado na tabela', () => {
     }
   })
 
-  it('o Conselho recebe só totais por mês, e a consulta fica registrada', async () => {
+  it('DIZ-002-R06: o Conselho soma pela data do lote, como o Pároco', async () => {
+    // 2003: só este teste usa, então o mês inteiro é dele.
+    const loteEm = async (data: string) => {
+      const { data: criado, error } = await c.pastoral_dizimo
+        .from('lote_lancamento')
+        .insert({ origem: 'missa', data, horario: '09:00' })
+        .select('id')
+        .single()
+      if (error) throw error
+      lotes.push(criado.id)
+      return criado.id as string
+    }
+    const pessoas: string[] = []
+    for (let i = 0; i < 5; i++) pessoas.push((await inscrever()).id)
+    const contribuir = async (doLote: string, quem: number, valor: number) => {
+      const { data, error } = await registrar(doLote, pessoas[quem]!, {
+        valor,
+        competencia: '2002-12-01',
+        data_pagamento: '2003-01-05',
+      })
+      if (error) throw error
+      return data.id as string
+    }
+
+    const janeiro = await loteEm('2003-01-05')
+    await contribuir(janeiro, 0, 10)
+    await contribuir(janeiro, 1, 20)
+    await contribuir(janeiro, 2, 30.5)
+    const { error } = await c.pastoral_dizimo
+      .from('contribuicao')
+      .update({ motivo_estorno: 'registrada por engano' })
+      .eq('id', await contribuir(janeiro, 3, 400))
+    expect(error).toBeNull()
+    const fevereiro = await loteEm('2003-02-28')
+    for (const quem of [0, 1, 2, 3, 4, 4]) await contribuir(fevereiro, quem, 10)
+    await loteEm('2003-03-01')
+
     const { data: eu } = await c.conselho_economico.auth.getUser()
-    const linhas = await adminQuery_resumoDizimo(eu.user!.id, 2001)
-    expect(linhas.length).toBeGreaterThan(0)
-    expect(Object.keys(linhas[0]!).sort()).toEqual(['competencia', 'contribuintes', 'total'])
-    const { data } = await c.conselho_economico
+    const linhas = await adminQuery_resumoDizimo(eu.user!.id, 2003)
+    // Abaixo de 5, o número não sai do banco. Abril, sem lote, nem aparece.
+    expect(linhas).toEqual([
+      { mes: '2003-01-01', total: '60.50', contribuintes: null },
+      { mes: '2003-02-01', total: '60.00', contribuintes: 5 },
+      { mes: '2003-03-01', total: '0', contribuintes: null },
+    ])
+    // A competência é dezembro de 2002, e lá não conta.
+    const anterior = await adminQuery_resumoDizimo(eu.user!.id, 2002)
+    expect(anterior.map((l) => l.mes)).not.toContain('2002-12-01')
+
+    const { data: doParoco } = await c.paroco.rpc('resumo_dos_lotes', {
+      p_inicio: '2003-01-01',
+      p_fim: '2003-01-31',
+    })
+    expect(doParoco.map((l: { total: number }) => l.total)).toEqual([60.5])
+
+    const { data: registro } = await c.conselho_economico
       .from('audit_log')
-      .select('ator_id')
+      .select('ator_id, acao, payload_diff')
       .eq('ator_origem', 'app:resumo-dizimo')
+      .order('id', { ascending: false })
       .limit(1)
-    expect(data).toEqual([{ ator_id: eu.user!.id }])
+    expect(registro).toEqual([
+      { ator_id: eu.user!.id, acao: 'select_sensivel', payload_diff: { ano: 2002 } },
+    ])
   })
 })
 
@@ -402,10 +464,9 @@ describe('o lote e as contribuições', () => {
     }
   })
 
-  it('correção estorna e registra junto, mesmo em lote fechado', async () => {
+  it('correção estorna e registra junto', async () => {
     const lote = await abrirLote()
     const { data: feita } = await registrar(lote.id, dizimista)
-    await fechar(lote.id, { p_dinheiro: 100 })
     const corrigir = (p_valor: number) =>
       c.pastoral_dizimo.rpc('corrigir_contribuicao', {
         p_contribuicao: feita.id,
@@ -467,6 +528,30 @@ describe('0009: resumo dos lotes', () => {
     await fechar(lote.id, { p_dinheiro: 0.3 })
     expect(await pedir('pastoral_dizimo')).toEqual([])
     expect(await pedir('pastoral_dizimo', mes)).toHaveLength(1)
+  })
+
+  it('DIZ-002-R01: soma por forma, pela data do lote e não pela competência', async () => {
+    const { id } = await inscrever()
+    const lote = await abrirLote()
+    await registrar(lote.id, id, { valor: 0.1 })
+    await registrar(lote.id, id, { valor: 0.2, competencia: '2000-12-01' })
+    await registrar(lote.id, id, { valor: 30, forma: 'debito' })
+    await registrar(lote.id, id, { valor: 50, forma: 'pix' })
+    const { data: errada } = await registrar(lote.id, id, { valor: 7, forma: 'pix' })
+    await c.pastoral_dizimo
+      .from('contribuicao')
+      .update({ motivo_estorno: 'valor digitado errado' })
+      .eq('id', errada.id)
+
+    const pedir = async (p_inicio: string, p_fim: string) => {
+      const { data, error } = await c.tesouraria.rpc('resumo_dos_lotes', { p_inicio, p_fim })
+      expect(error).toBeNull()
+      return (data as { id: string }[]).filter((l) => l.id === lote.id)
+    }
+    expect(await pedir('2001-01-01', '2001-12-31')).toMatchObject([
+      { contribuicoes: 4, total: 80.3, dinheiro: 0.3, debito: 30, credito: 0, pix: 50 },
+    ])
+    expect(await pedir('2000-12-01', '2000-12-31')).toEqual([])
   })
 })
 
@@ -571,6 +656,36 @@ describe('recibos', () => {
     const mes = await ler(doMes, c.paroco)
     expect(mes.conteudo.lotes).toBeGreaterThan(0)
     expect(JSON.stringify(mes)).not.toContain(PREFIXO_TESTE)
+  })
+
+  it('DIZ-002-R04: o extrato do período fica como saiu, e cada um tem número próprio', async () => {
+    const { id } = await inscrever()
+    const lote = await abrirLote()
+    await registrar(lote.id, id, { valor: 30 })
+    const { data: engano } = await registrar(lote.id, id, { valor: 20, forma: 'pix' })
+    const pedido = { p_modelo: 'extrato_periodo', p_inicio: lote.data, p_fim: lote.data }
+
+    const { data: primeiro, error } = await emitir(pedido, c.tesouraria)
+    expect(error).toBeNull()
+    await c.pastoral_dizimo
+      .from('contribuicao')
+      .update({ motivo_estorno: 'valor digitado errado' })
+      .eq('id', engano.id)
+    const { data: segundo } = await emitir(pedido, c.tesouraria)
+
+    const antes = await ler(primeiro, c.tesouraria)
+    const depois = await ler(segundo, c.tesouraria)
+    expect(antes.conteudo).toMatchObject({ total: 50, pix: 20, lotes: 1, lotes_abertos: 1 })
+    expect(depois.conteudo).toMatchObject({ total: 30, pix: 0, contribuicoes: 1 })
+    expect(depois.numero).toBeGreaterThan(antes.numero)
+
+    const emitem = ['pastoral_dizimo', 'tesouraria', 'paroco', 'admin']
+    for (const papel of TODOS_OS_PAPEIS) {
+      const esperado = emitem.includes(papel) ? undefined : '42501'
+      expect((await emitir(pedido, c[papel])).error?.code, papel).toBe(esperado)
+      const { data: lido } = await c[papel].from('recibo').select('numero').eq('id', primeiro)
+      expect(lido, papel).toHaveLength(emitem.includes(papel) ? 1 : 0)
+    }
   })
 
   it('quem não pode ver a origem não emite, e ninguém forja um recibo', async () => {

@@ -15,6 +15,12 @@ export const diaDe = (data: DataIso) => partes(data)[2]
 
 export const DIAS_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 
+/** No começo da frase: "Terça". */
+export function nomeDoDia(data: DataIso): string {
+  const dia = DIAS_DA_SEMANA[diaDaSemana(data)]!
+  return `${dia[0]!.toUpperCase()}${dia.slice(1)}`
+}
+
 /** 0 = domingo. */
 export function diaDaSemana(data: DataIso): number {
   const [ano, mes, dia] = partes(data)

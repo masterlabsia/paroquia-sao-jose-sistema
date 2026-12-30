@@ -28,6 +28,7 @@ import {
   nomeDoLote,
   quemRegistrou,
   type EstadoDoLote,
+  type Lote,
   type Registro,
 } from './mesa'
 import {
@@ -38,7 +39,30 @@ import {
   nomeDosMeses,
   type ContribuicaoDaPessoa,
 } from './recibo'
+import { lerAno, mesesDoAno } from './resumo'
 import { resumirHistorico, type RegistroHistorico } from './historico'
+import {
+  faltaAprovar,
+  faseDoFechamento,
+  fraseDeQuemFecha,
+  paraConferir,
+  paraFechar,
+} from './conferencia'
+import { correcoesEsperando } from './correcao'
+import {
+  enderecoDoPeriodo,
+  fraseDeAbertos,
+  fraseDoMes,
+  lerPeriodo,
+  nomeDoPeriodo,
+  periodoDasDatas,
+  somarLotes,
+  trocarTipo,
+  vizinho,
+} from './periodo'
+import { extratoDoLote, textoDoExtrato } from './extrato'
+import { diasDaSecretaria } from './secretaria'
+import { lerAbertura } from './abertura'
 import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
 
 describe('competência', () => {
@@ -443,6 +467,28 @@ describe('DIZ-001-R11: o cartão no histórico', () => {
   })
 })
 
+describe('o resumo do Conselho (DIZ-002-R06)', () => {
+  it('o ano do endereço, ou o atual quando não serve', () => {
+    expect(lerAno('2026', '2027-03-10')).toBe(2026)
+    for (const ano of [undefined, '', '26', '1999', '2028', ['2026'], '2026-01']) {
+      expect(lerAno(ano, '2027-03-10'), String(ano)).toBe(2027)
+    }
+  })
+
+  it('mês sem lote não é zero, e o que não chegou não aparece', () => {
+    const linhas = [
+      { mes: '2027-01-01', total: 60, contribuintes: null },
+      { mes: '2027-03-01', total: 0, contribuintes: null },
+    ]
+    expect(mesesDoAno(2027, linhas, '2027-03-10')).toEqual([
+      { mes: '2027-01-01', nome: 'janeiro', emAndamento: false, soma: linhas[0] },
+      { mes: '2027-02-01', nome: 'fevereiro', emAndamento: false, soma: null },
+      { mes: '2027-03-01', nome: 'março', emAndamento: true, soma: linhas[1] },
+    ])
+    expect(mesesDoAno(2026, [], '2027-03-10')).toHaveLength(12)
+  })
+})
+
 describe('a mesa', () => {
   const registro = (dados: Partial<Registro> = {}): Registro => ({
     id: '1',
@@ -546,5 +592,321 @@ describe('recibos', () => {
     expect(lerPapel('x')).toBe('bobina')
     expect(lerEscolhaRecibo('cupom')).toBe('cupom')
     expect(lerEscolhaRecibo(undefined)).toBe('nao')
+  })
+})
+
+describe('DIZ-004: a conferência na mesa', () => {
+  it('R10: quantas correções esperam', () => {
+    expect(correcoesEsperando(1)).toBe('1 correção esperando aprovação')
+    expect(correcoesEsperando(2)).toBe('2 correções esperando aprovação')
+  })
+
+  const base = { em: null, eu: false, noLugarDe: [] }
+  const joao = { ...base, id: 'j', quem: 'João' }
+  const ana = { ...base, id: 'a', quem: 'Ana' }
+  const aprovada = { em: '2027-01-03T14:40:00Z' }
+
+  it.each([
+    [[joao, ana], 'Falta a aprovação de João e Ana.'],
+    [[{ ...joao, ...aprovada }, ana], 'Falta a aprovação de Ana.'],
+    [[joao, ana, { ...ana, quem: 'Pedro' }], 'Falta a aprovação de João, Ana e Pedro.'],
+    [[{ ...joao, ...aprovada }], null],
+  ])('R02: quem falta', (aprovacoes, frase) => expect(faltaAprovar(aprovacoes)).toBe(frase))
+
+  it.each([
+    ['sozinho fecha direto', false, [], 'fechar'],
+    ['com outra pessoa, pede', false, [joao], 'pedir'],
+    ['espera quem falta', true, [{ ...joao, ...aprovada }, ana], 'esperar'],
+    ['todos aprovaram', true, [{ ...joao, ...aprovada }], 'fechar'],
+  ] as const)('R02, R04 e R08: %s', (_, emConferencia, aprovacoes, fase) =>
+    expect(faseDoFechamento({ lote: { emConferencia }, aprovacoes })).toBe(fase),
+  )
+
+  it('R05 e R06: quem pode ser indicado', () => {
+    const pessoas = [
+      { id: 'r', nome: 'Rosa', fecha: true },
+      { id: 'j', nome: 'João', fecha: true },
+      { id: 'p', nome: 'Padre', fecha: false },
+    ]
+    const nomes = (lista: readonly { nome: string }[]) => lista.map((p) => p.nome)
+    expect(nomes(paraConferir(pessoas, 'r', 'j'))).toEqual(['Padre'])
+    expect(nomes(paraFechar(pessoas, 'r'))).toEqual(['João'])
+  })
+
+  it('R01 e R06: quem fecha', () => {
+    expect(fraseDeQuemFecha('Rosa', { id: 'r', nome: 'Rosa', indicadoPor: null })).toBe(
+      'Aberto por Rosa. Só quem abriu fecha este lote.',
+    )
+    expect(fraseDeQuemFecha('Rosa', { id: 'j', nome: 'João', indicadoPor: 'Padre' })).toBe(
+      'Aberto por Rosa. Quem fecha é João, por indicação de Padre.',
+    )
+  })
+
+  const linha = (dados: Partial<RegistroHistorico>): RegistroHistorico => ({
+    ocorridoEm: '2027-01-03T11:40:00Z',
+    quem: 'Ana',
+    acao: 'update',
+    entidade: 'lote_lancamento',
+    campos: [],
+    ...dados,
+  })
+  const caiu = linha({ entidade: 'lote_aprovacao', campos: ['caiu_em'], detalhe: 'João' })
+  it.each([
+    [
+      [linha({ campos: ['conferencia_pedida_em', 'conferencia_pedida_por'] })],
+      'Pediu a conferência',
+    ],
+    [[linha({ entidade: 'lote_aprovacao', acao: 'insert' })], 'Conferiu e aprovou'],
+    [
+      [
+        linha({ entidade: 'contribuicao' }),
+        linha({ entidade: 'contribuicao', acao: 'insert' }),
+        linha({
+          entidade: 'correcao_pedida',
+          acao: 'aprovou',
+          detalhe: 'a correção pedida por João: valor errado',
+        }),
+      ],
+      'Aprovou a correção pedida por João: valor errado',
+    ],
+    [
+      [linha({ entidade: 'lote_indicacao', acao: 'insert', detalhe: 'João para fechar: viajou' })],
+      'Indicou João para fechar: viajou',
+    ],
+    [
+      [linha({ entidade: 'contribuicao', acao: 'insert' }), linha({ campos: ['versao'] }), caiu],
+      'Registrou uma contribuição. Caiu a aprovação de João',
+    ],
+    [
+      [linha({ campos: ['conferencia_pedida_em'] }), caiu, { ...caiu, detalhe: 'Rita' }],
+      'Mudou o dinheiro contado. Caíram as aprovações de João e Rita',
+    ],
+  ])('R09: o histórico conta', (linhas, texto) =>
+    expect(resumirHistorico(linhas).map((e) => e.texto)).toEqual([texto]),
+  )
+})
+
+describe('DIZ-002-R01 e R03: o total do período', () => {
+  const lote = (dados: object) => ({
+    situacao: 'fechado' as const,
+    contribuicoes: 1,
+    total: 0,
+    formas: { dinheiro: 0, debito: 0, credito: 0, pix: 0 },
+    ...dados,
+  })
+
+  it('soma os lotes por forma, sem erro de centavo', () => {
+    expect(
+      somarLotes([
+        lote({ total: 0.1, formas: { dinheiro: 0.1, debito: 0, credito: 0, pix: 0 } }),
+        lote({
+          situacao: 'aberto',
+          contribuicoes: 3,
+          total: 50.2,
+          formas: { dinheiro: 0.2, debito: 0, credito: 0, pix: 50 },
+        }),
+        lote({ situacao: 'divergente', contribuicoes: 0 }),
+      ]),
+    ).toEqual({
+      total: 50.3,
+      formas: { dinheiro: 0.3, debito: 0, credito: 0, pix: 50 },
+      contribuicoes: 4,
+      abertos: 1,
+    })
+  })
+
+  it('R07: a frase da entrada do Dízimo', () => {
+    expect(fraseDoMes('2027-01-01', 'R$ 500,00')).toBe('Total de janeiro: R$ 500,00')
+    expect(fraseDoMes('2027-01-01', null)).toBe('Sem lotes em janeiro')
+  })
+
+  it('avisa quantos lotes ainda estão abertos', () => {
+    expect(fraseDeAbertos(1)).toBe('1 lote ainda aberto: os valores podem mudar')
+    expect(fraseDeAbertos(2)).toBe('2 lotes ainda abertos: os valores podem mudar')
+  })
+})
+
+describe('DIZ-002-R02: o fim de semana', () => {
+  const hoje = '2026-12-30' // quarta
+  const virada = { tipo: 'fim-de-semana', inicio: '2026-12-28', fim: '2027-01-03' } as const
+  const dezembro = { tipo: 'mes', inicio: '2026-12-01', fim: '2026-12-31' } as const
+
+  it('vai de segunda a domingo, atravessando o ano', () => {
+    expect(lerPeriodo({ domingo: '2027-01-03' }, hoje)).toEqual(virada)
+    // Qualquer dia da semana leva à semana dele.
+    expect(lerPeriodo({ domingo: '2026-12-28' }, hoje)).toEqual(virada)
+    expect(lerPeriodo({ domingo: '2027-01-04' }, hoje).inicio).toBe('2027-01-04')
+  })
+
+  it.each([
+    ['segunda', '2026-12-28', '2026-12-27'],
+    ['sexta', '2027-01-01', '2026-12-27'],
+    ['sábado', '2027-01-02', '2027-01-03'],
+    ['domingo', '2027-01-03', '2027-01-03'],
+  ])('sem data válida, na %s abre o certo', (_, dia, domingo) => {
+    expect(lerPeriodo({ domingo: '2027-02-31' }, dia).fim).toBe(domingo)
+    expect(lerPeriodo({ domingo: '' }, dia).fim).toBe(domingo)
+  })
+
+  it('sem nada no endereço, ou com mês inválido, abre o mês atual', () => {
+    expect(lerPeriodo({}, hoje)).toEqual(dezembro)
+    expect(lerPeriodo({ mes: '2026-13' }, hoje)).toEqual(dezembro)
+    expect(lerPeriodo({ mes: '2026-02' }, hoje).fim).toBe('2026-02-28')
+  })
+
+  it('anda para o anterior e o seguinte', () => {
+    expect(vizinho(virada, 1)).toMatchObject({ inicio: '2027-01-04', fim: '2027-01-10' })
+    expect(vizinho(virada, -1)).toMatchObject({ inicio: '2026-12-21', fim: '2026-12-27' })
+    expect(vizinho(dezembro, 1)).toMatchObject({ inicio: '2027-01-01', fim: '2027-01-31' })
+  })
+
+  it('ao trocar o tipo, fica perto de onde estava', () => {
+    expect(trocarTipo(dezembro, hoje).fim).toBe('2026-12-27')
+    expect(trocarTipo(lerPeriodo({ mes: '2026-10' }, hoje), hoje).fim).toBe('2026-10-25')
+    expect(trocarTipo(virada, '2027-02-10').inicio).toBe('2027-01-01')
+  })
+
+  it('na semana de hoje, volta ao mês de hoje, e não ao do domingo', () => {
+    const sabado = '2026-10-31'
+    const semana = trocarTipo(lerPeriodo({}, sabado), sabado)
+    expect(semana.fim).toBe('2026-11-01')
+    expect(trocarTipo(semana, sabado).inicio).toBe('2026-10-01')
+  })
+
+  it('das datas de um extrato guardado', () => {
+    expect(periodoDasDatas(virada.inicio, virada.fim)).toEqual(virada)
+    expect(periodoDasDatas(dezembro.inicio, dezembro.fim)).toEqual(dezembro)
+    // Segunda, dia 1.
+    expect(periodoDasDatas('2027-02-01', '2027-02-07')?.tipo).toBe('fim-de-semana')
+    // Nem semana nem mês inteiros.
+    expect(periodoDasDatas('2027-01-10', '2027-01-20')).toBeNull()
+    expect(periodoDasDatas('2027-01-05', '2027-01-11')).toBeNull()
+  })
+
+  it('o nome e o endereço', () => {
+    expect(nomeDoPeriodo(virada)).toBe('28/12/2026 a 03/01/2027')
+    expect(nomeDoPeriodo(dezembro)).toBe('dezembro de 2026')
+    expect(enderecoDoPeriodo(virada)).toBe('/dizimo/prestacao-de-contas?domingo=2027-01-03')
+    expect(enderecoDoPeriodo(dezembro)).toBe('/dizimo/prestacao-de-contas?mes=2026-12')
+  })
+})
+
+describe('DIZ-002-R08: os dias da Secretaria', () => {
+  const lote = (data: string, origem = 'secretaria' as const) => ({ id: data, data, origem })
+
+  it('de segunda a sábado, cada dia com os lotes dele', () => {
+    const dias = diasDaSecretaria('2026-12-28', [
+      lote('2026-12-30'),
+      lote('2026-12-30'),
+      { ...lote('2026-12-29'), origem: 'missa' as const },
+    ])
+    expect(dias.map((d) => [d.data, d.lotes.length])).toEqual([
+      ['2026-12-28', 0],
+      ['2026-12-29', 0],
+      ['2026-12-30', 2],
+      ['2026-12-31', 0],
+      ['2027-01-01', 0],
+      ['2027-01-02', 0],
+    ])
+  })
+
+  it('o domingo só aparece se tiver lote: senão, o valor somaria sem se ver', () => {
+    expect(diasDaSecretaria('2026-12-28', [lote('2027-01-03')]).at(-1)?.data).toBe('2027-01-03')
+  })
+
+  it.each([
+    [{ origem: 'secretaria', data: '2026-12-29' }, ['secretaria', '2026-12-29', null]],
+    // Sábado: se a pessoa trocar para missa, o horário já é do dia.
+    [{ origem: 'secretaria', data: '2026-12-26' }, ['secretaria', '2026-12-26', '16:00']],
+    [{ origem: 'secretaria', data: '2026-12-31' }, ['secretaria', '2026-12-30', null]],
+    [{ origem: 'secretaria', data: '2027-02-31' }, ['secretaria', '2026-12-30', null]],
+    [{ origem: 'outra', data: '2026-12-27', horario: '09:00' }, ['missa', '2026-12-27', '09:00']],
+    [{}, ['missa', '2026-12-30', null]],
+  ])('do endereço %o', (endereco, [origem, data, horario]) =>
+    expect(lerAbertura(endereco, '2026-12-30', '10:00')).toEqual({ origem, data, horario }),
+  )
+})
+
+describe('DIZ-002-R05: o texto para o grupo', () => {
+  const totais = {
+    total: 300,
+    formas: { dinheiro: 200, debito: 0, credito: 0, pix: 100 },
+    contribuicoes: 3,
+    abertos: 0,
+  }
+  const emReais = (valor: number) => `R$ ${valor},00`
+
+  it('traz o que é, as formas, a quantidade e o total', () => {
+    expect(textoDoExtrato(['Missa de domingo, 9h', '03/01/2027'], totais, emReais)).toBe(
+      [
+        'Dízimo',
+        'Missa de domingo, 9h',
+        '03/01/2027',
+        '',
+        'Dinheiro: R$ 200,00',
+        'Cartão de débito: R$ 0,00',
+        'Cartão de crédito: R$ 0,00',
+        'PIX: R$ 100,00',
+        '',
+        '3 contribuições',
+        'Total: R$ 300,00',
+      ].join('\n'),
+    )
+  })
+
+  it('do lote: sem as estornadas, e sem nenhum nome dos que o lote traz', () => {
+    const registro = (id: string, valor: number, estornadoEm: string | null = null): Registro => ({
+      id,
+      dizimista: { id: 'd', codigo: 4321, nome: 'Rosa Teste' },
+      competencia: '2027-01-01',
+      valor,
+      forma: 'dinheiro',
+      dataPagamento: '2027-01-05',
+      quem: 'Ana',
+      em: '2027-01-05T12:10:00Z',
+      estornadoEm,
+      estornadoPor: estornadoEm && 'Bento',
+      motivoEstorno: null,
+      corrige: false,
+      envio: id,
+    })
+    const lote: Lote = {
+      id: 'l',
+      origem: 'secretaria',
+      data: '2027-01-05',
+      horario: null,
+      situacao: 'divergente',
+      recebidoPor: 'Marta',
+      abertoPor: 'Ana',
+      abertoEm: '2027-01-05T12:00:00Z',
+      fechadoPor: 'Ana',
+      fechadoEm: '2027-01-05T13:00:00Z',
+      contado: { dinheiro: 40 },
+      justificativa: 'Rosa levou o troco',
+      semConferencia: true,
+      emConferencia: false,
+      versao: 1,
+    }
+    const registros = [registro('a', 50), registro('b', 7, '2027-01-05T12:20:00Z')]
+    expect(extratoDoLote({ lote, registros }, emReais)).toBe(
+      [
+        'Dízimo',
+        'Recebido na Secretaria',
+        '05/01/2027',
+        '',
+        'Dinheiro: R$ 50,00',
+        'Cartão de débito: R$ 0,00',
+        'Cartão de crédito: R$ 0,00',
+        'PIX: R$ 0,00',
+        '',
+        '1 contribuição',
+        'Total: R$ 50,00',
+      ].join('\n'),
+    )
+  })
+
+  it('com lote aberto, diz que pode mudar', () => {
+    const texto = textoDoExtrato(['janeiro de 2027'], { ...totais, abertos: 2 }, emReais)
+    expect(texto.endsWith('\n\n2 lotes ainda abertos: os valores podem mudar.')).toBe(true)
   })
 })

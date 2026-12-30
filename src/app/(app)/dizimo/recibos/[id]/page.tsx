@@ -9,16 +9,12 @@ import { emitirSegundaVia } from '@/modules/dizimo/servidor/acoes/emitir-recibo'
 
 export default async function Pagina({ params }: PageProps<'/dizimo/recibos/[id]'>) {
   const { id } = await params
-  const { recibo, papel } = await consultarRecibo(id)
+  const { recibo, papel, voltar } = await consultarRecibo(id)
 
   return (
     <div className="flex flex-col gap-6 print:block">
       <div className="flex flex-col gap-6 print:hidden">
-        {recibo.lote ? (
-          <Voltar href={`/dizimo/lotes/${recibo.lote}`} para="o lote" />
-        ) : (
-          <Voltar href="/dizimo" para="Dízimo" />
-        )}
+        <Voltar {...voltar} />
         <CabecalhoPagina
           titulo={`Recibo nº ${recibo.numero}`}
           descricao={

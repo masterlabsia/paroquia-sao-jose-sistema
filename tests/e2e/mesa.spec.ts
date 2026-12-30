@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { hojeNaParoquia } from '@/lib/hoje'
+
 import { clienteDoPapel } from '../setup/clientes'
-import { limparDizimo, prepararCartao } from '../setup/limpeza-dizimo'
-import { CONTA_DO_PAPEL } from '../setup/matriz-rbac'
+import { desligarChaveDaSecretaria, limparDizimo, prepararCartao } from '../setup/limpeza-dizimo'
+import { CONTA_DO_PAPEL, CONTA_PASTORAL_2 } from '../setup/matriz-rbac'
 import { abrirLote as abrir, entrar } from './apoio'
 
 const PREFIXO = 'Teste Mesa'
@@ -19,13 +21,17 @@ test.beforeAll(async () => {
 // Cada teste limpa só o que criou: rodam em paralelo, e o que acabasse primeiro
 // tentaria apagar a pessoa do outro.
 let prefixo = PREFIXO
-test.afterEach(() => limparDizimo(lotes.splice(0), prefixo))
+let ligouChave = false
+test.afterEach(async () => {
+  if (ligouChave) await desligarChaveDaSecretaria()
+  await limparDizimo(lotes.splice(0), prefixo)
+})
 
 test('plantão em dois computadores, do lote aberto ao fechado', async ({ browser }) => {
   prefixo = PREFIXO
   const [mesa1, mesa2] = await Promise.all([
     entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
-    entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
+    entrar(browser, CONTA_PASTORAL_2),
   ])
 
   // Um abre; o outro, ao abrir a mesma missa, entra no mesmo lote.
@@ -92,20 +98,31 @@ test('plantão em dois computadores, do lote aberto ao fechado', async ({ browse
   await expect(linhas(mesa1)).toHaveCount(3)
   await expect(totais(mesa2)).toContainText('R$ 60,00', { timeout: 10_000 })
 
-  // M24: não bateu, mostra onde e pede justificativa.
-  await mesa2.getByRole('button', { name: 'Fechar lote' }).click()
-  await mesa2.getByLabel('Dinheiro contado').fill('55')
-  await expect(mesa2.getByText('Dinheiro: faltam R$ 5,00.')).toBeVisible()
-  await mesa2.getByRole('button', { name: 'Fechar com diferença' }).click()
-  await expect(mesa2.getByText(/escreva a justificativa/)).toBeVisible()
-  await mesa2.getByLabel('Justificativa').fill('faltou uma nota de cinco')
-  await mesa2.getByRole('button', { name: 'Fechar com diferença' }).click()
-  await expect(mesa2.getByText('Divergente', { exact: true })).toBeVisible()
-  await expect(totais(mesa2)).toContainText('Faltou R$ 5,00')
+  // M24 e DIZ-004-R02: não bateu, mostra onde e pede justificativa. Quem abriu conta.
+  await mesa1.getByRole('button', { name: 'Pedir conferência' }).click()
+  const pedido = mesa1.getByRole('dialog')
+  await pedido.getByLabel('Dinheiro contado').fill('55')
+  await expect(pedido.getByText('Dinheiro: faltam R$ 5,00.')).toBeVisible()
+  await pedido.getByRole('button', { name: 'Pedir conferência' }).click()
+  await expect(pedido.getByText(/escreva a justificativa/)).toBeVisible()
+  await pedido.getByLabel('Justificativa').fill('faltou uma nota de cinco')
+  await pedido.getByRole('button', { name: 'Pedir conferência' }).click()
+  await expect(mesa1.getByText('Falta a aprovação de João Siqueira.')).toBeVisible()
+  await expect(mesa1.getByRole('button', { name: 'Fechar lote' })).toHaveCount(0)
+
+  // DIZ-004-R03: João vê a diferença e a justificativa antes de aprovar.
+  await expect(totais(mesa2)).toContainText('Faltou R$ 5,00', { timeout: 10_000 })
+  await expect(totais(mesa2)).toContainText('faltou uma nota de cinco')
+  await mesa2.getByRole('button', { name: 'Conferi e aprovo' }).click()
+  await expect(mesa2.getByText(/^Aprovado por João Siqueira às \d+h/)).toBeVisible()
+  await mesa1.getByRole('button', { name: 'Fechar lote' }).click()
+  await mesa1.getByRole('button', { name: 'Fechar com diferença' }).click()
+  await expect(mesa1.getByText('Divergente', { exact: true })).toBeVisible()
+  await expect(mesa1.getByText('Sem segunda conferência')).toHaveCount(0)
 
   // O outro computador percebe e para de oferecer o registro.
-  await expect(mesa1.getByText('Divergente', { exact: true })).toBeVisible({ timeout: 10_000 })
-  await expect(mesa1.getByRole('heading', { name: 'Registrar contribuição' })).toHaveCount(0)
+  await expect(mesa2.getByText('Divergente', { exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(mesa2.getByRole('heading', { name: 'Registrar contribuição' })).toHaveCount(0)
 
   await mesa1.getByRole('button', { name: 'Ver histórico do lote' }).click()
   for (const ato of ['Abriu o lote', 'Fechou o lote', 'Corrigiu uma contribuição']) {
@@ -119,7 +136,8 @@ test('plantão em dois computadores, do lote aberto ao fechado', async ({ browse
 test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozinho não é uso', async ({
   browser,
 }) => {
-  prefixo = 'Teste Mesa Sem Pessoa'
+  // Não começa por PREFIXO: a limpeza do outro teste, em paralelo, levaria esta pessoa.
+  prefixo = 'Teste Só Leitura'
   const [pastoral, paroco, secretaria] = await Promise.all([
     entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
     entrar(browser, CONTA_DO_PAPEL.paroco),
@@ -162,6 +180,7 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
   await prepararCartao(rosa[0]!.id, 2025, eu.user!.id)
 
   // M30: o pároco liga a chave, e a Secretaria registra só no lote dela.
+  ligouChave = true
   await paroco.getByRole('button', { name: 'Permitir que a Secretaria registre' }).click()
   await expect(
     paroco.getByRole('button', { name: 'Voltar o registro para a Pastoral' }),
@@ -170,11 +189,27 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
   await secretaria.goto('/dizimo')
   await expect(secretaria.getByRole('link', { name: 'Abrir lote' })).toBeVisible()
   await expect(secretaria.getByRole('region', { name: 'Missas sem lote' })).toHaveCount(0)
+  // DIZ-002-R01 e R07: nem total do mês, nem parcial só com os lotes dela.
+  await expect(secretaria.getByRole('link', { name: 'Lotes', exact: false })).toBeVisible()
+  await expect(secretaria.getByText(/^(Total de|Sem lotes em)/)).toHaveCount(0)
+  expect((await secretaria.goto('/dizimo/prestacao-de-contas'))?.status()).toBe(404)
   await secretaria.goto('/dizimo/lotes/novo')
   await expect(secretaria.getByLabel('De onde vem')).toHaveCount(0)
   await secretaria.getByRole('button', { name: 'Abrir lote' }).click()
   await secretaria.waitForURL(/\/dizimo\/lotes\/[0-9a-f-]{36}$/)
-  lotes.push(secretaria.url().split('/').at(-1)!)
+  const daSecretaria = secretaria.url().split('/').at(-1)!
+  lotes.push(daSecretaria)
+  // DIZ-002-R05: no lote dela, copia o extrato.
+  await expect(secretaria.getByRole('button', { name: 'Copiar extrato' })).toBeVisible()
+  // DIZ-002-R08: o lote dela aparece no dia, para a Pastoral.
+  const outraAba = await pastoral.context().newPage()
+  await outraAba.goto(`/dizimo/prestacao-de-contas?domingo=${hojeNaParoquia()}`)
+  await expect(
+    outraAba
+      .getByRole('region', { name: 'Secretaria', exact: true })
+      .locator(`a[href="/dizimo/lotes/${daSecretaria}"]`),
+  ).toBeVisible()
+  await outraAba.close()
   await expect(secretaria.getByRole('heading', { name: 'Registrar contribuição' })).toBeVisible()
   await secretaria.getByLabel('Nome ou código').fill(nome)
   await secretaria.keyboard.press('Enter')

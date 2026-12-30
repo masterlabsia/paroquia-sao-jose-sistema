@@ -1,8 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 import { limparDizimo } from '../setup/limpeza-dizimo'
 import { CONTA_DO_PAPEL } from '../setup/matriz-rbac'
-import { abrirLote, entrar } from './apoio'
+import { abrirLote, entrar, vigiarImpressora } from './apoio'
 
 const PREFIXO = 'Teste Recibo'
 const NOME = `${PREFIXO} Joana ${Date.now()}`
@@ -13,22 +13,6 @@ test.beforeAll(async () => {
   config({ path: '.env.local', quiet: true })
 })
 test.afterAll(() => limparDizimo(lotes, PREFIXO))
-
-/** Anota o que iria para a impressora, inclusive a partir do quadro invisível. */
-async function vigiarImpressora(page: Page) {
-  const impressos: string[] = []
-  await page.context().exposeFunction('anotarImpressao', (caminho: string) => {
-    impressos.push(caminho)
-  })
-  await page.context().addInitScript(() => {
-    window.print = () =>
-      (window as unknown as { anotarImpressao: (c: string) => void }).anotarImpressao(
-        window.location.pathname,
-      )
-  })
-  await page.reload()
-  return impressos
-}
 
 test('recibo ao salvar, 2ª via, cancelamento, entrega e extrato', async ({ browser }) => {
   const [mesa, paroco] = await Promise.all([

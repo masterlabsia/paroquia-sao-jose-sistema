@@ -33,6 +33,8 @@ export interface CorrigirRegistroProps {
   modo: Correcao
   mesBase: string
   soPix: boolean
+  /** Lote fechado: vira pedido, e outra pessoa aprova (DIZ-004-R10). */
+  pede: boolean
   aoFechar: () => void
   aoEstornar: (id: string, motivo: string) => Promise<ResultadoMesa>
   aoCorrigir: (pedido: PedidoCorrecao) => Promise<ResultadoMesa>
@@ -49,6 +51,7 @@ export function CorrigirRegistro({
   modo,
   mesBase,
   soPix,
+  pede,
   aoFechar,
   aoEstornar,
   aoCorrigir,
@@ -105,14 +108,22 @@ export function CorrigirRegistro({
         >
           <DialogHeader>
             <DialogTitle>
-              {corrigindo ? 'Corrigir contribuição' : 'Estornar contribuição'}
+              {pede
+                ? corrigindo
+                  ? 'Pedir correção'
+                  : 'Pedir estorno'
+                : corrigindo
+                  ? 'Corrigir contribuição'
+                  : 'Estornar contribuição'}
             </DialogTitle>
             <DialogDescription>
               {r.dizimista.codigo} · {r.dizimista.nome}, {reais(r.valor)}, {ROTULO_FORMA[r.forma]},{' '}
               {nomeDaCompetencia(r.competencia)}.{' '}
-              {corrigindo
-                ? 'O registro atual é estornado, e o certo entra no lugar.'
-                : 'O registro continua na lista, marcado como estornado, e sai da soma. Não dá para desfazer.'}
+              {pede
+                ? 'O lote já fechou: nada muda até outra pessoa aprovar.'
+                : corrigindo
+                  ? 'O registro atual é estornado, e o certo entra no lugar.'
+                  : 'O registro continua na lista, marcado como estornado, e sai da soma. Não dá para desfazer.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -164,8 +175,18 @@ export function CorrigirRegistro({
             <Botao variante="discreto" onClick={aoFechar}>
               Cancelar
             </Botao>
-            <Botao type="submit" variante={corrigindo ? 'primario' : 'perigo'} disabled={pendente}>
-              {pendente ? 'Salvando…' : corrigindo ? 'Salvar correção' : 'Estornar contribuição'}
+            <Botao
+              type="submit"
+              variante={corrigindo || pede ? 'primario' : 'perigo'}
+              disabled={pendente}
+            >
+              {pendente
+                ? 'Salvando…'
+                : pede
+                  ? 'Enviar pedido'
+                  : corrigindo
+                    ? 'Salvar correção'
+                    : 'Estornar contribuição'}
             </Botao>
           </DialogFooter>
         </form>

@@ -35,7 +35,9 @@ describe('caminho B — isolamento do módulo', () => {
 
     for (const arquivo of fontes) {
       const conteudo = readFileSync(arquivo, 'utf8')
-      const importa = /from\s+['"](@\/lib\/db\/admin|.*\/lib\/db\/admin)/.test(conteudo)
+      const importa = /(?:from\s+|import\(\s*)['"](@\/lib\/db\/admin|.*\/lib\/db\/admin)/.test(
+        conteudo,
+      )
       if (importa && !ehAutorizado(arquivo)) infratores.push(arquivo)
     }
 

@@ -1,23 +1,23 @@
 import {
   pgTable,
   index,
-  pgPolicy,
-  check,
-  bigint,
-  uuid,
-  text,
-  jsonb,
-  inet,
-  timestamp,
   uniqueIndex,
   foreignKey,
-  boolean,
+  pgPolicy,
+  check,
+  uuid,
   date,
+  numeric,
+  text,
+  timestamp,
+  boolean,
+  bigint,
+  jsonb,
+  inet,
   smallint,
   unique,
   integer,
   time,
-  numeric,
   pgEnum,
   pgSchema,
 } from 'drizzle-orm/pg-core'
@@ -63,6 +63,90 @@ export const statusPapel = pgEnum('status_papel', [
   'revogado',
 ])
 
+export const correcaoPedida = pgTable(
+  'correcao_pedida',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    contribuicaoId: uuid('contribuicao_id').notNull(),
+    loteId: uuid('lote_id').notNull(),
+    dizimistaId: uuid('dizimista_id'),
+    competencia: date(),
+    valor: numeric({ precision: 12, scale: 2 }),
+    forma: formaContribuicao(),
+    envioId: uuid('envio_id'),
+    motivo: text().notNull(),
+    pedidoPor: uuid('pedido_por').notNull(),
+    pedidoEm: timestamp('pedido_em', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    aprovada: boolean(),
+    decididoPor: uuid('decidido_por'),
+    decididoEm: timestamp('decidido_em', { withTimezone: true, mode: 'string' }),
+    motivoRecusa: text('motivo_recusa'),
+  },
+  (table) => [
+    index('correcao_lote').using('btree', table.loteId.asc().nullsLast().op('uuid_ops')),
+    uniqueIndex('correcao_uma_aprovada')
+      .using('btree', table.contribuicaoId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`aprovada`),
+    uniqueIndex('correcao_uma_em_espera')
+      .using('btree', table.contribuicaoId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(aprovada IS NULL)`),
+    foreignKey({
+      columns: [table.contribuicaoId],
+      foreignColumns: [contribuicao.id],
+      name: 'correcao_pedida_contribuicao_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.decididoPor],
+      foreignColumns: [users.id],
+      name: 'correcao_pedida_decidido_por_fkey',
+    }),
+    foreignKey({
+      columns: [table.dizimistaId],
+      foreignColumns: [dizimista.id],
+      name: 'correcao_pedida_dizimista_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.loteId],
+      foreignColumns: [loteLancamento.id],
+      name: 'correcao_pedida_lote_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.pedidoPor],
+      foreignColumns: [users.id],
+      name: 'correcao_pedida_pedido_por_fkey',
+    }),
+    pgPolicy('correcao_leitura', {
+      as: 'permissive',
+      for: 'select',
+      to: ['authenticated'],
+      using: sql`(( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema, 'tesouraria'::papel_sistema, 'pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
+   FROM lote_lancamento l
+  WHERE ((l.id = correcao_pedida.lote_id) AND (l.aberto_por = ( SELECT auth.uid() AS uid)))))))`,
+    }),
+    check(
+      'correcao_completa_ou_estorno',
+      sql`num_nonnulls(dizimista_id, competencia, valor, forma, envio_id) = ANY (ARRAY[0, 5])`,
+    ),
+    check(
+      'correcao_decisao',
+      sql`CHECK (
+CASE
+    WHEN (aprovada IS NULL) THEN ((decidido_por IS NULL) AND (decidido_em IS NULL) AND (motivo_recusa IS NULL))
+    ELSE ((decidido_por IS NOT NULL) AND (decidido_em IS NOT NULL) AND (decidido_por <> pedido_por) AND
+    CASE
+        WHEN aprovada THEN (motivo_recusa IS NULL)
+        ELSE ((COALESCE(length(btrim(motivo_recusa)), 0) >= 10) AND (COALESCE(length(btrim(motivo_recusa)), 0) <= 500))
+    END)
+END)`,
+    ),
+    check('correcao_motivo', sql`(length(btrim(motivo)) >= 10) AND (length(btrim(motivo)) <= 500)`),
+    check(
+      'correcao_valida',
+      sql`(valor > (0)::numeric) AND (EXTRACT(day FROM competencia) = (1)::numeric)`,
+    ),
+  ],
+)
+
 export const auditLog = pgTable(
   'audit_log',
   {
@@ -105,14 +189,18 @@ export const auditLog = pgTable(
       'btree',
       table.ocorridoEm.desc().nullsFirst().op('timestamptz_ops'),
     ),
+    pgPolicy('audit_log_escrita_app_admin', {
+      as: 'permissive',
+      for: 'insert',
+      to: ['app_admin'],
+      withCheck: sql`((ator_id IS NOT NULL) OR (ator_origem IS NOT NULL))`,
+    }),
+    pgPolicy('audit_log_leitura_app_admin', { as: 'permissive', for: 'select', to: ['app_admin'] }),
     pgPolicy('audit_log_leitura_autorizada', {
       as: 'permissive',
       for: 'select',
       to: ['authenticated'],
-      using: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'conselho_economico'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel)`,
     }),
-    pgPolicy('audit_log_leitura_app_admin', { as: 'permissive', for: 'select', to: ['app_admin'] }),
-    pgPolicy('audit_log_escrita_app_admin', { as: 'permissive', for: 'insert', to: ['app_admin'] }),
     check(
       'audit_log_acao_valida',
       sql`acao = ANY (ARRAY['insert'::text, 'update'::text, 'delete'::text, 'select_sensivel'::text, 'login'::text, 'login_falha'::text, 'export'::text])`,
@@ -187,22 +275,23 @@ export const usuarioPapel = pgTable(
       foreignColumns: [users.id],
       name: 'usuario_papel_solicitado_por_fkey',
     }),
-    pgPolicy('usuario_papel_leitura', {
+    pgPolicy('usuario_papel_aprovacao', {
+      as: 'permissive',
+      for: 'update',
+      to: ['authenticated'],
+      using: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema]) AS tem_papel)`,
+      withCheck: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema]) AS tem_papel)`,
+    }),
+    pgPolicy('usuario_papel_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
+    pgPolicy('usuario_papel_leitura_app_admin', {
       as: 'permissive',
       for: 'select',
-      to: ['authenticated'],
-      using: sql`((auth_user_id = ( SELECT auth.uid() AS uid)) OR ( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel))`,
+      to: ['app_admin'],
     }),
     pgPolicy('usuario_papel_solicitacao', {
       as: 'permissive',
       for: 'insert',
       to: ['authenticated'],
-    }),
-    pgPolicy('usuario_papel_aprovacao', { as: 'permissive', for: 'update', to: ['authenticated'] }),
-    pgPolicy('usuario_papel_leitura_app_admin', {
-      as: 'permissive',
-      for: 'select',
-      to: ['app_admin'],
     }),
     check(
       'usuario_papel_autorizacao_completa',
@@ -226,6 +315,102 @@ END)`,
     check(
       'usuario_papel_segregacao_funcao',
       sql`(aprovado_por IS NULL) OR (aprovado_por <> solicitado_por) OR (autorizacao IS NOT NULL)`,
+    ),
+  ],
+)
+
+export const loteAprovacao = pgTable(
+  'lote_aprovacao',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    loteId: uuid('lote_id').notNull(),
+    pessoa: uuid().notNull(),
+    aprovadoEm: timestamp('aprovado_em', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    caiuEm: timestamp('caiu_em', { withTimezone: true, mode: 'string' }),
+  },
+  (table) => [
+    index('lote_aprovacao_lote').using('btree', table.loteId.asc().nullsLast().op('uuid_ops')),
+    uniqueIndex('lote_aprovacao_uma_valendo')
+      .using(
+        'btree',
+        table.loteId.asc().nullsLast().op('uuid_ops'),
+        table.pessoa.asc().nullsLast().op('uuid_ops'),
+      )
+      .where(sql`(caiu_em IS NULL)`),
+    foreignKey({
+      columns: [table.loteId],
+      foreignColumns: [loteLancamento.id],
+      name: 'lote_aprovacao_lote_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.pessoa],
+      foreignColumns: [users.id],
+      name: 'lote_aprovacao_pessoa_fkey',
+    }),
+    pgPolicy('lote_aprovacao_leitura', {
+      as: 'permissive',
+      for: 'select',
+      to: ['authenticated'],
+      using: sql`(( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema, 'tesouraria'::papel_sistema, 'pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
+   FROM lote_lancamento l
+  WHERE ((l.id = lote_aprovacao.lote_id) AND (l.aberto_por = ( SELECT auth.uid() AS uid)))))))`,
+    }),
+  ],
+)
+
+export const loteIndicacao = pgTable(
+  'lote_indicacao',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    loteId: uuid('lote_id').notNull(),
+    noLugarDe: uuid('no_lugar_de'),
+    indicado: uuid().notNull(),
+    motivo: text().notNull(),
+    indicadoPor: uuid('indicado_por').notNull(),
+    indicadoEm: timestamp('indicado_em', { withTimezone: true, mode: 'string' })
+      .default(sql`clock_timestamp()`)
+      .notNull(),
+  },
+  (table) => [
+    index('lote_indicacao_lote').using(
+      'btree',
+      table.loteId.asc().nullsLast().op('uuid_ops'),
+      table.noLugarDe.asc().nullsLast().op('timestamptz_ops'),
+      table.indicadoEm.desc().nullsFirst().op('uuid_ops'),
+    ),
+    foreignKey({
+      columns: [table.indicado],
+      foreignColumns: [users.id],
+      name: 'lote_indicacao_indicado_fkey',
+    }),
+    foreignKey({
+      columns: [table.indicadoPor],
+      foreignColumns: [users.id],
+      name: 'lote_indicacao_indicado_por_fkey',
+    }),
+    foreignKey({
+      columns: [table.loteId],
+      foreignColumns: [loteLancamento.id],
+      name: 'lote_indicacao_lote_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.noLugarDe],
+      foreignColumns: [users.id],
+      name: 'lote_indicacao_no_lugar_de_fkey',
+    }),
+    pgPolicy('lote_indicacao_leitura', {
+      as: 'permissive',
+      for: 'select',
+      to: ['authenticated'],
+      using: sql`(( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema, 'tesouraria'::papel_sistema, 'pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
+   FROM lote_lancamento l
+  WHERE ((l.id = lote_indicacao.lote_id) AND (l.aberto_por = ( SELECT auth.uid() AS uid)))))))`,
+    }),
+    check(
+      'lote_indicacao_motivo',
+      sql`(length(btrim(motivo)) >= 10) AND (length(btrim(motivo)) <= 500)`,
     ),
   ],
 )
@@ -437,6 +622,10 @@ export const loteLancamento = pgTable(
     abertoEm: timestamp('aberto_em', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     fechadoPor: uuid('fechado_por'),
     fechadoEm: timestamp('fechado_em', { withTimezone: true, mode: 'string' }),
+    semConferencia: boolean('sem_conferencia').default(false).notNull(),
+    conferenciaPedidaEm: timestamp('conferencia_pedida_em', { withTimezone: true, mode: 'string' }),
+    conferenciaPedidaPor: uuid('conferencia_pedida_por'),
+    versao: integer().default(1).notNull(),
   },
   (table) => [
     index('lote_abertos')
@@ -456,19 +645,28 @@ export const loteLancamento = pgTable(
       name: 'lote_lancamento_aberto_por_fkey',
     }),
     foreignKey({
+      columns: [table.conferenciaPedidaPor],
+      foreignColumns: [users.id],
+      name: 'lote_lancamento_conferencia_pedida_por_fkey',
+    }),
+    foreignKey({
       columns: [table.fechadoPor],
       foreignColumns: [users.id],
       name: 'lote_lancamento_fechado_por_fkey',
     }),
-    pgPolicy('lote_fechamento', {
+    pgPolicy('lote_abertura', {
       as: 'permissive',
-      for: 'update',
+      for: 'insert',
       to: ['authenticated'],
-      using: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((aberto_por = ( SELECT auth.uid() AS uid)) AND ( SELECT secretaria_registra() AS secretaria_registra)))`,
-      withCheck: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((aberto_por = ( SELECT auth.uid() AS uid)) AND ( SELECT secretaria_registra() AS secretaria_registra)))`,
+      withCheck: sql`((aberto_por = ( SELECT auth.uid() AS uid)) AND (( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((origem = 'secretaria'::origem_lote) AND ( SELECT secretaria_registra() AS secretaria_registra))))`,
     }),
+    pgPolicy('lote_fechamento', { as: 'permissive', for: 'update', to: ['authenticated'] }),
     pgPolicy('lote_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
-    pgPolicy('lote_abertura', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
+    pgPolicy('lote_leitura_app_admin', { as: 'permissive', for: 'select', to: ['app_admin'] }),
+    check(
+      'lote_conferencia_completa',
+      sql`(conferencia_pedida_em IS NULL) = (conferencia_pedida_por IS NULL)`,
+    ),
     check(
       'lote_contado_valido',
       sql`(contado_dinheiro >= (0)::numeric) AND (contado_debito >= (0)::numeric) AND (contado_credito >= (0)::numeric)`,
@@ -485,9 +683,10 @@ export const loteLancamento = pgTable(
     check(
       'lote_situacao_coerente',
       sql`CHECK (
-CASE status
-    WHEN 'aberto'::status_lote THEN ((fechado_por IS NULL) AND (fechado_em IS NULL) AND (justificativa IS NULL) AND (contado_dinheiro IS NULL) AND (contado_debito IS NULL) AND (contado_credito IS NULL))
-    ELSE ((fechado_por IS NOT NULL) AND (fechado_em IS NOT NULL) AND ((contado_dinheiro IS NOT NULL) OR (origem = 'pix_direto'::origem_lote)) AND ((status <> 'divergente'::status_lote) OR (length(btrim(justificativa)) >= 10)))
+CASE
+    WHEN (status <> 'aberto'::status_lote) THEN ((fechado_por IS NOT NULL) AND (fechado_em IS NOT NULL) AND ((contado_dinheiro IS NOT NULL) OR (origem = 'pix_direto'::origem_lote)) AND ((status <> 'divergente'::status_lote) OR (length(btrim(justificativa)) >= 10)))
+    WHEN (conferencia_pedida_em IS NOT NULL) THEN ((fechado_por IS NULL) AND (fechado_em IS NULL) AND ((contado_dinheiro IS NOT NULL) OR (origem = 'pix_direto'::origem_lote)))
+    ELSE ((fechado_por IS NULL) AND (fechado_em IS NULL) AND (justificativa IS NULL) AND (contado_dinheiro IS NULL) AND (contado_debito IS NULL) AND (contado_credito IS NULL))
 END)`,
     ),
     check(
@@ -558,21 +757,21 @@ export const contribuicao = pgTable(
     }),
     unique('contribuicao_envio_unico').on(table.competencia, table.envioId),
     unique('contribuicao_substitui_id_key').on(table.substituiId),
-    pgPolicy('contribuicao_leitura', {
+    pgPolicy('contribuicao_estorno', {
       as: 'permissive',
-      for: 'select',
+      for: 'update',
       to: ['authenticated'],
-      using: sql`(( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema, 'tesouraria'::papel_sistema, 'pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
+      using: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
    FROM lote_lancamento l
   WHERE ((l.id = contribuicao.lote_id) AND (l.aberto_por = ( SELECT auth.uid() AS uid)))))))`,
     }),
-    pgPolicy('contribuicao_registro', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
-    pgPolicy('contribuicao_estorno', { as: 'permissive', for: 'update', to: ['authenticated'] }),
+    pgPolicy('contribuicao_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
     pgPolicy('contribuicao_leitura_app_admin', {
       as: 'permissive',
       for: 'select',
       to: ['app_admin'],
     }),
+    pgPolicy('contribuicao_registro', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
     check('contribuicao_competencia_dia_1', sql`EXTRACT(day FROM competencia) = (1)::numeric`),
     check(
       'contribuicao_estorno_completo',
@@ -597,14 +796,15 @@ export const paroquia = pgTable(
     reciboMensagem: text('recibo_mensagem'),
   },
   (table) => [
-    pgPolicy('paroquia_leitura', {
+    pgPolicy('paroquia_atualizacao', {
       as: 'permissive',
-      for: 'select',
+      for: 'update',
       to: ['authenticated'],
-      using: sql`true`,
+      using: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel)`,
+      withCheck: sql`( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema]) AS tem_papel)`,
     }),
     pgPolicy('paroquia_escrita', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
-    pgPolicy('paroquia_atualizacao', { as: 'permissive', for: 'update', to: ['authenticated'] }),
+    pgPolicy('paroquia_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
     pgPolicy('paroquia_leitura_app_admin', { as: 'permissive', for: 'select', to: ['app_admin'] }),
     check('paroquia_recibo_cabecalho_check', sql`length(recibo_cabecalho) <= 200`),
     check('paroquia_recibo_mensagem_check', sql`length(recibo_mensagem) <= 300`),

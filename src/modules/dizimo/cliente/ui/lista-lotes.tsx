@@ -2,12 +2,26 @@ import { Cartao } from '@/componentes/cartao'
 import { Pilula } from '@/componentes/pilula'
 import { Valor } from '@/componentes/valor'
 
-import { diaDoLote, nomeDoLote, ROTULO_SITUACAO, type ResumoLote } from '../../dominio/mesa'
+import {
+  diaDoLote,
+  nomeDoLote,
+  SEM_CONFERENCIA,
+  situacaoDoLote,
+  type ResumoLote,
+} from '../../dominio/mesa'
+import { somarLotes } from '../../dominio/periodo'
 import { LinkDaLinha } from './link-da-linha'
 
+export function PilulasDoLote(lote: ResumoLote) {
+  return (
+    <span className="flex flex-wrap gap-2">
+      <Pilula>{situacaoDoLote(lote)}</Pilula>
+      {lote.semConferencia ? <Pilula>{SEM_CONFERENCIA}</Pilula> : null}
+    </span>
+  )
+}
+
 export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
-  // Em centavos: em ponto flutuante a soma pode sair um centavo errada.
-  const total = lotes.reduce((soma, { total }) => soma + Math.round(total * 100), 0) / 100
   return (
     <Cartao className="overflow-x-auto p-0">
       <table className="w-full text-left">
@@ -34,11 +48,11 @@ export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
                 <LinkDaLinha href={`/dizimo/lotes/${lote.id}`}>{nomeDoLote(lote)}</LinkDaLinha>
                 <span className="block text-micro text-tinta-fraca">{diaDoLote(lote)}</span>
                 <span className="mt-1 block md:hidden">
-                  <Pilula>{ROTULO_SITUACAO[lote.situacao]}</Pilula>
+                  <PilulasDoLote {...lote} />
                 </span>
               </th>
               <td className="px-4 py-3 max-md:hidden">
-                <Pilula>{ROTULO_SITUACAO[lote.situacao]}</Pilula>
+                <PilulasDoLote {...lote} />
               </td>
               <td className="px-4 py-3 text-right text-corpo tabular-nums max-md:hidden">
                 {lote.contribuicoes}
@@ -57,7 +71,7 @@ export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
             {/* No celular estas duas colunas somem: `colSpan` criaria uma vazia. */}
             <td colSpan={2} className="max-md:hidden" />
             <td className="px-4 py-3 text-right text-corpo font-semibold">
-              <Valor>{total}</Valor>
+              <Valor>{somarLotes(lotes).total}</Valor>
             </td>
           </tr>
         </tfoot>

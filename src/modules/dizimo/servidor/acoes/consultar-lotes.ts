@@ -4,22 +4,40 @@ import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 
 import { exigirPapel } from '@/lib/auth/guards'
+import { temAlgumPapel } from '@/lib/auth/papeis'
 import { obterUsuario } from '@/lib/auth/sessao'
+import { reais } from '@/lib/dinheiro'
 import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
 import { ehUuid } from '@/lib/uuid'
 
+import { lerAbertura } from '../../dominio/abertura'
 import type { CartaoAEntregar } from '../../dominio/cartao'
-import { lerMes, somarMeses } from '../../dominio/competencia'
-import { somarDias } from '../../dominio/data'
+import { competenciaDe, lerMes } from '../../dominio/competencia'
+import { somarDias, type DataIso } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
-import { lerMissa, missasSemLote, missaSugerida, type Missa } from '../../dominio/missa'
+import { missasSemLote, type Missa } from '../../dominio/missa'
+import {
+  enderecoDoPeriodo,
+  fraseDoMes,
+  lerPeriodo,
+  mesInteiro,
+  somarLotes,
+  trocarTipo,
+} from '../../dominio/periodo'
 import { COOKIE_PAPEL, COOKIE_RECIBO, lerEscolhaRecibo, lerPapel } from '../../dominio/recibo'
 import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarCartaoAEntregar } from '../dados/cartoes'
 import { buscarDizimista } from '../dados/dizimistas'
-import { buscarDadosPix, buscarEstado, buscarResumos } from '../dados/lotes'
-import { buscarOriginal } from '../dados/recibos'
-import { LEEM_CADASTRO, LEEM_LOTES, OPERAM_LOTES } from '../papeis'
+import { buscarDadosPix, buscarEstado, buscarIndicaveis, buscarResumos } from '../dados/lotes'
+import { buscarExtratosEmitidos, buscarOriginal } from '../dados/recibos'
+import {
+  DECIDEM_CORRECAO,
+  LEEM_CADASTRO,
+  LEEM_LOTES,
+  LEEM_TODOS_OS_LOTES,
+  OPERAM_LOTES,
+  PASSAM_FECHAMENTO,
+} from '../papeis'
 
 // Leitura para RSC e rota, sem 'use server': com a diretiva viraria endpoint público.
 
@@ -28,17 +46,36 @@ export async function consultarInicio() {
   const papeis = await exigirPapel(...LEEM_LOTES, 'conselho_economico')
   const acesso = await acessoAosLotes(papeis)
   const opera = acesso.pastoral || acesso.secretaria
-  const [abertos, semLote] = await Promise.all([
+  const [abertos, semLote, mes] = await Promise.all([
     opera || acesso.leTodos ? buscarResumos() : null,
     // A Secretaria só vê os próprios lotes: para ela, toda missa pareceria sem lote.
     acesso.leTodos ? buscarMissasSemLote() : [],
+    // DIZ-002-R07: pelo mesmo motivo, um total só com os lotes dela enganaria.
+    acesso.leTodos ? buscarMes(competenciaDe(hojeNaParoquia())) : null,
   ])
   return {
     cadastro: LEEM_CADASTRO.some((papel) => papeis.includes(papel)),
     opera,
+    // Quem lê todos os lotes tem a prestação de contas (DIZ-002-R06).
+    conselho: papeis.includes('conselho_economico') && !acesso.leTodos,
     pastoral: acesso.pastoral,
     abertos,
     semLote,
+    mes: mes && {
+      endereco: enderecoDoPeriodo(mesInteiro(mes.inicio)),
+      titulo: fraseDoMes(
+        mes.inicio,
+        mes.lotes.length > 0 ? reais(somarLotes(mes.lotes).total) : null,
+      ),
+    },
+  }
+}
+
+/** Os lotes com data no mês. A competência das contribuições não entra. */
+async function buscarMes(inicio: DataIso) {
+  return {
+    inicio,
+    lotes: await buscarResumos(mesInteiro(inicio)),
   }
 }
 
@@ -53,42 +90,60 @@ async function buscarMissasSemLote(): Promise<Missa[]> {
 export async function consultarLotes(mes: unknown) {
   const papeis = await exigirPapel(...LEEM_LOTES)
   const acesso = await exigirLeituraDeLotes(papeis)
-  const inicio = lerMes(mes, hojeNaParoquia())
   return {
-    inicio,
+    ...(await buscarMes(lerMes(mes, hojeNaParoquia()))),
     opera: acesso.pastoral || acesso.secretaria,
-    lotes: await buscarResumos({ inicio, fim: somarDias(somarMeses(inicio, 1), -1) }),
   }
 }
 
-/** Do endereço vêm a data e o horário de uma missa sem lote (DIZ-001-R12). */
-export async function consultarAbertura(endereco: { data?: unknown; horario?: unknown }) {
+/** DIZ-002-R01. A Secretaria não entra, nem com a chave ligada. */
+export async function consultarPrestacao(endereco: { mes?: unknown; domingo?: unknown }) {
+  const papeis = await exigirPapel(...LEEM_TODOS_OS_LOTES)
+  const hoje = hojeNaParoquia()
+  const periodo = lerPeriodo(endereco, hoje)
+  const [lotes, emitidos] = await Promise.all([
+    buscarResumos(periodo),
+    buscarExtratosEmitidos(periodo),
+  ])
+  return {
+    periodo,
+    outroTipo: trocarTipo(periodo, hoje),
+    lotes,
+    emitidos,
+    hoje,
+    abre: papeis.includes('pastoral_dizimo'),
+    papel: lerPapel((await cookies()).get(COOKIE_PAPEL)?.value),
+  }
+}
+
+export async function consultarAbertura(endereco: Parameters<typeof lerAbertura>[0]) {
   const papeis = await exigirPapel(...OPERAM_LOTES)
   const { pastoral } = await exigirOperacaoDeLotes(papeis)
   const hoje = hojeNaParoquia()
-  const { data, horario } = lerMissa(endereco, hoje) ?? {
-    data: hoje,
-    horario: missaSugerida(hoje, horaNaParoquia()),
-  }
-  return { pastoral, hoje, data, horario }
+  return { pastoral, hoje, ...lerAbertura(endereco, hoje, horaNaParoquia()) }
 }
 
 export async function consultarMesa(id: string, dizimistaId: unknown) {
   const papeis = await exigirPapel(...LEEM_LOTES)
   const acesso = await exigirLeituraDeLotes(papeis)
   if (!ehUuid(id)) notFound()
-  const estado = await buscarEstado(id)
-  if (!estado) notFound()
-
-  const { abertoPorId, ...inicial } = estado
   const eu = await obterUsuario()
+  const inicial = await buscarEstado(id, eu!.id)
+  if (!inicial) notFound()
+
   const jarra = await cookies()
-  const opera = acesso.pastoral || (acesso.secretaria && abertoPorId === eu!.id)
+  const opera = acesso.pastoral || (acesso.secretaria && inicial.abriu)
+  const passa = temAlgumPapel(papeis, PASSAM_FECHAMENTO)
   // M20: quem acabou de ser inscrito volta já escolhido.
   const escolhido = opera && ehUuid(dizimistaId) ? await buscarDizimista(dizimistaId) : null
   return {
     inicial,
     opera,
+    passa,
+    decide: temAlgumPapel(papeis, DECIDEM_CORRECAO),
+    // Para quem opera também: o fechamento pode passar a esta pessoa com a tela aberta.
+    indicaveis:
+      inicial.lote.situacao === 'aberto' && (opera || passa) ? await buscarIndicaveis() : [],
     hoje: hojeNaParoquia(),
     pix: await buscarDadosPix(),
     escolhaRecibo: lerEscolhaRecibo(jarra.get(COOKIE_RECIBO)?.value),
@@ -114,9 +169,10 @@ export async function consultarMesa(id: string, dizimistaId: unknown) {
 export async function consultarEstado(id: string): Promise<EstadoDoLote> {
   const papeis = await exigirPapel(...LEEM_LOTES)
   await exigirLeituraDeLotes(papeis)
-  const estado = ehUuid(id) ? await buscarEstado(id) : null
+  const eu = await obterUsuario()
+  const estado = ehUuid(id) ? await buscarEstado(id, eu!.id) : null
   if (!estado) notFound()
-  return { lote: estado.lote, registros: estado.registros }
+  return estado
 }
 
 /** DIZ-001-R08: o aviso ao escolher a pessoa. Só para quem opera a mesa. */

@@ -184,6 +184,82 @@ export type Database = {
           },
         ]
       }
+      correcao_pedida: {
+        Row: {
+          aprovada: boolean | null
+          competencia: string | null
+          contribuicao_id: string
+          decidido_em: string | null
+          decidido_por: string | null
+          dizimista_id: string | null
+          envio_id: string | null
+          forma: Database['public']['Enums']['forma_contribuicao'] | null
+          id: string
+          lote_id: string
+          motivo: string
+          motivo_recusa: string | null
+          pedido_em: string
+          pedido_por: string
+          valor: number | null
+        }
+        Insert: {
+          aprovada?: boolean | null
+          competencia?: string | null
+          contribuicao_id: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          dizimista_id?: string | null
+          envio_id?: string | null
+          forma?: Database['public']['Enums']['forma_contribuicao'] | null
+          id?: string
+          lote_id: string
+          motivo: string
+          motivo_recusa?: string | null
+          pedido_em?: string
+          pedido_por: string
+          valor?: number | null
+        }
+        Update: {
+          aprovada?: boolean | null
+          competencia?: string | null
+          contribuicao_id?: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          dizimista_id?: string | null
+          envio_id?: string | null
+          forma?: Database['public']['Enums']['forma_contribuicao'] | null
+          id?: string
+          lote_id?: string
+          motivo?: string
+          motivo_recusa?: string | null
+          pedido_em?: string
+          pedido_por?: string
+          valor?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'correcao_pedida_contribuicao_id_fkey'
+            columns: ['contribuicao_id']
+            isOneToOne: false
+            referencedRelation: 'contribuicao'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'correcao_pedida_dizimista_id_fkey'
+            columns: ['dizimista_id']
+            isOneToOne: false
+            referencedRelation: 'dizimista'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'correcao_pedida_lote_id_fkey'
+            columns: ['lote_id']
+            isOneToOne: false
+            referencedRelation: 'lote_lancamento'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       dizimista: {
         Row: {
           atualizado_em: string | null
@@ -268,10 +344,82 @@ export type Database = {
           },
         ]
       }
+      lote_aprovacao: {
+        Row: {
+          aprovado_em: string
+          caiu_em: string | null
+          id: string
+          lote_id: string
+          pessoa: string
+        }
+        Insert: {
+          aprovado_em?: string
+          caiu_em?: string | null
+          id?: string
+          lote_id: string
+          pessoa: string
+        }
+        Update: {
+          aprovado_em?: string
+          caiu_em?: string | null
+          id?: string
+          lote_id?: string
+          pessoa?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'lote_aprovacao_lote_id_fkey'
+            columns: ['lote_id']
+            isOneToOne: false
+            referencedRelation: 'lote_lancamento'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      lote_indicacao: {
+        Row: {
+          id: string
+          indicado: string
+          indicado_em: string
+          indicado_por: string
+          lote_id: string
+          motivo: string
+          no_lugar_de: string | null
+        }
+        Insert: {
+          id?: string
+          indicado: string
+          indicado_em?: string
+          indicado_por: string
+          lote_id: string
+          motivo: string
+          no_lugar_de?: string | null
+        }
+        Update: {
+          id?: string
+          indicado?: string
+          indicado_em?: string
+          indicado_por?: string
+          lote_id?: string
+          motivo?: string
+          no_lugar_de?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'lote_indicacao_lote_id_fkey'
+            columns: ['lote_id']
+            isOneToOne: false
+            referencedRelation: 'lote_lancamento'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       lote_lancamento: {
         Row: {
           aberto_em: string
           aberto_por: string
+          conferencia_pedida_em: string | null
+          conferencia_pedida_por: string | null
           contado_credito: number | null
           contado_debito: number | null
           contado_dinheiro: number | null
@@ -283,11 +431,15 @@ export type Database = {
           justificativa: string | null
           origem: Database['public']['Enums']['origem_lote']
           recebido_por: string | null
+          sem_conferencia: boolean
           status: Database['public']['Enums']['status_lote']
+          versao: number
         }
         Insert: {
           aberto_em?: string
           aberto_por: string
+          conferencia_pedida_em?: string | null
+          conferencia_pedida_por?: string | null
           contado_credito?: number | null
           contado_debito?: number | null
           contado_dinheiro?: number | null
@@ -299,11 +451,15 @@ export type Database = {
           justificativa?: string | null
           origem: Database['public']['Enums']['origem_lote']
           recebido_por?: string | null
+          sem_conferencia?: boolean
           status?: Database['public']['Enums']['status_lote']
+          versao?: number
         }
         Update: {
           aberto_em?: string
           aberto_por?: string
+          conferencia_pedida_em?: string | null
+          conferencia_pedida_por?: string | null
           contado_credito?: number | null
           contado_debito?: number | null
           contado_dinheiro?: number | null
@@ -315,7 +471,9 @@ export type Database = {
           justificativa?: string | null
           origem?: Database['public']['Enums']['origem_lote']
           recebido_por?: string | null
+          sem_conferencia?: boolean
           status?: Database['public']['Enums']['status_lote']
+          versao?: number
         }
         Relationships: []
       }
@@ -595,6 +753,10 @@ export type Database = {
         }
         Returns: number
       }
+      aprovar_lote: {
+        Args: { p_lote: string; p_versao: number }
+        Returns: undefined
+      }
       assinar_cartoes: {
         Args: { p_ano: number; p_dizimistas: string[] }
         Returns: number
@@ -620,6 +782,13 @@ export type Database = {
           papel: Database['public']['Enums']['papel_sistema']
         }[]
       }
+      conferentes_do_lote: {
+        Args: { p_lote: string }
+        Returns: {
+          confere: string
+          trabalhou: string
+        }[]
+      }
       corrigir_contribuicao: {
         Args: {
           p_competencia: string
@@ -631,6 +800,10 @@ export type Database = {
           p_valor: number
         }
         Returns: string
+      }
+      decidir_correcao: {
+        Args: { p_aprova: boolean; p_motivo?: string; p_pedido: string }
+        Returns: undefined
       }
       desfazer_cartao: {
         Args: { p_ano: number; p_dizimista: string; p_situacao: string }
@@ -682,18 +855,36 @@ export type Database = {
         Returns: {
           acao: string
           campos: string[]
+          detalhe: string
           entidade: string
           ocorrido_em: string
           quem: string
         }[]
       }
       hoje: { Args: never; Returns: string }
+      indicar_conferente: {
+        Args: {
+          p_indicado: string
+          p_lote: string
+          p_motivo: string
+          p_no_lugar_de: string
+        }
+        Returns: undefined
+      }
       inscrever_dizimista: {
         Args: { p_dados: Json }
         Returns: {
           codigo: number
           id: string
         }[]
+      }
+      lote_diverge: {
+        Args: { p_lote: Database['public']['Tables']['lote_lancamento']['Row'] }
+        Returns: boolean
+      }
+      lote_mudou: {
+        Args: { p_lote: Database['public']['Tables']['lote_lancamento']['Row'] }
+        Returns: undefined
       }
       mudar_situacao_dizimista: {
         Args: { p_ativo: boolean; p_id: string; p_motivo?: string }
@@ -714,6 +905,32 @@ export type Database = {
         Args: { p_user?: string }
         Returns: Database['public']['Enums']['papel_sistema']
       }
+      passar_fechamento: {
+        Args: { p_indicado: string; p_lote: string; p_motivo: string }
+        Returns: undefined
+      }
+      pedir_conferencia: {
+        Args: {
+          p_credito?: number
+          p_debito?: number
+          p_dinheiro?: number
+          p_justificativa?: string
+          p_lote: string
+        }
+        Returns: undefined
+      }
+      pedir_correcao: {
+        Args: {
+          p_competencia?: string
+          p_contribuicao: string
+          p_dizimista?: string
+          p_envio?: string
+          p_forma?: Database['public']['Enums']['forma_contribuicao']
+          p_motivo: string
+          p_valor?: number
+        }
+        Returns: string
+      }
       pode_recibo: {
         Args: {
           p_lote: string
@@ -721,15 +938,43 @@ export type Database = {
         }
         Returns: boolean
       }
+      quem_aprova_o_lote: {
+        Args: { p_lote: string }
+        Returns: {
+          aprovado_em: string
+          pessoa: string
+        }[]
+      }
+      quem_fecha_o_lote: { Args: { p_lote: string }; Returns: string }
+      quem_pode_ser_indicado: {
+        Args: never
+        Returns: {
+          fecha: boolean
+          id: string
+          nome: string
+        }[]
+      }
+      quem_trabalhou_no_lote: {
+        Args: { p_lote: string }
+        Returns: {
+          pessoa: string
+        }[]
+      }
       reimprimir_recibo: { Args: { p_recibo: string }; Returns: string }
       resumo_dos_lotes: {
         Args: { p_fim?: string; p_inicio?: string }
         Returns: {
           contribuicoes: number
+          credito: number
           data: string
+          debito: number
+          dinheiro: number
+          em_conferencia: boolean
           horario: string
           id: string
           origem: Database['public']['Enums']['origem_lote']
+          pix: number
+          sem_conferencia: boolean
           status: Database['public']['Enums']['status_lote']
           total: number
         }[]

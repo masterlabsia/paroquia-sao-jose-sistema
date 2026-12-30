@@ -87,6 +87,15 @@ export interface Recibo {
 export type PedidoRecibo =
   | { modelo: 'devolucao'; envio: string; cupom: boolean }
   | { modelo: 'entrega_especie' | 'extrato_lote'; lote: string }
+  | { modelo: 'extrato_periodo'; inicio: DataIso; fim: DataIso }
+
+/** Um extrato de período que já saiu (DIZ-002-R04). */
+export interface ExtratoEmitido {
+  id: string
+  numero: number
+  em: string
+  por: string
+}
 
 export interface ResultadoRecibo {
   id?: string

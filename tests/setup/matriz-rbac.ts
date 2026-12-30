@@ -41,6 +41,9 @@ export const CONTA_DO_PAPEL: Record<PapelSistema, string> = {
 export const CONTA_SEM_PAPEL = 'sempapel@psj.local'
 /** Só dos testes de gestão de acesso: eles dão e tiram papel desta conta. */
 export const CONTA_ACESSO = 'acesso@psj.local'
+/** As outras duas pessoas da Pastoral, para a conferência do lote (DIZ-004). */
+export const CONTA_PASTORAL_2 = 'dizimo2@psj.local'
+export const CONTA_PASTORAL_3 = 'dizimo3@psj.local'
 export const SENHA_DEV = 'desenvolvimento'
 
 /**
@@ -101,6 +104,9 @@ export const LEITURA_POR_TABELA: Record<string, readonly PapelSistema[]> = {
   dizimista: ['paroco', 'admin', 'secretaria', 'pastoral_dizimo'],
   lote_lancamento: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
   contribuicao: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
+  lote_aprovacao: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
+  lote_indicacao: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
+  correcao_pedida: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
   recibo: ['paroco', 'admin', 'tesouraria', 'pastoral_dizimo'],
   cartao_aniversario: ['paroco', 'admin', 'secretaria', 'pastoral_dizimo'],
 }
@@ -127,6 +133,9 @@ export const SEM_PAPEL_POR_TABELA: Record<string, EscopoSemPapel> = {
   dizimista: 'nada',
   lote_lancamento: 'nada',
   contribuicao: 'nada',
+  lote_aprovacao: 'nada',
+  lote_indicacao: 'nada',
+  correcao_pedida: 'nada',
   recibo: 'nada',
   cartao_aniversario: 'nada',
 }

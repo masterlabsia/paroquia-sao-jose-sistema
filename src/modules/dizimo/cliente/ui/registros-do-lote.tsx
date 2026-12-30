@@ -10,14 +10,16 @@ import { dataHora } from '@/lib/hoje'
 
 import { nomeDaCompetencia } from '../../dominio/competencia'
 import { formatarData } from '../../dominio/data'
-import { ROTULO_FORMA } from '../../dominio/lote'
-import type { Lote, Registro } from '../../dominio/mesa'
+import { fraseDeContribuicoes, ROTULO_FORMA } from '../../dominio/lote'
+import { quantasValem, type Lote, type Registro } from '../../dominio/mesa'
 import type { Correcao } from './corrigir-registro'
 
 export interface RegistrosDoLoteProps {
   lote: Lote
   registros: Registro[]
   opera: boolean
+  /** Contribuições com pedido de correção em espera. */
+  emEspera: ReadonlySet<string>
   aoMexer: (registro: Registro, modo: Correcao) => void
   aoPedirRecibo: (registro: Registro) => void
 }
@@ -28,6 +30,7 @@ export function RegistrosDoLote({
   lote,
   registros,
   opera,
+  emEspera,
   aoMexer,
   aoPedirRecibo,
 }: RegistrosDoLoteProps) {
@@ -42,7 +45,7 @@ export function RegistrosDoLote({
       </Cartao>
     )
   }
-  const validas = registros.filter((r) => r.estornadoEm === null).length
+  const validas = quantasValem(registros)
 
   return (
     <Cartao className="overflow-x-auto p-0">
@@ -81,6 +84,9 @@ export function RegistrosDoLote({
                 <span className="block text-micro text-tinta-fraca">
                   {r.corrige ? 'Corrigido' : 'Registrado'} por {r.quem} em {dataHora(r.em)}
                 </span>
+                {emEspera.has(r.id) ? (
+                  <span className="block text-micro text-ambar">Correção esperando aprovação</span>
+                ) : null}
                 {r.estornadoEm ? (
                   <span className="block text-micro text-tinta-fraca">
                     Estornado por {r.estornadoPor} em {dataHora(r.estornadoEm)}: {r.motivoEstorno}
@@ -102,22 +108,26 @@ export function RegistrosDoLote({
                       >
                         Recibo
                       </Botao>
-                      <Botao
-                        variante="discreto"
-                        className="px-3"
-                        aria-label={`Corrigir a contribuição de ${r.dizimista.nome}`}
-                        onClick={() => aoMexer(r, 'corrigir')}
-                      >
-                        Corrigir
-                      </Botao>
-                      <Botao
-                        variante="discreto"
-                        className="px-3"
-                        aria-label={`Estornar a contribuição de ${r.dizimista.nome}`}
-                        onClick={() => aoMexer(r, 'estornar')}
-                      >
-                        Estornar
-                      </Botao>
+                      {emEspera.has(r.id) ? null : (
+                        <>
+                          <Botao
+                            variante="discreto"
+                            className="px-3"
+                            aria-label={`Corrigir a contribuição de ${r.dizimista.nome}`}
+                            onClick={() => aoMexer(r, 'corrigir')}
+                          >
+                            Corrigir
+                          </Botao>
+                          <Botao
+                            variante="discreto"
+                            className="px-3"
+                            aria-label={`Estornar a contribuição de ${r.dizimista.nome}`}
+                            onClick={() => aoMexer(r, 'estornar')}
+                          >
+                            Estornar
+                          </Botao>
+                        </>
+                      )}
                     </span>
                   )}
                 </td>
@@ -128,7 +138,7 @@ export function RegistrosDoLote({
       </table>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linha px-4 py-3">
         <p className="text-micro text-tinta-fraca">
-          {validas} {validas === 1 ? 'contribuição' : 'contribuições'}
+          {fraseDeContribuicoes(validas)}
           {registros.length > validas ? ` e ${registros.length - validas} estornadas` : ''}
         </p>
         {!todos && registros.length > VISIVEIS ? (

@@ -10,6 +10,7 @@ import { formatarData } from '../../dominio/data'
 import { porExtenso } from '../../dominio/extenso'
 import { ROTULO_FORMA } from '../../dominio/lote'
 import { diaDoLote, nomeDoLote } from '../../dominio/mesa'
+import { fraseDeAbertos } from '../../dominio/periodo'
 import {
   linhasDoExtrato,
   TITULO_RECIBO,
@@ -128,9 +129,7 @@ function Corpo({ recibo }: { recibo: Recibo }) {
             {c.lotes === 1 ? '1 lote' : `${c.lotes} lotes`}
           </p>
           <Totais conteudo={c} />
-          {c.lotesAbertos > 0 ? (
-            <Aberto>{`Lotes ainda abertos: ${c.lotesAbertos}. Os valores podem mudar.`}</Aberto>
-          ) : null}
+          {c.lotesAbertos > 0 ? <Aberto>{`${fraseDeAbertos(c.lotesAbertos)}.`}</Aberto> : null}
         </>
       )
   }

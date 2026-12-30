@@ -123,3 +123,31 @@ export function CampoSelecao({
     </MolduraCampo>
   )
 }
+
+export interface CampoTextoProps extends ComponentProps<'textarea'>, Moldura {}
+
+/** Texto de várias linhas. */
+export function CampoTexto({
+  rotulo,
+  erro,
+  ajuda,
+  opcional,
+  className,
+  id,
+  ...props
+}: CampoTextoProps) {
+  const gerado = useId()
+  const idCampo = id ?? gerado
+
+  return (
+    <MolduraCampo id={idCampo} rotulo={rotulo} erro={erro} ajuda={ajuda} opcional={opcional}>
+      <textarea
+        id={idCampo}
+        aria-invalid={erro ? true : undefined}
+        aria-describedby={erro || ajuda ? `${idCampo}-nota` : undefined}
+        className={cn(CONTROLE, 'py-2', erro ? 'border-vermelho' : 'border-linha-forte', className)}
+        {...props}
+      />
+    </MolduraCampo>
+  )
+}

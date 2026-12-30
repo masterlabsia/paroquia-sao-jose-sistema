@@ -18,13 +18,14 @@ const AMBAR = [
   'Pendente',
   'Em análise',
   'Aguardando',
+  'Em conferência',
   'Divergente',
   'Previsto',
   'Repor',
   'Não retirado',
 ]
 const VERMELHO = ['Inadimplente', 'Rejeitado', 'Estornado', 'Cancelado', 'Vencido', 'Faltando']
-const NEUTRO = ['Inativo', 'A preparar']
+const NEUTRO = ['Inativo', 'A preparar', 'Sem segunda conferência']
 
 function tomDe(texto: string): string {
   if (VERDE.includes(texto)) return 'bg-verde-fraco text-verde'
