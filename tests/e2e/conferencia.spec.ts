@@ -122,7 +122,8 @@ test('DIZ-004-R02 a R04, R07 e R09: pedir, aprovar, mudar, aprovar de novo e fec
   for (const [ato, vezes] of [
     ['Conferiu e aprovou', 3],
     ['Registrou uma contribuição. Caiu a aprovação de João Siqueira', 1],
-    ['Pediu a conferência', 2],
+    ['Pediu a conferência', 1],
+    ['Mudou o dinheiro contado', 1],
     ['Fechou o lote', 1],
   ] as const) {
     await expect(rosa.getByText(ato, { exact: true })).toHaveCount(vezes)

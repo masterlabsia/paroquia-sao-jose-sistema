@@ -55,7 +55,7 @@ function traduzir(erro: { code?: string }): ResultadoMesa {
     case 'PS010':
       return { erro: 'Falta a aprovação de quem trabalhou no lote. Nada foi gravado.' }
     case 'PS011':
-      return { erro: 'A conferência não está pedida neste lote. Recarregue a página.' }
+      return { erro: 'Não há conferência a fazer neste lote agora. Recarregue a página.' }
     case 'PS012':
       return { erro: 'Quem fecha o lote não pode aprovar.' }
     case 'PS013':

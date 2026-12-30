@@ -84,7 +84,7 @@ export interface EstadoDoLote extends LoteComRegistros {
   fecha: boolean
   /** Quem precisa aprovar. Vazio: só quem abriu trabalhou no lote. */
   aprovacoes: readonly Aprovacao[]
-  /** Alguma aprovação já caiu (DIZ-004-R07). */
+  /** O dinheiro mudou depois do pedido de conferência (DIZ-004-R07). */
   mudou: boolean
 }
 

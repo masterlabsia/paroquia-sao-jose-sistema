@@ -29,12 +29,13 @@ export function Conferencia({ estado, aoAprovar, aoConcluir }: ConferenciaProps)
   const [erro, setErro] = useState<string>()
   const [pendente, iniciar] = useTransition()
   const falta = faltaAprovar(aprovacoes)
+  const aprovei = aprovacoes.some((a) => a.eu && a.em !== null)
   const minha = aprovacoes.some((a) => a.eu && a.em === null)
 
   return (
     <Cartao aria-label="Conferência do lote" className="flex flex-col items-start gap-3">
       <h2 className="text-subtitulo text-tinta">Conferência do lote</h2>
-      {mudou && falta ? (
+      {mudou && falta && !aprovei ? (
         <Aviso tom="atencao" role="status">
           O lote mudou: é preciso conferir de novo.
         </Aviso>

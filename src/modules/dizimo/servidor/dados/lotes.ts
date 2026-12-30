@@ -70,8 +70,11 @@ async function nomesPeloBasico(ids: string[]) {
 /** `eu`: a conta de quem está vendo. */
 export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote | null> {
   const supabase = await criarClienteServidor()
-  const [consulta, equipe, aprovam, cairam, linhas] = await Promise.all([
-    supabase.from('lote_lancamento').select().eq('id', id).maybeSingle(),
+  // O lote primeiro, sozinho. Junto com o resto, a tela poderia mostrar registros
+  // velhos com a versão nova, e alguém aprovaria o que não viu. Nesta ordem, uma
+  // mudança no meio deixa a versão velha, e o banco recusa a aprovação.
+  const consulta = await supabase.from('lote_lancamento').select().eq('id', id).maybeSingle()
+  const [equipe, aprovam, cairam, linhas] = await Promise.all([
     supabase.rpc('nomes_da_equipe'),
     supabase.rpc('quem_aprova_o_lote', { p_lote: id }),
     supabase
@@ -97,7 +100,7 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
     aprovacoes: aprovam
       .data!.map((a) => ({ quem: nomeDe(a.pessoa), em: a.aprovado_em, eu: a.pessoa === eu }))
       .sort((a, b) => a.quem.localeCompare(b.quem, 'pt-BR')),
-    mudou: cairam.data!.length > 0,
+    mudou: cairam.data!.length > 0 || mudouDesde(l.conferencia_pedida_em, linhas),
     lote: {
       id: l.id,
       origem: l.origem,
@@ -141,6 +144,15 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
     }),
   }
 }
+
+const mudouDesde = (
+  pedido: string | null,
+  linhas: { lancado_em: string; estornado_em: string | null }[],
+) =>
+  pedido !== null &&
+  linhas.some((c) =>
+    [c.lancado_em, c.estornado_em].some((em) => em !== null && Date.parse(em) > Date.parse(pedido)),
+  )
 
 export async function buscarLoteDaMissa(data: DataIso, horario: string): Promise<string | null> {
   const supabase = await criarClienteServidor()

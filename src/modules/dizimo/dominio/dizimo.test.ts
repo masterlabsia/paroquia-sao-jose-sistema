@@ -581,7 +581,10 @@ describe('DIZ-004: a conferência na mesa', () => {
   })
   const caiu = linha({ entidade: 'lote_aprovacao', campos: ['caiu_em'], detalhe: 'João' })
   it.each([
-    [[linha({ campos: ['conferencia_pedida_em', 'contado_dinheiro'] })], 'Pediu a conferência'],
+    [
+      [linha({ campos: ['conferencia_pedida_em', 'conferencia_pedida_por'] })],
+      'Pediu a conferência',
+    ],
     [[linha({ entidade: 'lote_aprovacao', acao: 'insert' })], 'Conferiu e aprovou'],
     [
       [linha({ entidade: 'contribuicao', acao: 'insert' }), linha({ campos: ['versao'] }), caiu],
@@ -589,7 +592,7 @@ describe('DIZ-004: a conferência na mesa', () => {
     ],
     [
       [linha({ campos: ['conferencia_pedida_em'] }), caiu, { ...caiu, detalhe: 'Rita' }],
-      'Pediu a conferência. Caíram as aprovações de João e Rita',
+      'Mudou o dinheiro contado. Caíram as aprovações de João e Rita',
     ],
   ])('R09: o histórico conta', (linhas, texto) =>
     expect(resumirHistorico(linhas).map((e) => e.texto)).toEqual([texto]),

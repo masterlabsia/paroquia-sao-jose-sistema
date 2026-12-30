@@ -95,7 +95,8 @@ function descrever(linhas: readonly RegistroHistorico[]): string {
   const lote = linhas.find((l) => l.entidade === 'lote_lancamento')
   if (lote?.acao === 'insert') return 'Abriu o lote'
   if (lote?.campos.includes('status')) return 'Fechou o lote'
-  if (lote?.campos.includes('conferencia_pedida_em')) return 'Pediu a conferência'
+  if (lote?.campos.includes('conferencia_pedida_por')) return 'Pediu a conferência'
+  if (lote?.campos.includes('conferencia_pedida_em')) return 'Mudou o dinheiro contado'
   if (lote?.campos.includes('horario')) return 'Mudou o horário da missa'
 
   const campos = [...new Set(linhas.flatMap((l) => l.campos).map((c) => ROTULOS[c]))].filter(
