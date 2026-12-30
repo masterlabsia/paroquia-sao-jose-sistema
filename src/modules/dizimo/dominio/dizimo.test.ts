@@ -5,11 +5,12 @@ import {
   agruparAniversarios,
   anoDoCartao,
   dataNoAno,
+  fraseDoAlerta,
   grupoDoAniversario,
   mesesDoPainel,
   naSemana,
 } from './aniversario'
-import { competenciaDe, nomeDaCompetencia, somarMeses } from './competencia'
+import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
 import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
 import { diferencas, formaPelaSigla, totaisPorForma } from './lote'
@@ -136,6 +137,28 @@ describe('DIZ-001-R01: aniversários no painel', () => {
     expect(mesesDoPainel('2027-01-01')).toEqual([12, 1])
     expect(mesesDoPainel('2026-12-16')).toEqual([12])
   })
+})
+
+describe('DIZ-001-R03: alerta no Painel geral', () => {
+  it.each([
+    [1, 3, '1 aniversário hoje, mais 3 nesta semana'],
+    [2, 0, '2 aniversários hoje'],
+    [0, 1, '1 aniversário nesta semana'],
+    [0, 4, '4 aniversários nesta semana'],
+    [0, 0, null],
+  ])('%i hoje e %i na semana → %s', (hoje, semana, frase) =>
+    expect(fraseDoAlerta({ hoje, semana })).toBe(frase),
+  )
+})
+
+describe('DIZ-001-R04: mês no endereço', () => {
+  it.each([
+    ['2027-01', '2027-01-01'],
+    ['2027-13', '2026-12-01'],
+    ['janeiro', '2026-12-01'],
+    [undefined, '2026-12-01'],
+    [['2027-01', '2027-02'], '2026-12-01'],
+  ])('%s → %s', (mes, inicio) => expect(lerMes(mes, '2026-12-29')).toBe(inicio))
 })
 
 describe('DIZ-001-R02: contato conforme a preferência', () => {

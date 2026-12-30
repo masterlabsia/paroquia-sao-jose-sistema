@@ -60,7 +60,12 @@ export default async function Pagina() {
       </div>
       {aniversarios ? (
         <section className="flex flex-col gap-3">
-          <h2 className="text-subtitulo text-tinta">Aniversários</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-subtitulo text-tinta">Aniversários</h2>
+            <LinkBotao variante="secundario" href="/dizimo/aniversarios">
+              Ver a lista do mês
+            </LinkBotao>
+          </div>
           <AniversariosDoPainel grupos={aniversarios} />
         </section>
       ) : null}

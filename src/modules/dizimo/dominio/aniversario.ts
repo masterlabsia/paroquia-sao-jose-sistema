@@ -73,6 +73,13 @@ export function agruparAniversarios<T extends { aniversario: Aniversario }>(
   return grupos
 }
 
+/** "1 aniversário hoje, mais 3 nesta semana". `null`: não há o que avisar. */
+export function fraseDoAlerta({ hoje, semana }: { hoje: number; semana: number }): string | null {
+  const quantos = (n: number) => `${n} ${n === 1 ? 'aniversário' : 'aniversários'}`
+  if (hoje === 0) return semana === 0 ? null : `${quantos(semana)} nesta semana`
+  return `${quantos(hoje)} hoje${semana === 0 ? '' : `, mais ${semana} nesta semana`}`
+}
+
 export interface Aniversariante {
   id: string
   codigo: number

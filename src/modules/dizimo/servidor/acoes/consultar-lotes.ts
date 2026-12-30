@@ -8,7 +8,7 @@ import { obterUsuario } from '@/lib/auth/sessao'
 import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
 import { ehUuid } from '@/lib/uuid'
 
-import { competenciaDe, somarMeses } from '../../dominio/competencia'
+import { lerMes, somarMeses } from '../../dominio/competencia'
 import { somarDias } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
 import { missaSugerida } from '../../dominio/missa'
@@ -35,14 +35,10 @@ export async function consultarInicio() {
   }
 }
 
-/** `mes` vem do endereço, `aaaa-mm`. O que não for mês vira o atual. */
 export async function consultarLotes(mes: unknown) {
   const papeis = await exigirPapel(...LEEM_LOTES)
   const acesso = await exigirLeituraDeLotes(papeis)
-  const inicio =
-    typeof mes === 'string' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(mes)
-      ? `${mes}-01`
-      : competenciaDe(hojeNaParoquia())
+  const inicio = lerMes(mes, hojeNaParoquia())
   return {
     inicio,
     opera: acesso.pastoral || acesso.secretaria,
