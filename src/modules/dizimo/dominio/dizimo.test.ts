@@ -54,6 +54,7 @@ import {
   fraseDoMes,
   lerPeriodo,
   nomeDoPeriodo,
+  periodoDasDatas,
   somarLotes,
   trocarTipo,
   vizinho,
@@ -747,6 +748,13 @@ describe('DIZ-002-R02: o fim de semana', () => {
     const semana = trocarTipo(lerPeriodo({}, sabado), sabado)
     expect(semana.fim).toBe('2026-11-01')
     expect(trocarTipo(semana, sabado).inicio).toBe('2026-10-01')
+  })
+
+  it('das datas de um extrato guardado', () => {
+    expect(periodoDasDatas(virada.inicio, virada.fim)).toEqual(virada)
+    expect(periodoDasDatas(dezembro.inicio, dezembro.fim)).toEqual(dezembro)
+    // Segunda, dia 1.
+    expect(periodoDasDatas('2027-02-01', '2027-02-07').tipo).toBe('fim-de-semana')
   })
 
   it('o nome e o endereço', () => {

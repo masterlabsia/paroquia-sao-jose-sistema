@@ -87,6 +87,7 @@ export interface Recibo {
 export type PedidoRecibo =
   | { modelo: 'devolucao'; envio: string; cupom: boolean }
   | { modelo: 'entrega_especie' | 'extrato_lote'; lote: string }
+  | { modelo: 'extrato_periodo'; inicio: DataIso; fim: DataIso }
 
 export interface ResultadoRecibo {
   id?: string

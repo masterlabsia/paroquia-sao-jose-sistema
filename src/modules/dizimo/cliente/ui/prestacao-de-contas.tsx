@@ -13,8 +13,9 @@ import {
   vizinho,
   type Periodo,
 } from '../../dominio/periodo'
-import { CopiarExtrato } from './copiar-extrato'
+import type { PapelImpressao } from '../../dominio/recibo'
 import { DiasDaSecretaria } from './dias-da-secretaria'
+import { ExtratoDoPeriodo, type ExtratoDoPeriodoProps } from './extrato-do-periodo'
 import { ListaLotes } from './lista-lotes'
 import { SecaoDaOrigem } from './secao-da-origem'
 import { PassosDoPeriodo } from './seletor-de-mes'
@@ -33,6 +34,8 @@ export interface PrestacaoDeContasProps {
   hoje: string
   /** Abre os dias da Secretaria a partir do papel (DIZ-002-R08). */
   abre: boolean
+  papel: PapelImpressao
+  aoEmitir: ExtratoDoPeriodoProps['aoEmitir']
 }
 
 export function PrestacaoDeContas({
@@ -41,6 +44,8 @@ export function PrestacaoDeContas({
   lotes,
   hoje,
   abre,
+  papel,
+  aoEmitir,
 }: PrestacaoDeContasProps) {
   const mensal = periodo.tipo === 'mes'
   const temLote = lotes.length > 0
@@ -80,10 +85,13 @@ export function PrestacaoDeContas({
         </EstadoVazio>
       ) : (
         <TotaisDoPeriodo totais={totais}>
-          <CopiarExtrato
+          <ExtratoDoPeriodo
             // Outro período é outro extrato: o aviso do anterior não vale para ele.
             key={periodo.fim + periodo.tipo}
+            periodo={periodo}
             texto={extratoDoPeriodo(periodo, totais, reais)}
+            papel={papel}
+            aoEmitir={aoEmitir}
           />
         </TotaisDoPeriodo>
       )}

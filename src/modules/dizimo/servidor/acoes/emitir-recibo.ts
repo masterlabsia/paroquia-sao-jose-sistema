@@ -4,10 +4,11 @@ import { exigirPapel } from '@/lib/auth/guards'
 import { criarClienteServidor } from '@/lib/supabase/server'
 import { ehUuid } from '@/lib/uuid'
 
+import { ehDataIso } from '../../dominio/data'
 import type { PedidoRecibo, ResultadoRecibo } from '../../dominio/recibo'
 import { exigirLeituraDeLotes } from '../acesso-lotes'
 import { buscarOriginal, buscarRecibo } from '../dados/recibos'
-import { LEEM_LOTES } from '../papeis'
+import { LEEM_LOTES, LEEM_TODOS_OS_LOTES } from '../papeis'
 
 // A tela diz só DE QUE quer o recibo. Nome e valor são lidos pelo banco, que
 // também decide, por modelo, qual papel pode emitir (`pode_recibo`, no 0008).
@@ -33,18 +34,25 @@ export async function emitirRecibo(pedido: PedidoRecibo): Promise<ResultadoRecib
   if (typeof pedido !== 'object' || pedido === null) return INVALIDO
 
   const { modelo } = pedido
-  let argumentos: { p_envio: string; p_cupom: boolean } | { p_lote: string }
+  let argumentos:
+    { p_envio: string; p_cupom: boolean } | { p_lote: string } | { p_inicio: string; p_fim: string }
   if (modelo === 'devolucao') {
     if (!ehUuid(pedido.envio)) return INVALIDO
     argumentos = { p_envio: pedido.envio, p_cupom: pedido.cupom === true }
   } else if (modelo === 'entrega_especie' || modelo === 'extrato_lote') {
     if (!ehUuid(pedido.lote)) return INVALIDO
     argumentos = { p_lote: pedido.lote }
+  } else if (modelo === 'extrato_periodo') {
+    // DIZ-002-R04: a Secretaria não entra, nem com a chave ligada.
+    await exigirPapel(...LEEM_TODOS_OS_LOTES)
+    const { inicio, fim } = pedido
+    if (!ehDataIso(inicio) || !ehDataIso(fim) || fim < inicio) return INVALIDO
+    argumentos = { p_inicio: inicio, p_fim: fim }
   } else return INVALIDO
 
   const supabase = await criarClienteServidor()
   const { data, error } = await supabase.rpc('emitir_recibo', { p_modelo: modelo, ...argumentos })
-  if (error?.code === '23505' && modelo !== 'extrato_lote') {
+  if (error?.code === '23505' && (modelo === 'devolucao' || modelo === 'entrega_especie')) {
     const original = await buscarOriginal(pedido as Parameters<typeof buscarOriginal>[0])
     return original ? { id: original.id, existente: true } : INVALIDO
   }

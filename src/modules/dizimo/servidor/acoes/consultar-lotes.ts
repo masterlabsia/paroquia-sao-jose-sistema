@@ -105,6 +105,7 @@ export async function consultarPrestacao(endereco: { mes?: unknown; domingo?: un
     lotes: await buscarResumos(periodo),
     hoje,
     abre: papeis.includes('pastoral_dizimo'),
+    papel: lerPapel((await cookies()).get(COOKIE_PAPEL)?.value),
   }
 }
 
