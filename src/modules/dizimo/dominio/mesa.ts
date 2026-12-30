@@ -1,4 +1,4 @@
-import type { Aprovacao } from './conferencia'
+import type { Aprovacao, QuemFecha } from './conferencia'
 import type { DataIso } from './data'
 import { DIAS_DA_SEMANA, diaDaSemana, formatarData } from './data'
 import type { Contado, Forma } from './lote'
@@ -80,9 +80,12 @@ export interface LoteComRegistros {
 }
 
 export interface EstadoDoLote extends LoteComRegistros {
+  /** Quem está vendo é quem abriu. */
+  abriu: boolean
   /** Quem está vendo é quem fecha (DIZ-004-R01). */
   fecha: boolean
-  /** Quem precisa aprovar. Vazio: só quem abriu trabalhou no lote. */
+  quemFecha: QuemFecha
+  /** Quem precisa aprovar. Vazio: só quem fecha trabalhou no lote. */
   aprovacoes: readonly Aprovacao[]
   /** O dinheiro mudou depois do pedido de conferência (DIZ-004-R07). */
   mudou: boolean
@@ -108,6 +111,8 @@ export type CampoMesa =
   | 'debito'
   | 'credito'
   | 'justificativa'
+  | 'no_lugar_de'
+  | 'indicado'
 
 export interface ResultadoMesa {
   id?: string

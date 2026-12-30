@@ -8,7 +8,11 @@ import { quemRegistrou, type LoteComRegistros } from '../../dominio/mesa'
 const linha = 'flex items-baseline justify-between gap-4 border-t border-linha py-2 text-corpo'
 
 /** Com o lote aberto, a soma ao vivo. Contado o dinheiro, é o Resumo da Missa (M25). */
-export function TotaisDoLote({ lote, registros }: LoteComRegistros) {
+export function TotaisDoLote({
+  lote,
+  registros,
+  indicadoPor,
+}: LoteComRegistros & { indicadoPor: string | null }) {
   const totais = totaisPorForma(registros)
   const contou = lote.emConferencia || lote.situacao !== 'aberto'
   const quantas = registros.filter((r) => r.estornadoEm === null).length
@@ -64,6 +68,7 @@ export function TotaisDoLote({ lote, registros }: LoteComRegistros) {
         {lote.fechadoEm ? (
           <p>
             Fechado por {lote.fechadoPor} em {dataHora(lote.fechadoEm)}
+            {indicadoPor ? `, por indicação de ${indicadoPor}` : null}
           </p>
         ) : null}
         {lote.justificativa ? (

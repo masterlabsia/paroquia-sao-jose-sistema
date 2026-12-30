@@ -271,6 +271,61 @@ export const loteAprovacao = pgTable(
   ],
 )
 
+export const loteIndicacao = pgTable(
+  'lote_indicacao',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    loteId: uuid('lote_id').notNull(),
+    noLugarDe: uuid('no_lugar_de'),
+    indicado: uuid().notNull(),
+    motivo: text().notNull(),
+    indicadoPor: uuid('indicado_por').notNull(),
+    indicadoEm: timestamp('indicado_em', { withTimezone: true, mode: 'string' })
+      .default(sql`clock_timestamp()`)
+      .notNull(),
+  },
+  (table) => [
+    index('lote_indicacao_lote').using(
+      'btree',
+      table.loteId.asc().nullsLast().op('uuid_ops'),
+      table.noLugarDe.asc().nullsLast().op('timestamptz_ops'),
+      table.indicadoEm.desc().nullsFirst().op('uuid_ops'),
+    ),
+    foreignKey({
+      columns: [table.indicado],
+      foreignColumns: [users.id],
+      name: 'lote_indicacao_indicado_fkey',
+    }),
+    foreignKey({
+      columns: [table.indicadoPor],
+      foreignColumns: [users.id],
+      name: 'lote_indicacao_indicado_por_fkey',
+    }),
+    foreignKey({
+      columns: [table.loteId],
+      foreignColumns: [loteLancamento.id],
+      name: 'lote_indicacao_lote_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.noLugarDe],
+      foreignColumns: [users.id],
+      name: 'lote_indicacao_no_lugar_de_fkey',
+    }),
+    pgPolicy('lote_indicacao_leitura', {
+      as: 'permissive',
+      for: 'select',
+      to: ['authenticated'],
+      using: sql`(( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema, 'tesouraria'::papel_sistema, 'pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
+   FROM lote_lancamento l
+  WHERE ((l.id = lote_indicacao.lote_id) AND (l.aberto_por = ( SELECT auth.uid() AS uid)))))))`,
+    }),
+    check(
+      'lote_indicacao_motivo',
+      sql`(length(btrim(motivo)) >= 10) AND (length(btrim(motivo)) <= 500)`,
+    ),
+  ],
+)
+
 export const pessoa = pgTable(
   'pessoa',
   {

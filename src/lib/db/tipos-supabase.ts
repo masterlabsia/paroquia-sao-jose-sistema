@@ -300,6 +300,44 @@ export type Database = {
           },
         ]
       }
+      lote_indicacao: {
+        Row: {
+          id: string
+          indicado: string
+          indicado_em: string
+          indicado_por: string
+          lote_id: string
+          motivo: string
+          no_lugar_de: string | null
+        }
+        Insert: {
+          id?: string
+          indicado: string
+          indicado_em?: string
+          indicado_por: string
+          lote_id: string
+          motivo: string
+          no_lugar_de?: string | null
+        }
+        Update: {
+          id?: string
+          indicado?: string
+          indicado_em?: string
+          indicado_por?: string
+          lote_id?: string
+          motivo?: string
+          no_lugar_de?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'lote_indicacao_lote_id_fkey'
+            columns: ['lote_id']
+            isOneToOne: false
+            referencedRelation: 'lote_lancamento'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       lote_lancamento: {
         Row: {
           aberto_em: string
@@ -668,6 +706,13 @@ export type Database = {
           papel: Database['public']['Enums']['papel_sistema']
         }[]
       }
+      conferentes_do_lote: {
+        Args: { p_lote: string }
+        Returns: {
+          confere: string
+          trabalhou: string
+        }[]
+      }
       corrigir_contribuicao: {
         Args: {
           p_competencia: string
@@ -737,6 +782,15 @@ export type Database = {
         }[]
       }
       hoje: { Args: never; Returns: string }
+      indicar_conferente: {
+        Args: {
+          p_indicado: string
+          p_lote: string
+          p_motivo: string
+          p_no_lugar_de: string
+        }
+        Returns: undefined
+      }
       inscrever_dizimista: {
         Args: { p_dados: Json }
         Returns: {
@@ -771,6 +825,10 @@ export type Database = {
         Args: { p_user?: string }
         Returns: Database['public']['Enums']['papel_sistema']
       }
+      passar_fechamento: {
+        Args: { p_indicado: string; p_lote: string; p_motivo: string }
+        Returns: undefined
+      }
       pedir_conferencia: {
         Args: {
           p_credito?: number
@@ -793,6 +851,15 @@ export type Database = {
         Returns: {
           aprovado_em: string
           pessoa: string
+        }[]
+      }
+      quem_fecha_o_lote: { Args: { p_lote: string }; Returns: string }
+      quem_pode_ser_indicado: {
+        Args: never
+        Returns: {
+          fecha: boolean
+          id: string
+          nome: string
         }[]
       }
       quem_trabalhou_no_lote: {

@@ -37,6 +37,7 @@ export async function apagarLotesVazios(lotes: string[]) {
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('app.origem', 'teste:limpeza', true)`
+      await tx`delete from public.lote_indicacao where lote_id = any(${lotes}::uuid[])`
       await tx`delete from public.lote_aprovacao where lote_id = any(${lotes}::uuid[])`
       await tx`delete from public.lote_lancamento where id = any(${lotes}::uuid[])`
     })
@@ -88,6 +89,7 @@ export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TE
       await tx`delete from public.contribuicao where lote_id = any(${lotes}::uuid[])
                  and substitui_id is not null`
       await tx`delete from public.contribuicao where lote_id = any(${lotes}::uuid[])`
+      await tx`delete from public.lote_indicacao where lote_id = any(${lotes}::uuid[])`
       await tx`delete from public.lote_aprovacao where lote_id = any(${lotes}::uuid[])`
       await tx`delete from public.lote_lancamento where id = any(${lotes}::uuid[])`
       await tx`delete from public.cartao_aniversario where dizimista_id = any(${dizimistas}::uuid[])`

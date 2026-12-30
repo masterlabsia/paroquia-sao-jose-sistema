@@ -27,6 +27,8 @@ import {
 export interface FecharLoteProps extends LoteComRegistros {
   /** Pedir a conferência usa o mesmo formulário: contar e justificar. */
   modo: 'pedir' | 'fechar'
+  /** Os outros já aprovaram o contado: fechar só confirma. */
+  conferido: boolean
   aoCancelar: () => void
   aoEnviar: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
   aoConcluir: () => Promise<void>
@@ -43,6 +45,7 @@ export function FecharLote({
   lote,
   registros,
   modo,
+  conferido,
   aoCancelar,
   aoEnviar,
   aoConcluir,
@@ -53,8 +56,7 @@ export function FecharLote({
   const [pendente, iniciar] = useTransition()
 
   const pedindo = modo === 'pedir'
-  // Aprovado, o contado não muda mais: fechar só confirma.
-  const jaContado = !pedindo && lote.emConferencia
+  const jaContado = !pedindo && conferido
   const soPix = lote.origem === 'pix_direto'
   const totais = totaisPorForma(registros)
   // Ao vivo: se o outro computador registrar algo agora, a diferença muda aqui.
