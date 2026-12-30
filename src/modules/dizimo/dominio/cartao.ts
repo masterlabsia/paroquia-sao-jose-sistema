@@ -1,5 +1,5 @@
 import { anoDoCartao, type Aniversario } from './aniversario'
-import { anoDe, mesDe, type DataIso } from './data'
+import { anoDe, diaEMes, mesDe, type DataIso } from './data'
 
 export const SITUACOES_CARTAO = {
   a_preparar: 'A preparar',
@@ -54,3 +54,26 @@ export interface ResultadoCartao {
   /** O que dizer quando deu certo. */
   feito?: string
 }
+
+/** O que a mesa avisa quando a pessoa é escolhida (DIZ-001-R08). */
+export interface CartaoAEntregar {
+  ano: number
+  /** `null`: a data saiu do cadastro depois da assinatura. */
+  aniversario: Aniversario | null
+}
+
+/**
+ * O ano do cartão que espera na mesa. Não tem prazo: vale até a entrega, ou até
+ * o do ano seguinte ser assinado.
+ */
+export function cartaoAEntregar(
+  cartoes: readonly { ano: number; assinado: boolean; entregue: boolean }[],
+): number | null {
+  const [ultimo] = cartoes.filter((c) => c.assinado).sort((a, b) => b.ano - a.ano)
+  return ultimo && !ultimo.entregue ? ultimo.ano : null
+}
+
+export const fraseDaEntrega = (aniversario: Aniversario | null, ano: number): string =>
+  aniversario
+    ? `Aniversário em ${diaEMes(aniversario.dia, aniversario.mes)}: entregar cartão`
+    : `Cartão de aniversário de ${ano}: entregar`
