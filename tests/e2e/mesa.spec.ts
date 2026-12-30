@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { clienteDoPapel } from '../setup/clientes'
 import { desligarChaveDaSecretaria, limparDizimo, prepararCartao } from '../setup/limpeza-dizimo'
-import { CONTA_DO_PAPEL } from '../setup/matriz-rbac'
+import { CONTA_DO_PAPEL, CONTA_PASTORAL_2 } from '../setup/matriz-rbac'
 import { abrirLote as abrir, entrar } from './apoio'
 
 const PREFIXO = 'Teste Mesa'
@@ -29,7 +29,7 @@ test('plantão em dois computadores, do lote aberto ao fechado', async ({ browse
   prefixo = PREFIXO
   const [mesa1, mesa2] = await Promise.all([
     entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
-    entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
+    entrar(browser, CONTA_PASTORAL_2),
   ])
 
   // Um abre; o outro, ao abrir a mesma missa, entra no mesmo lote.
@@ -96,20 +96,31 @@ test('plantão em dois computadores, do lote aberto ao fechado', async ({ browse
   await expect(linhas(mesa1)).toHaveCount(3)
   await expect(totais(mesa2)).toContainText('R$ 60,00', { timeout: 10_000 })
 
-  // M24: não bateu, mostra onde e pede justificativa.
-  await mesa2.getByRole('button', { name: 'Fechar lote' }).click()
-  await mesa2.getByLabel('Dinheiro contado').fill('55')
-  await expect(mesa2.getByText('Dinheiro: faltam R$ 5,00.')).toBeVisible()
-  await mesa2.getByRole('button', { name: 'Fechar com diferença' }).click()
-  await expect(mesa2.getByText(/escreva a justificativa/)).toBeVisible()
-  await mesa2.getByLabel('Justificativa').fill('faltou uma nota de cinco')
-  await mesa2.getByRole('button', { name: 'Fechar com diferença' }).click()
-  await expect(mesa2.getByText('Divergente', { exact: true })).toBeVisible()
-  await expect(totais(mesa2)).toContainText('Faltou R$ 5,00')
+  // M24 e DIZ-004-R02: não bateu, mostra onde e pede justificativa. Quem abriu conta.
+  await mesa1.getByRole('button', { name: 'Pedir conferência' }).click()
+  const pedido = mesa1.getByRole('dialog')
+  await pedido.getByLabel('Dinheiro contado').fill('55')
+  await expect(pedido.getByText('Dinheiro: faltam R$ 5,00.')).toBeVisible()
+  await pedido.getByRole('button', { name: 'Pedir conferência' }).click()
+  await expect(pedido.getByText(/escreva a justificativa/)).toBeVisible()
+  await pedido.getByLabel('Justificativa').fill('faltou uma nota de cinco')
+  await pedido.getByRole('button', { name: 'Pedir conferência' }).click()
+  await expect(mesa1.getByText('Falta a aprovação de João Siqueira.')).toBeVisible()
+  await expect(mesa1.getByRole('button', { name: 'Fechar lote' })).toHaveCount(0)
+
+  // DIZ-004-R03: João vê a diferença e a justificativa antes de aprovar.
+  await expect(totais(mesa2)).toContainText('Faltou R$ 5,00', { timeout: 10_000 })
+  await expect(totais(mesa2)).toContainText('faltou uma nota de cinco')
+  await mesa2.getByRole('button', { name: 'Conferi e aprovo' }).click()
+  await expect(mesa2.getByText(/^Aprovado por João Siqueira às \d+h/)).toBeVisible()
+  await mesa1.getByRole('button', { name: 'Fechar lote' }).click()
+  await mesa1.getByRole('button', { name: 'Fechar com diferença' }).click()
+  await expect(mesa1.getByText('Divergente', { exact: true })).toBeVisible()
+  await expect(mesa1.getByText('Sem segunda conferência')).toHaveCount(0)
 
   // O outro computador percebe e para de oferecer o registro.
-  await expect(mesa1.getByText('Divergente', { exact: true })).toBeVisible({ timeout: 10_000 })
-  await expect(mesa1.getByRole('heading', { name: 'Registrar contribuição' })).toHaveCount(0)
+  await expect(mesa2.getByText('Divergente', { exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(mesa2.getByRole('heading', { name: 'Registrar contribuição' })).toHaveCount(0)
 
   await mesa1.getByRole('button', { name: 'Ver histórico do lote' }).click()
   for (const ato of ['Abriu o lote', 'Fechou o lote', 'Corrigiu uma contribuição']) {

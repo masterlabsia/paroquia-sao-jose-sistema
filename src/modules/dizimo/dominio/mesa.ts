@@ -1,3 +1,4 @@
+import type { Aprovacao } from './conferencia'
 import type { DataIso } from './data'
 import { DIAS_DA_SEMANA, diaDaSemana, formatarData } from './data'
 import type { Contado, Forma } from './lote'
@@ -8,11 +9,18 @@ export type SituacaoLote = 'aberto' | 'fechado' | 'divergente'
 
 export const SEM_CONFERENCIA = 'Sem segunda conferência'
 
-export const ROTULO_SITUACAO: Record<SituacaoLote, string> = {
+const ROTULO_SITUACAO: Record<SituacaoLote, string> = {
   aberto: 'Aberto',
   fechado: 'Fechado',
   divergente: 'Divergente',
 }
+
+/** A palavra da pílula. */
+export const situacaoDoLote = ({
+  situacao,
+  emConferencia,
+}: Pick<Lote, 'situacao' | 'emConferencia'>) =>
+  emConferencia ? 'Em conferência' : ROTULO_SITUACAO[situacao]
 
 interface Identidade {
   origem: OrigemLote
@@ -26,6 +34,7 @@ export interface ResumoLote extends Identidade {
   situacao: SituacaoLote
   contribuicoes: number
   total: number
+  emConferencia: boolean
   semConferencia: boolean
 }
 
@@ -41,6 +50,9 @@ export interface Lote extends Identidade {
   justificativa: string | null
   /** Só quem fechou trabalhou nele (DIZ-004-R08). */
   semConferencia: boolean
+  /** Aberto, com a conferência pedida. Ainda recebe contribuição (DIZ-004-R02). */
+  emConferencia: boolean
+  versao: number
 }
 
 export interface Registro {
@@ -61,12 +73,19 @@ export interface Registro {
   envio: string
 }
 
-export interface EstadoDoLote {
+export interface LoteComRegistros {
   lote: Lote
   /** Do mais novo para o mais antigo. */
   registros: Registro[]
+}
+
+export interface EstadoDoLote extends LoteComRegistros {
   /** Quem está vendo é quem fecha (DIZ-004-R01). */
   fecha: boolean
+  /** Quem precisa aprovar. Vazio: só quem abriu trabalhou no lote. */
+  aprovacoes: readonly Aprovacao[]
+  /** O dinheiro mudou depois do pedido de conferência (DIZ-004-R07). */
+  mudou: boolean
 }
 
 export interface DadosPix {
@@ -159,10 +178,7 @@ export function quemRegistrou(registros: readonly Registro[]): { quem: string; t
 }
 
 /** O dinheiro contado não muda depois; o registrado, sim. */
-export function corrigidoDepoisDeFechar({
-  lote,
-  registros,
-}: Pick<EstadoDoLote, 'lote' | 'registros'>): boolean {
+export function corrigidoDepoisDeFechar({ lote, registros }: LoteComRegistros): boolean {
   const fim = lote.fechadoEm && Date.parse(lote.fechadoEm)
   if (!fim) return false
   return registros.some(

@@ -4,6 +4,8 @@ export interface RegistroHistorico {
   acao: string
   entidade: string
   campos: string[]
+  /** De quem é a aprovação da linha. */
+  detalhe?: string | null
 }
 
 export interface EventoHistorico {
@@ -60,8 +62,18 @@ export function resumirHistorico(registros: readonly RegistroHistorico[]): Event
   return [...atos.values()].map((linhas) => ({
     ocorridoEm: linhas[0]!.ocorridoEm,
     quem: linhas[0]!.quem === ORIGEM_IMPORTACAO ? 'Importação da lista antiga' : linhas[0]!.quem,
-    texto: descrever(linhas),
+    texto: descrever(linhas) + aprovacoesQueCairam(linhas),
   }))
+}
+
+/** Quem muda o lote derruba as aprovações no mesmo ato (DIZ-004-R07). */
+function aprovacoesQueCairam(linhas: readonly RegistroHistorico[]): string {
+  const nomes = linhas
+    .filter((l) => l.entidade === 'lote_aprovacao' && l.acao === 'update')
+    .map((l) => l.detalhe ?? 'Sem nome')
+  if (nomes.length === 0) return ''
+  const quem = new Intl.ListFormat('pt-BR').format(nomes)
+  return nomes.length === 1 ? `. Caiu a aprovação de ${quem}` : `. Caíram as aprovações de ${quem}`
 }
 
 function descrever(linhas: readonly RegistroHistorico[]): string {
@@ -77,9 +89,14 @@ function descrever(linhas: readonly RegistroHistorico[]): string {
   }
   if (linhas.some((l) => l.entidade === 'dizimista' && l.acao === 'insert')) return 'Inscreveu'
 
+  if (linhas.some((l) => l.entidade === 'lote_aprovacao' && l.acao === 'insert')) {
+    return 'Conferiu e aprovou'
+  }
   const lote = linhas.find((l) => l.entidade === 'lote_lancamento')
   if (lote?.acao === 'insert') return 'Abriu o lote'
   if (lote?.campos.includes('status')) return 'Fechou o lote'
+  if (lote?.campos.includes('conferencia_pedida_por')) return 'Pediu a conferência'
+  if (lote?.campos.includes('conferencia_pedida_em')) return 'Mudou o dinheiro contado'
   if (lote?.campos.includes('horario')) return 'Mudou o horário da missa'
 
   const campos = [...new Set(linhas.flatMap((l) => l.campos).map((c) => ROTULOS[c]))].filter(

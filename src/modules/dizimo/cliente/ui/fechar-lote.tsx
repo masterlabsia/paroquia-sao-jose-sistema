@@ -13,36 +13,48 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/componentes/ui/dialog'
-import { lerValor, reais } from '@/lib/dinheiro'
+import { lerValor, numeroBr, reais } from '@/lib/dinheiro'
 
 import { diferencas, ROTULO_FORMA, totaisPorForma } from '../../dominio/lote'
 import {
   MINIMO_MOTIVO,
-  type EstadoDoLote,
+  type Lote,
+  type LoteComRegistros,
   type PedidoFechamento,
   type ResultadoMesa,
 } from '../../dominio/mesa'
 
-export interface FecharLoteProps extends Pick<EstadoDoLote, 'lote' | 'registros'> {
+export interface FecharLoteProps extends LoteComRegistros {
+  /** Pedir a conferência usa o mesmo formulário: contar e justificar. */
+  modo: 'pedir' | 'fechar'
   aoCancelar: () => void
-  aoFecharLote: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
+  aoEnviar: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
   aoConcluir: () => Promise<void>
 }
 
-const VAZIO = { dinheiro: '', debito: '', credito: '' }
+/** Quem conta de novo parte do que já informou. */
+const contadoDe = ({ contado }: Lote) => ({
+  dinheiro: contado.dinheiro == null ? '' : numeroBr(contado.dinheiro),
+  debito: contado.debito == null ? '' : numeroBr(contado.debito),
+  credito: contado.credito == null ? '' : numeroBr(contado.credito),
+})
 
 export function FecharLote({
   lote,
   registros,
+  modo,
   aoCancelar,
-  aoFecharLote,
+  aoEnviar,
   aoConcluir,
 }: FecharLoteProps) {
-  const [contado, setContado] = useState(VAZIO)
-  const [justificativa, setJustificativa] = useState('')
+  const [contado, setContado] = useState(() => contadoDe(lote))
+  const [justificativa, setJustificativa] = useState(lote.justificativa ?? '')
   const [resultado, setResultado] = useState<ResultadoMesa>({})
   const [pendente, iniciar] = useTransition()
 
+  const pedindo = modo === 'pedir'
+  // Aprovado, o contado não muda mais: fechar só confirma.
+  const jaContado = !pedindo && lote.emConferencia
   const soPix = lote.origem === 'pix_direto'
   const totais = totaisPorForma(registros)
   // Ao vivo: se o outro computador registrar algo agora, a diferença muda aqui.
@@ -52,7 +64,7 @@ export function FecharLote({
     credito: lerValor(contado.credito),
   })
 
-  const campo = (forma: keyof typeof VAZIO) => ({
+  const campo = (forma: keyof typeof contado) => ({
     inputMode: 'decimal' as const,
     autoComplete: 'off',
     maxLength: 15,
@@ -75,11 +87,13 @@ export function FecharLote({
           onSubmit={(evento) => {
             evento.preventDefault()
             iniciar(async () => {
-              const feito = await aoFecharLote({ lote: lote.id, ...contado, justificativa }).catch(
-                (): ResultadoMesa => ({
-                  erro: 'Sem resposta do servidor. Confira a internet e tente de novo.',
-                }),
-              )
+              const feito = await aoEnviar({
+                lote: lote.id,
+                ...(jaContado ? { dinheiro: '', debito: '', credito: '' } : contado),
+                justificativa: jaContado ? '' : justificativa,
+              }).catch((): ResultadoMesa => ({
+                erro: 'Sem resposta do servidor. Confira a internet e tente de novo.',
+              }))
               await aoConcluir()
               setResultado(feito)
               if (!feito.erro && !feito.erros) aoCancelar()
@@ -87,16 +101,22 @@ export function FecharLote({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Fechar lote</DialogTitle>
+            <DialogTitle>{pedindo ? 'Pedir conferência' : 'Fechar lote'}</DialogTitle>
             <DialogDescription>
-              Depois de fechado, o lote não reabre e não recebe contribuição nova. Um erro ainda
-              pode ser corrigido.
+              {pedindo
+                ? 'Quem trabalhou no lote confere os registros e o dinheiro contado. Se algo mudar depois, todos conferem de novo.'
+                : 'Depois de fechado, o lote não reabre e não recebe contribuição nova. Um erro ainda pode ser corrigido.'}
             </DialogDescription>
           </DialogHeader>
 
           {soPix ? (
             <p className="text-corpo text-tinta">
               São {reais(totais.pix)} em PIX. Não há dinheiro a contar.
+            </p>
+          ) : jaContado ? (
+            <p className="text-corpo text-tinta">
+              Dinheiro contado: {reais(lote.contado.dinheiro ?? 0)}. Quem trabalhou no lote já
+              conferiu.
             </p>
           ) : (
             <>
@@ -125,14 +145,18 @@ export function FecharLote({
                   ))}
                 </ul>
               </Aviso>
-              <Campo
-                rotulo="Justificativa"
-                ajuda={`Pelo menos ${MINIMO_MOTIVO} letras. Exemplo: faltou uma nota de dez.`}
-                autoComplete="off"
-                maxLength={500}
-                value={justificativa}
-                onChange={(evento) => setJustificativa(evento.target.value)}
-              />
+              {jaContado ? (
+                <p className="text-apoio text-tinta">Justificativa: {lote.justificativa}</p>
+              ) : (
+                <Campo
+                  rotulo="Justificativa"
+                  ajuda={`Pelo menos ${MINIMO_MOTIVO} letras. Exemplo: faltou uma nota de dez.`}
+                  autoComplete="off"
+                  maxLength={500}
+                  value={justificativa}
+                  onChange={(evento) => setJustificativa(evento.target.value)}
+                />
+              )}
             </>
           ) : null}
 
@@ -146,7 +170,13 @@ export function FecharLote({
               Cancelar
             </Botao>
             <Botao type="submit" disabled={pendente}>
-              {pendente ? 'Fechando…' : faltas.length > 0 ? 'Fechar com diferença' : 'Fechar lote'}
+              {pendente
+                ? 'Salvando…'
+                : pedindo
+                  ? 'Pedir conferência'
+                  : faltas.length > 0
+                    ? 'Fechar com diferença'
+                    : 'Fechar lote'}
             </Botao>
           </DialogFooter>
         </form>

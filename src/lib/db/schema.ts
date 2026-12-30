@@ -14,10 +14,10 @@ import {
   boolean,
   date,
   smallint,
-  time,
-  numeric,
   unique,
   integer,
+  time,
+  numeric,
   pgEnum,
   pgSchema,
 } from 'drizzle-orm/pg-core'
@@ -230,6 +230,47 @@ END)`,
   ],
 )
 
+export const loteAprovacao = pgTable(
+  'lote_aprovacao',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    loteId: uuid('lote_id').notNull(),
+    pessoa: uuid().notNull(),
+    aprovadoEm: timestamp('aprovado_em', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    caiuEm: timestamp('caiu_em', { withTimezone: true, mode: 'string' }),
+  },
+  (table) => [
+    index('lote_aprovacao_lote').using('btree', table.loteId.asc().nullsLast().op('uuid_ops')),
+    uniqueIndex('lote_aprovacao_uma_valendo')
+      .using(
+        'btree',
+        table.loteId.asc().nullsLast().op('uuid_ops'),
+        table.pessoa.asc().nullsLast().op('uuid_ops'),
+      )
+      .where(sql`(caiu_em IS NULL)`),
+    foreignKey({
+      columns: [table.loteId],
+      foreignColumns: [loteLancamento.id],
+      name: 'lote_aprovacao_lote_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.pessoa],
+      foreignColumns: [users.id],
+      name: 'lote_aprovacao_pessoa_fkey',
+    }),
+    pgPolicy('lote_aprovacao_leitura', {
+      as: 'permissive',
+      for: 'select',
+      to: ['authenticated'],
+      using: sql`(( SELECT tem_papel(ARRAY['paroco'::papel_sistema, 'admin'::papel_sistema, 'tesouraria'::papel_sistema, 'pastoral_dizimo'::papel_sistema]) AS tem_papel) OR (( SELECT secretaria_registra() AS secretaria_registra) AND (EXISTS ( SELECT 1
+   FROM lote_lancamento l
+  WHERE ((l.id = lote_aprovacao.lote_id) AND (l.aberto_por = ( SELECT auth.uid() AS uid)))))))`,
+    }),
+  ],
+)
+
 export const pessoa = pgTable(
   'pessoa',
   {
@@ -327,84 +368,6 @@ END)`,
   ],
 )
 
-export const loteLancamento = pgTable(
-  'lote_lancamento',
-  {
-    id: uuid().defaultRandom().primaryKey().notNull(),
-    origem: origemLote().notNull(),
-    data: date().notNull(),
-    horario: time(),
-    contadoDinheiro: numeric('contado_dinheiro', { precision: 12, scale: 2 }),
-    contadoDebito: numeric('contado_debito', { precision: 12, scale: 2 }),
-    contadoCredito: numeric('contado_credito', { precision: 12, scale: 2 }),
-    recebidoPor: text('recebido_por'),
-    status: statusLote().default('aberto').notNull(),
-    justificativa: text(),
-    abertoPor: uuid('aberto_por').notNull(),
-    abertoEm: timestamp('aberto_em', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-    fechadoPor: uuid('fechado_por'),
-    fechadoEm: timestamp('fechado_em', { withTimezone: true, mode: 'string' }),
-    semConferencia: boolean('sem_conferencia').default(false).notNull(),
-  },
-  (table) => [
-    index('lote_abertos')
-      .using('btree', table.abertoEm.asc().nullsLast().op('timestamptz_ops'))
-      .where(sql`(status = 'aberto'::status_lote)`),
-    index('lote_por_data').using('btree', table.data.desc().nullsFirst().op('date_ops')),
-    uniqueIndex('lote_uma_missa')
-      .using(
-        'btree',
-        table.data.asc().nullsLast().op('time_ops'),
-        table.horario.asc().nullsLast().op('date_ops'),
-      )
-      .where(sql`(origem = 'missa'::origem_lote)`),
-    foreignKey({
-      columns: [table.abertoPor],
-      foreignColumns: [users.id],
-      name: 'lote_lancamento_aberto_por_fkey',
-    }),
-    foreignKey({
-      columns: [table.fechadoPor],
-      foreignColumns: [users.id],
-      name: 'lote_lancamento_fechado_por_fkey',
-    }),
-    pgPolicy('lote_fechamento', {
-      as: 'permissive',
-      for: 'update',
-      to: ['authenticated'],
-      using: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((aberto_por = ( SELECT auth.uid() AS uid)) AND ( SELECT secretaria_registra() AS secretaria_registra)))`,
-      withCheck: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((aberto_por = ( SELECT auth.uid() AS uid)) AND ( SELECT secretaria_registra() AS secretaria_registra)))`,
-    }),
-    pgPolicy('lote_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
-    pgPolicy('lote_abertura', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
-    check(
-      'lote_contado_valido',
-      sql`(contado_dinheiro >= (0)::numeric) AND (contado_debito >= (0)::numeric) AND (contado_credito >= (0)::numeric)`,
-    ),
-    check('lote_horario_so_de_missa', sql`(origem = 'missa'::origem_lote) = (horario IS NOT NULL)`),
-    check(
-      'lote_pix_sem_caixa',
-      sql`(origem <> 'pix_direto'::origem_lote) OR ((contado_dinheiro IS NULL) AND (contado_debito IS NULL) AND (contado_credito IS NULL))`,
-    ),
-    check(
-      'lote_recebido_so_na_secretaria',
-      sql`(origem = 'secretaria'::origem_lote) OR (recebido_por IS NULL)`,
-    ),
-    check(
-      'lote_situacao_coerente',
-      sql`CHECK (
-CASE status
-    WHEN 'aberto'::status_lote THEN ((fechado_por IS NULL) AND (fechado_em IS NULL) AND (justificativa IS NULL) AND (contado_dinheiro IS NULL) AND (contado_debito IS NULL) AND (contado_credito IS NULL))
-    ELSE ((fechado_por IS NOT NULL) AND (fechado_em IS NOT NULL) AND ((contado_dinheiro IS NOT NULL) OR (origem = 'pix_direto'::origem_lote)) AND ((status <> 'divergente'::status_lote) OR (length(btrim(justificativa)) >= 10)))
-END)`,
-    ),
-    check(
-      'lote_textos_curtos',
-      sql`(length(recebido_por) <= 150) AND (length(justificativa) <= 500)`,
-    ),
-  ],
-)
-
 export const dizimista = pgTable(
   'dizimista',
   {
@@ -494,6 +457,97 @@ END)`,
     check(
       'dizimista_textos_curtos',
       sql`(length(responsavel_nome) <= 150) AND (length(responsavel_parentesco) <= 40) AND (length(missa_habitual) <= 40) AND (length(pastorais) <= 200) AND (length(motivo_inativacao) <= 300)`,
+    ),
+  ],
+)
+
+export const loteLancamento = pgTable(
+  'lote_lancamento',
+  {
+    id: uuid().defaultRandom().primaryKey().notNull(),
+    origem: origemLote().notNull(),
+    data: date().notNull(),
+    horario: time(),
+    contadoDinheiro: numeric('contado_dinheiro', { precision: 12, scale: 2 }),
+    contadoDebito: numeric('contado_debito', { precision: 12, scale: 2 }),
+    contadoCredito: numeric('contado_credito', { precision: 12, scale: 2 }),
+    recebidoPor: text('recebido_por'),
+    status: statusLote().default('aberto').notNull(),
+    justificativa: text(),
+    abertoPor: uuid('aberto_por').notNull(),
+    abertoEm: timestamp('aberto_em', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+    fechadoPor: uuid('fechado_por'),
+    fechadoEm: timestamp('fechado_em', { withTimezone: true, mode: 'string' }),
+    semConferencia: boolean('sem_conferencia').default(false).notNull(),
+    conferenciaPedidaEm: timestamp('conferencia_pedida_em', { withTimezone: true, mode: 'string' }),
+    conferenciaPedidaPor: uuid('conferencia_pedida_por'),
+    versao: integer().default(1).notNull(),
+  },
+  (table) => [
+    index('lote_abertos')
+      .using('btree', table.abertoEm.asc().nullsLast().op('timestamptz_ops'))
+      .where(sql`(status = 'aberto'::status_lote)`),
+    index('lote_por_data').using('btree', table.data.desc().nullsFirst().op('date_ops')),
+    uniqueIndex('lote_uma_missa')
+      .using(
+        'btree',
+        table.data.asc().nullsLast().op('time_ops'),
+        table.horario.asc().nullsLast().op('date_ops'),
+      )
+      .where(sql`(origem = 'missa'::origem_lote)`),
+    foreignKey({
+      columns: [table.abertoPor],
+      foreignColumns: [users.id],
+      name: 'lote_lancamento_aberto_por_fkey',
+    }),
+    foreignKey({
+      columns: [table.conferenciaPedidaPor],
+      foreignColumns: [users.id],
+      name: 'lote_lancamento_conferencia_pedida_por_fkey',
+    }),
+    foreignKey({
+      columns: [table.fechadoPor],
+      foreignColumns: [users.id],
+      name: 'lote_lancamento_fechado_por_fkey',
+    }),
+    pgPolicy('lote_fechamento', {
+      as: 'permissive',
+      for: 'update',
+      to: ['authenticated'],
+      using: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((aberto_por = ( SELECT auth.uid() AS uid)) AND ( SELECT secretaria_registra() AS secretaria_registra)))`,
+      withCheck: sql`(( SELECT tem_papel(ARRAY['pastoral_dizimo'::papel_sistema]) AS tem_papel) OR ((aberto_por = ( SELECT auth.uid() AS uid)) AND ( SELECT secretaria_registra() AS secretaria_registra)))`,
+    }),
+    pgPolicy('lote_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
+    pgPolicy('lote_abertura', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
+    check(
+      'lote_conferencia_completa',
+      sql`(conferencia_pedida_em IS NULL) = (conferencia_pedida_por IS NULL)`,
+    ),
+    check(
+      'lote_contado_valido',
+      sql`(contado_dinheiro >= (0)::numeric) AND (contado_debito >= (0)::numeric) AND (contado_credito >= (0)::numeric)`,
+    ),
+    check('lote_horario_so_de_missa', sql`(origem = 'missa'::origem_lote) = (horario IS NOT NULL)`),
+    check(
+      'lote_pix_sem_caixa',
+      sql`(origem <> 'pix_direto'::origem_lote) OR ((contado_dinheiro IS NULL) AND (contado_debito IS NULL) AND (contado_credito IS NULL))`,
+    ),
+    check(
+      'lote_recebido_so_na_secretaria',
+      sql`(origem = 'secretaria'::origem_lote) OR (recebido_por IS NULL)`,
+    ),
+    check(
+      'lote_situacao_coerente',
+      sql`CHECK (
+CASE
+    WHEN (status <> 'aberto'::status_lote) THEN ((fechado_por IS NOT NULL) AND (fechado_em IS NOT NULL) AND ((contado_dinheiro IS NOT NULL) OR (origem = 'pix_direto'::origem_lote)) AND ((status <> 'divergente'::status_lote) OR (length(btrim(justificativa)) >= 10)))
+    WHEN (conferencia_pedida_em IS NOT NULL) THEN ((fechado_por IS NULL) AND (fechado_em IS NULL) AND ((contado_dinheiro IS NOT NULL) OR (origem = 'pix_direto'::origem_lote)))
+    ELSE ((fechado_por IS NULL) AND (fechado_em IS NULL) AND (justificativa IS NULL) AND (contado_dinheiro IS NULL) AND (contado_debito IS NULL) AND (contado_credito IS NULL))
+END)`,
+    ),
+    check(
+      'lote_textos_curtos',
+      sql`(length(recebido_por) <= 150) AND (length(justificativa) <= 500)`,
     ),
   ],
 )

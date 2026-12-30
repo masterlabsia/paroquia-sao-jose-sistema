@@ -39,6 +39,7 @@ import {
   type ContribuicaoDaPessoa,
 } from './recibo'
 import { resumirHistorico, type RegistroHistorico } from './historico'
+import { faltaAprovar, faseDoFechamento } from './conferencia'
 import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
 
 describe('competência', () => {
@@ -547,4 +548,53 @@ describe('recibos', () => {
     expect(lerEscolhaRecibo('cupom')).toBe('cupom')
     expect(lerEscolhaRecibo(undefined)).toBe('nao')
   })
+})
+
+describe('DIZ-004: a conferência na mesa', () => {
+  const joao = { quem: 'João', em: null, eu: false }
+  const ana = { quem: 'Ana', em: null, eu: false }
+  const aprovada = { em: '2027-01-03T14:40:00Z' }
+
+  it.each([
+    [[joao, ana], 'Falta a aprovação de João e Ana.'],
+    [[{ ...joao, ...aprovada }, ana], 'Falta a aprovação de Ana.'],
+    [[joao, ana, { ...ana, quem: 'Pedro' }], 'Falta a aprovação de João, Ana e Pedro.'],
+    [[{ ...joao, ...aprovada }], null],
+  ])('R02: quem falta', (aprovacoes, frase) => expect(faltaAprovar(aprovacoes)).toBe(frase))
+
+  it.each([
+    ['sozinho fecha direto', false, [], 'fechar'],
+    ['com outra pessoa, pede', false, [joao], 'pedir'],
+    ['espera quem falta', true, [{ ...joao, ...aprovada }, ana], 'esperar'],
+    ['todos aprovaram', true, [{ ...joao, ...aprovada }], 'fechar'],
+  ] as const)('R02, R04 e R08: %s', (_, emConferencia, aprovacoes, fase) =>
+    expect(faseDoFechamento({ lote: { emConferencia }, aprovacoes })).toBe(fase),
+  )
+
+  const linha = (dados: Partial<RegistroHistorico>): RegistroHistorico => ({
+    ocorridoEm: '2027-01-03T11:40:00Z',
+    quem: 'Ana',
+    acao: 'update',
+    entidade: 'lote_lancamento',
+    campos: [],
+    ...dados,
+  })
+  const caiu = linha({ entidade: 'lote_aprovacao', campos: ['caiu_em'], detalhe: 'João' })
+  it.each([
+    [
+      [linha({ campos: ['conferencia_pedida_em', 'conferencia_pedida_por'] })],
+      'Pediu a conferência',
+    ],
+    [[linha({ entidade: 'lote_aprovacao', acao: 'insert' })], 'Conferiu e aprovou'],
+    [
+      [linha({ entidade: 'contribuicao', acao: 'insert' }), linha({ campos: ['versao'] }), caiu],
+      'Registrou uma contribuição. Caiu a aprovação de João',
+    ],
+    [
+      [linha({ campos: ['conferencia_pedida_em'] }), caiu, { ...caiu, detalhe: 'Rita' }],
+      'Mudou o dinheiro contado. Caíram as aprovações de João e Rita',
+    ],
+  ])('R09: o histórico conta', (linhas, texto) =>
+    expect(resumirHistorico(linhas).map((e) => e.texto)).toEqual([texto]),
+  )
 })

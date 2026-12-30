@@ -11,13 +11,14 @@ import { CABECALHO_AUTOMATICO } from '@/lib/auth/inatividade'
 
 import type { ItemDizimista } from '../../dominio/cadastro'
 import { competenciaDe } from '../../dominio/competencia'
+import { faseDoFechamento, type PedidoAprovacao } from '../../dominio/conferencia'
 import type { EventoHistorico } from '../../dominio/historico'
 import {
   corrigidoDepoisDeFechar,
   diaDoLote,
   nomeDoLote,
-  ROTULO_SITUACAO,
   SEM_CONFERENCIA,
+  situacaoDoLote,
   type DadosPix,
   type EstadoDoLote,
   type PedidoCorrecao,
@@ -29,6 +30,7 @@ import {
 import type { EscolhaRecibo, PedidoRecibo, ResultadoRecibo } from '../../dominio/recibo'
 import type { BuscarDizimistas } from './busca-dizimista'
 import type { EntregarCartao } from './cartao-na-mesa'
+import { Conferencia } from './conferencia'
 import { CorrigirRegistro, type Correcao } from './corrigir-registro'
 import { CartaoPix } from './dados-pix'
 import { FecharLote } from './fechar-lote'
@@ -53,6 +55,8 @@ export interface MesaProps {
     registrar: (pedido: PedidoRegistro) => Promise<ResultadoMesa>
     estornar: (id: string, motivo: string) => Promise<ResultadoMesa>
     corrigir: (pedido: PedidoCorrecao) => Promise<ResultadoMesa>
+    pedirConferencia: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
+    aprovar: (pedido: PedidoAprovacao) => Promise<ResultadoMesa>
     fechar: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
     mudarHorario: (lote: string, horario: string) => Promise<ResultadoMesa>
     verHistorico: (id: string) => Promise<EventoHistorico[]>
@@ -139,8 +143,9 @@ export function Mesa({
     recibo.emitir(() => acoes.emitirRecibo({ modelo: 'devolucao', envio, cupom }))
   const { estado, semConexao, atualizar } = useEstadoDoLote(inicial)
   const [mexendo, setMexendo] = useState<{ registro: Registro; modo: Correcao } | null>(null)
-  const [aberta, setAberta] = useState<'fechamento' | 'horario' | null>(null)
+  const [aberta, setAberta] = useState<'pedir' | 'fechar' | 'horario' | null>(null)
   const { lote, registros, fecha } = estado
+  const fase = faseDoFechamento(estado)
   const registra = opera && lote.situacao === 'aberto'
 
   // O dizimista recém-inscrito vem no endereço. Recarregar não o escolhe de novo.
@@ -154,7 +159,7 @@ export function Mesa({
         titulo={nomeDoLote(lote)}
         descricao={
           <span className="flex flex-wrap items-center gap-2">
-            {diaDoLote(lote)} <Pilula>{ROTULO_SITUACAO[lote.situacao]}</Pilula>
+            {diaDoLote(lote)} <Pilula>{situacaoDoLote(lote)}</Pilula>
             {lote.semConferencia ? <Pilula>{SEM_CONFERENCIA}</Pilula> : null}
           </span>
         }
@@ -166,8 +171,16 @@ export function Mesa({
                   Mudar horário
                 </Botao>
               ) : null}
-              {fecha ? (
-                <Botao variante="secundario" onClick={() => setAberta('fechamento')}>
+              {fecha && (fase === 'pedir' || lote.emConferencia) ? (
+                <Botao
+                  variante={fase === 'pedir' ? 'secundario' : 'discreto'}
+                  onClick={() => setAberta('pedir')}
+                >
+                  {fase === 'pedir' ? 'Pedir conferência' : 'Mudar o contado'}
+                </Botao>
+              ) : null}
+              {fecha && fase === 'fechar' ? (
+                <Botao variante="secundario" onClick={() => setAberta('fechar')}>
                   Fechar lote
                 </Botao>
               ) : null}
@@ -176,7 +189,7 @@ export function Mesa({
         }
       />
 
-      {registra && !fecha ? (
+      {lote.situacao === 'aberto' && !fecha ? (
         <p className="text-apoio text-tinta-fraca">
           Aberto por {lote.abertoPor}. Só quem abriu fecha este lote.
         </p>
@@ -192,6 +205,10 @@ export function Mesa({
           Houve correção depois do fechamento. Os valores registrados já a incluem; o dinheiro
           contado continua o do dia.
         </Aviso>
+      ) : null}
+
+      {lote.emConferencia ? (
+        <Conferencia estado={estado} aoAprovar={acoes.aprovar} aoConcluir={atualizar} />
       ) : null}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
@@ -240,12 +257,13 @@ export function Mesa({
           aoConcluir={() => void atualizar()}
         />
       ) : null}
-      {aberta === 'fechamento' && registra && fecha ? (
+      {(aberta === 'pedir' || aberta === 'fechar') && registra && fecha ? (
         <FecharLote
           lote={lote}
           registros={registros}
           aoCancelar={() => setAberta(null)}
-          aoFecharLote={acoes.fechar}
+          modo={aberta}
+          aoEnviar={aberta === 'pedir' ? acoes.pedirConferencia : acoes.fechar}
           aoConcluir={atualizar}
         />
       ) : null}

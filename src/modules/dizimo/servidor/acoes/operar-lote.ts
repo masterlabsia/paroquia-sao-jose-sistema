@@ -10,6 +10,7 @@ import { criarClienteServidor } from '@/lib/supabase/server'
 import { ehUuid } from '@/lib/uuid'
 
 import { somarMeses } from '../../dominio/competencia'
+import type { PedidoAprovacao } from '../../dominio/conferencia'
 import { ehDataIso, type DataIso } from '../../dominio/data'
 import { resumirHistorico, type EventoHistorico } from '../../dominio/historico'
 import { FORMAS, type Forma } from '../../dominio/lote'
@@ -50,7 +51,15 @@ function traduzir(erro: { code?: string }): ResultadoMesa {
     case 'PS004':
       return { erro: 'Este registro já foi estornado, talvez no outro computador.' }
     case 'PS009':
-      return { erro: 'Só quem abriu o lote fecha. Nada foi gravado.' }
+      return { erro: 'Só quem abriu o lote pede a conferência e fecha. Nada foi gravado.' }
+    case 'PS010':
+      return { erro: 'Falta a aprovação de quem trabalhou no lote. Nada foi gravado.' }
+    case 'PS011':
+      return { erro: 'Não há conferência a fazer neste lote agora. Recarregue a página.' }
+    case 'PS012':
+      return { erro: 'Quem fecha o lote não pode aprovar.' }
+    case 'PS013':
+      return { erro: 'O lote mudou agora há pouco. Confira de novo antes de aprovar.' }
     case 'P0002':
       return { erro: 'Não encontrei este registro. Recarregue a página.' }
     case '42501':
@@ -239,40 +248,79 @@ export async function corrigirContribuicao(pedido: PedidoCorrecao): Promise<Resu
   return error ? traduzir(error) : {}
 }
 
-export async function fecharLote(pedido: PedidoFechamento): Promise<ResultadoMesa> {
-  const papeis = await exigirPapel(...OPERAM_LOTES)
-  await exigirOperacaoDeLotes(papeis)
-  if (!ehObjeto(pedido) || !ehUuid(pedido.lote)) return INVALIDO
-
+/** Os três valores e a justificativa, ou o que há de errado neles. */
+function lerContado(pedido: PedidoFechamento) {
   const erros: ResultadoMesa['erros'] = {}
-  const contado = { dinheiro: null, debito: null, credito: null } as Record<
-    'dinheiro' | 'debito' | 'credito',
-    number | null
-  >
+  const contado: Partial<Record<'dinheiro' | 'debito' | 'credito', number>> = {}
   for (const forma of ['dinheiro', 'debito', 'credito'] as const) {
     const escrito = texto(pedido[forma])
     // Vazio é "não informado", e só o cartão pode. Quem exige o dinheiro é o banco,
     // que sabe se o lote é de PIX.
     if (!escrito) continue
-    contado[forma] = lerValor(escrito)
-    if (contado[forma] === null) erros[forma] = 'Escreva o valor. Exemplo: 350,00.'
+    const valor = lerValor(escrito)
+    if (valor === null) erros[forma] = 'Escreva o valor. Exemplo: 350,00.'
+    else contado[forma] = valor
   }
   if (Object.keys(erros).length > 0) return { erros }
+  return {
+    argumentos: {
+      p_lote: pedido.lote,
+      p_dinheiro: contado.dinheiro,
+      p_debito: contado.debito,
+      p_credito: contado.credito,
+      p_justificativa: texto(pedido.justificativa) || undefined,
+    },
+  }
+}
 
-  const supabase = await criarClienteServidor()
-  const { error } = await supabase.rpc('fechar_lote', {
-    p_lote: pedido.lote,
-    p_dinheiro: contado.dinheiro ?? undefined,
-    p_debito: contado.debito ?? undefined,
-    p_credito: contado.credito ?? undefined,
-    p_justificativa: texto(pedido.justificativa) || undefined,
-  })
-  if (error?.code === '23514') {
+function concluirFechamento(erro: { code?: string } | null): ResultadoMesa {
+  if (erro?.code === '23514') {
     return { erros: { dinheiro: 'Escreva o dinheiro contado. Se não houve, escreva 0.' } }
   }
-  if (error) return traduzir(error)
+  if (erro) return traduzir(erro)
   revalidatePath('/dizimo', 'layout')
   return {}
+}
+
+/** DIZ-004-R02. Pedir de novo com outro valor derruba as aprovações. */
+export async function pedirConferencia(pedido: PedidoFechamento): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.lote)) return INVALIDO
+  const { erros, argumentos } = lerContado(pedido)
+  if (erros) return { erros }
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('pedir_conferencia', argumentos)
+  return concluirFechamento(error)
+}
+
+/** Depois da conferência, os valores vão vazios: vale o que foi aprovado. */
+export async function fecharLote(pedido: PedidoFechamento): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.lote)) return INVALIDO
+  const { erros, argumentos } = lerContado(pedido)
+  if (erros) return { erros }
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('fechar_lote', argumentos)
+  return concluirFechamento(error)
+}
+
+export async function aprovarLote(pedido: PedidoAprovacao): Promise<ResultadoMesa> {
+  const papeis = await exigirPapel(...OPERAM_LOTES)
+  await exigirOperacaoDeLotes(papeis)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.lote) || !Number.isInteger(pedido.versao)) return INVALIDO
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('aprovar_lote', {
+    p_lote: pedido.lote,
+    p_versao: pedido.versao,
+  })
+  if (error?.code === 'PS002') {
+    return {
+      erro: 'O contado não bate com o registrado, e falta a justificativa. Avise quem abriu o lote.',
+    }
+  }
+  return error ? traduzir(error) : {}
 }
 
 /** Sob demanda: numa missa cheia são centenas de linhas que quase ninguém abre. */

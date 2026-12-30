@@ -8,7 +8,7 @@ Todo o projeto — código, comentários, commits, documentos — é em **portug
 
 O app Next existe e roda. `npm run verificar:fase` passa: 162 testes unitários e 166 de integração.
 
-Feito: scaffold (Next 16.3.2, React 19, Tailwind **4**), as dez migrations, `seed.sql` com dez contas de desenvolvimento, clients dos dois caminhos, guards, proxy de sessão, os oito manifestos, casca e login com os tokens do design system, ESLint com as seis regras de dependência, as duas suítes de teste, e o `docker-compose.yml` com os três profiles.
+Feito: scaffold (Next 16.3.2, React 19, Tailwind **4**), as dez migrations, `seed.sql` com doze contas de desenvolvimento, clients dos dois caminhos, guards, proxy de sessão, os oito manifestos, casca e login com os tokens do design system, ESLint com as seis regras de dependência, as duas suítes de teste, e o `docker-compose.yml` com os três profiles.
 
 Também feito, fora do plano da fase: `/admin/usuarios`, onde a administração pede papel, o pároco aprova ou retira, e cada papel mostra as telas que libera. O acesso continua sendo por **papel**, nunca por módulo avulso. O `0005` carimba autoria e impede retirar o último pároco ou o último admin. Desde o `0013`, a administração também aprova, documentando que o pároco autorizou (`docs/adr/008`); retirar, papel de pároco e a própria conta continuam só com ele.
 
