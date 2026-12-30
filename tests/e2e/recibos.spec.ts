@@ -126,7 +126,7 @@ test('recibo ao salvar, 2ª via, cancelamento, entrega e extrato', async ({ brow
 
   // A ficha mostra as contribuições; o recibo dela é só da Pastoral.
   await mesa.goto('/dizimo/dizimistas')
-  await mesa.getByRole('searchbox').fill(NOME)
+  await mesa.getByRole('main').getByRole('searchbox').fill(NOME)
   await mesa.getByRole('link', { name: NOME }).click()
   await expect(mesa.getByRole('heading', { name: 'Contribuições' })).toBeVisible()
   await expect(mesa.getByRole('button', { name: /^Recibo de/ })).toHaveCount(2)

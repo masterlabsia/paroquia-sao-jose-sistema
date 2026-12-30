@@ -89,6 +89,7 @@ const PARES = [
   ['azul-sobre', 'azul', 4.5],
   ['azul-sobre', 'azul-escuro', 4.5],
   ['azul', 'azul-fraco', 4.5],
+  ['destaque-sobre', 'destaque', 4.5],
   ...['verde', 'ambar', 'vermelho'].flatMap((s) => [
     [s, `${s}-fraco`, 4.5],
     [s, 'superficie', 4.5],
