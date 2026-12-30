@@ -96,10 +96,19 @@ describe('M13 a M17: inscrição', () => {
     expect(new Set(feitos.map((d) => d.codigo)).size).toBe(12)
   })
 
-  it('só Pastoral e Secretaria inscrevem', async () => {
+  it('só Pastoral, Secretaria e Administração inscrevem, editam e mudam a situação', async () => {
+    const escrevem = ['pastoral_dizimo', 'secretaria', 'admin']
+    const { id } = await inscrever()
     for (const papel of TODOS_OS_PAPEIS) {
-      if (papel === 'pastoral_dizimo' || papel === 'secretaria') continue
-      await expect(inscrever({}, c[papel]), papel).rejects.toMatchObject({ code: '42501' })
+      const esperado = escrevem.includes(papel) ? undefined : '42501'
+      const feitos = [
+        await c[papel].rpc('inscrever_dizimista', {
+          p_dados: { nome: nome('José'), telefone: '21988880000' },
+        }),
+        await c[papel].rpc('atualizar_dizimista', { p_id: id, p_dados: { pastorais: papel } }),
+        await c[papel].rpc('mudar_situacao_dizimista', { p_id: id, p_ativo: true }),
+      ]
+      for (const { error } of feitos) expect(error?.code, papel).toBe(esperado)
     }
   })
 

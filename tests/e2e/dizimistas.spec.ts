@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 
+import { clienteDoPapel } from '../setup/clientes'
 import { limparDizimo } from '../setup/limpeza-dizimo'
 import { CONTA_DO_PAPEL } from '../setup/matriz-rbac'
-import { menu, preencherLogin } from './apoio'
+import { entrar, menu, preencherLogin } from './apoio'
 
 // Carimbo no nome: a base local pode ter gente de verdade, e a busca do teste
 // só pode achar quem o teste criou.
@@ -78,19 +79,37 @@ test.describe('com inscrição', () => {
   })
 })
 
+// Prefixo próprio: a limpeza de um teste não pode levar a pessoa do outro.
+test.describe('com cadastro para a Administração', () => {
+  const PREFIXO_ADMIN = 'Teste Administração'
+  test.afterAll(() => limparDizimo([], PREFIXO_ADMIN))
+
+  test('a Administração edita o cadastro', async ({ browser }) => {
+    const { config } = await import('dotenv')
+    config({ path: '.env.local', quiet: true })
+    const pastoral = await clienteDoPapel('pastoral_dizimo')
+    const { data, error } = await pastoral.rpc('inscrever_dizimista', {
+      p_dados: { nome: `${PREFIXO_ADMIN} Editado ${Date.now()}`, telefone: '21900000000' },
+    })
+    if (error) throw error
+
+    const page = await entrar(browser, CONTA_DO_PAPEL.admin)
+    await page.goto(`/dizimo/dizimistas/${data[0].id}`)
+    await page.getByRole('link', { name: 'Editar cadastro' }).click()
+    await page.getByLabel('Bairro').fill('Taquara')
+    await page.getByRole('button', { name: 'Salvar cadastro' }).click()
+    await expect(page.getByText('Cadastro salvo.')).toBeVisible()
+    await expect(page.getByText(/^Alterou: .*endereço/)).toBeVisible()
+    await page.context().close()
+  })
+})
+
 test('o pároco lê e não altera; a Tesouraria não abre cadastro', async ({ browser }) => {
-  const entrar = async (email: string) => {
-    const page = await (await browser.newContext()).newPage()
-    await page.goto('/login')
-    await preencherLogin(page, email)
-    await expect(menu(page)).toBeVisible()
-    return page
-  }
-  const paroco = await entrar(CONTA_DO_PAPEL.paroco)
+  const paroco = await entrar(browser, CONTA_DO_PAPEL.paroco)
   expect((await paroco.goto('/dizimo/dizimistas'))?.status()).toBe(200)
   await expect(paroco.getByRole('link', { name: 'Inscrever dizimista' })).toHaveCount(0)
   expect((await paroco.goto('/dizimo/dizimistas/novo'))?.status()).toBe(404)
 
-  const tesouraria = await entrar(CONTA_DO_PAPEL.tesouraria)
+  const tesouraria = await entrar(browser, CONTA_DO_PAPEL.tesouraria)
   expect((await tesouraria.goto('/dizimo/dizimistas'))?.status()).toBe(404)
 })

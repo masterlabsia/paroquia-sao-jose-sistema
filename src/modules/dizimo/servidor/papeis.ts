@@ -4,7 +4,8 @@ import type { PapelSistema } from '@/lib/auth/papeis'
 
 // SDD 001, seção 7. A Tesouraria não entra: vê só código e nome.
 export const LEEM_CADASTRO = ['paroco', 'admin', 'secretaria', 'pastoral_dizimo'] as const
-export const ESCREVEM_CADASTRO = ['secretaria', 'pastoral_dizimo'] as const
+// A Administração entrou no 0010; o SDD só a deixava ler.
+export const ESCREVEM_CADASTRO = ['secretaria', 'pastoral_dizimo', 'admin'] as const
 // A Secretaria só com a chave ligada, e só nos próprios lotes: `acesso-lotes.ts`.
 export const LEEM_LOTES = [
   'paroco',
