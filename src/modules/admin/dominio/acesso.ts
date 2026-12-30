@@ -8,6 +8,16 @@ export interface VinculoPapel {
   solicitadoPor: string
   solicitadoEm: string
   motivo: string | null
+  /** Só quando a administração aprovou no lugar do pároco. */
+  autorizacao: Autorizacao | null
+}
+
+/** O que a administração declarou sobre a autorização do pároco. */
+export interface Autorizacao {
+  /** `aaaa-mm-dd` */
+  data: string
+  como: string
+  registradaPor: string
 }
 
 export interface UsuarioComAcesso {
@@ -51,6 +61,18 @@ export function podeDecidir(vinculo: VinculoPapel, operador: Operador): boolean 
   return vinculo.status === 'solicitado' && operador.aprova && vinculo.solicitadoPor !== operador.id
 }
 
+/**
+ * A administração aprova no lugar do pároco, documentando que ele autorizou.
+ * Ficam de fora o papel de pároco e a própria conta: esses, só ele.
+ */
+export function podeRegistrarAutorizacao(
+  usuarioId: string,
+  papel: string,
+  operador: Operador,
+): boolean {
+  return operador.pede && usuarioId !== operador.id && papel !== 'paroco'
+}
+
 /** Papéis aprovados depois de aplicar as caixas que mudaram. */
 export function papeisDepois(
   vinculos: readonly VinculoPapel[],
@@ -65,4 +87,11 @@ export const MINIMO_JUSTIFICATIVA = 10
 
 export function justificativaValida(texto: string): boolean {
   return texto.trim().length >= MINIMO_JUSTIFICATIVA
+}
+
+/** `hoje` e `data` em `aaaa-mm-dd`: a ordem do texto é a ordem das datas. */
+export function dataAutorizacaoValida(data: string, hoje: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data > hoje) return false
+  const lida = new Date(`${data}T00:00:00Z`)
+  return !Number.isNaN(lida.getTime()) && lida.toISOString().startsWith(data)
 }

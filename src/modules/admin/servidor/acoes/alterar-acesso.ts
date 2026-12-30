@@ -5,10 +5,16 @@ import { revalidatePath } from 'next/cache'
 import { exigirPapel } from '@/lib/auth/guards'
 import { PAPEIS, type PapelSistema } from '@/lib/auth/papeis'
 import { obterUsuario } from '@/lib/auth/sessao'
+import { hojeNaParoquia } from '@/lib/hoje'
 import { criarClienteServidor } from '@/lib/supabase/server'
 import { ehUuid } from '@/lib/uuid'
 
-import { MINIMO_JUSTIFICATIVA, justificativaValida, type ResultadoAcao } from '../../dominio/acesso'
+import {
+  MINIMO_JUSTIFICATIVA,
+  dataAutorizacaoValida,
+  justificativaValida,
+  type ResultadoAcao,
+} from '../../dominio/acesso'
 
 // Os argumentos vêm do navegador: o tipo do TypeScript não vale nada aqui.
 const INVALIDO: ResultadoAcao = { erro: 'Pedido inválido. Recarregue a página e tente de novo.' }
@@ -31,6 +37,10 @@ function traduzir(erro: { code?: string; message: string }): ResultadoAcao {
     case 'PS001':
       return {
         erro: 'Esta é a única pessoa com este papel. Aprove outra antes de retirar o acesso dela.',
+      }
+    case 'PS008':
+      return {
+        erro: 'O papel de pároco e os papéis da sua própria conta só o pároco aprova. Peça a aprovação dele.',
       }
     default:
       console.error('alterar-acesso:', erro.code, erro.message)
@@ -59,6 +69,42 @@ export async function pedirPapeis(
     })),
   )
   if (error) return traduzir(error)
+
+  revalidatePath('/admin', 'layout')
+  return {}
+}
+
+/**
+ * Administração aprova no lugar do pároco. Data e texto são o que ela declara; a
+ * autoria é do banco, e fica registrado que foi ela, não ele, quem aprovou.
+ */
+export async function aprovarComAutorizacao(
+  usuarioId: string,
+  papeis: string[],
+  data: string,
+  como: string,
+): Promise<ResultadoAcao> {
+  await exigirPapel('admin')
+  const aprovados = lerPapeis(papeis)
+  if (!ehUuid(usuarioId) || !aprovados || typeof data !== 'string' || typeof como !== 'string') {
+    return INVALIDO
+  }
+  if (!dataAutorizacaoValida(data, hojeNaParoquia())) {
+    return { erro: 'Informe o dia em que o pároco autorizou. Não pode ser uma data futura.' }
+  }
+  if (!justificativaValida(como)) {
+    return { erro: `Escreva como ele autorizou, com pelo menos ${MINIMO_JUSTIFICATIVA} letras.` }
+  }
+
+  const supabase = await criarClienteServidor()
+  const { data: feitos, error } = await supabase.rpc('aprovar_com_autorizacao', {
+    p_usuario: usuarioId,
+    p_papeis: aprovados,
+    p_autorizado_em: data,
+    p_autorizacao: como.trim().slice(0, 500),
+  })
+  if (error) return traduzir(error)
+  if (feitos === 0) return DESATUALIZADO
 
   revalidatePath('/admin', 'layout')
   return {}

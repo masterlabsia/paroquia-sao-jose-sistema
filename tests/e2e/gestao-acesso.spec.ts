@@ -13,7 +13,9 @@ async function entrarComo(browser: Browser, email: string) {
   return page
 }
 
-test('admin pede, pároco aprova e retira, e o acesso da pessoa acompanha', async ({ browser }) => {
+test('admin pede ou registra a autorização, pároco aprova e retira, e o acesso da pessoa acompanha', async ({
+  browser,
+}) => {
   test.setTimeout(120_000)
   const paroco = await entrarComo(browser, CONTA_DO_PAPEL.paroco)
   await paroco.goto('/admin/usuarios')
@@ -49,6 +51,39 @@ test('admin pede, pároco aprova e retira, e o acesso da pessoa acompanha', asyn
   await modal.getByRole('button', { name: 'Retirar acesso' }).click()
   await expect(modal).toHaveCount(0)
   await expect(paroco.getByRole('checkbox', { name: 'Cantina' })).not.toBeChecked()
+  expect((await pessoa.goto('/financeiro'))?.status()).toBe(404)
+
+  // A outra via: a administração aprova, documentando que o pároco autorizou.
+  await admin.reload()
+  await admin.getByRole('checkbox', { name: 'Pároco' }).check()
+  await expect(admin.getByRole('button', { name: 'Pedir aprovação: Pároco' })).toBeVisible()
+  await expect(admin.getByRole('button', { name: 'O pároco já autorizou…' })).toHaveCount(0)
+  await admin.getByRole('checkbox', { name: 'Pároco' }).uncheck()
+
+  await admin.getByRole('checkbox', { name: 'Cantina' }).check()
+  await admin.getByRole('button', { name: 'O pároco já autorizou…' }).click()
+  const registro = admin.getByRole('dialog')
+  const aprovar = registro.getByRole('button', { name: 'Aprovar acesso' })
+  await expect(aprovar).toBeDisabled()
+  await registro.getByLabel('Dia em que o pároco autorizou').fill('2026-01-05')
+  await expect(aprovar).toBeDisabled()
+  await registro.getByLabel('Como ele autorizou').fill('por telefone, no teste automatizado')
+  await aprovar.click()
+  await expect(admin.getByText('Acesso aprovado.')).toBeVisible()
+  await expect(registro).toHaveCount(0)
+  expect((await pessoa.goto('/financeiro'))?.status()).toBe(200)
+
+  // O pároco vê o que foi declarado em nome dele, e pode retirar.
+  await paroco.reload()
+  await expect(
+    paroco.getByText('autorizado em 05/01/2026. por telefone, no teste automatizado'),
+  ).toBeVisible()
+  await expect(paroco.getByText('Registrado por Administrador do Sistema')).toBeVisible()
+  await paroco.getByRole('checkbox', { name: 'Cantina' }).uncheck()
+  await paroco.getByRole('button', { name: 'Retirar acesso: Cantina…' }).click()
+  await modal.getByLabel('Motivo').fill('fim do teste automatizado')
+  await modal.getByRole('button', { name: 'Retirar acesso' }).click()
+  await expect(modal).toHaveCount(0)
   expect((await pessoa.goto('/financeiro'))?.status()).toBe(404)
 })
 
