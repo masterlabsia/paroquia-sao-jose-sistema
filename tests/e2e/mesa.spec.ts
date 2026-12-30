@@ -134,7 +134,8 @@ test('plantão em dois computadores, do lote aberto ao fechado', async ({ browse
 test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozinho não é uso', async ({
   browser,
 }) => {
-  prefixo = 'Teste Mesa Sem Pessoa'
+  // Não começa por PREFIXO: a limpeza do outro teste, em paralelo, levaria esta pessoa.
+  prefixo = 'Teste Só Leitura'
   const [pastoral, paroco, secretaria] = await Promise.all([
     entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
     entrar(browser, CONTA_DO_PAPEL.paroco),
