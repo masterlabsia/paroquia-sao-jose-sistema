@@ -25,6 +25,8 @@ const fonteMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: 'Paróquia São José',
   description: 'Sistema de gestão paroquial',
+  // Sistema interno: nem a tela de login aparece em buscador.
+  robots: { index: false, follow: false },
 }
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
