@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { clienteDoPapel } from '../setup/clientes'
-import { limparDizimo, prepararCartao } from '../setup/limpeza-dizimo'
+import { desligarChaveDaSecretaria, limparDizimo, prepararCartao } from '../setup/limpeza-dizimo'
 import { CONTA_DO_PAPEL } from '../setup/matriz-rbac'
 import { abrirLote as abrir, entrar } from './apoio'
 
@@ -19,7 +19,11 @@ test.beforeAll(async () => {
 // Cada teste limpa só o que criou: rodam em paralelo, e o que acabasse primeiro
 // tentaria apagar a pessoa do outro.
 let prefixo = PREFIXO
-test.afterEach(() => limparDizimo(lotes.splice(0), prefixo))
+let ligouChave = false
+test.afterEach(async () => {
+  if (ligouChave) await desligarChaveDaSecretaria()
+  await limparDizimo(lotes.splice(0), prefixo)
+})
 
 test('plantão em dois computadores, do lote aberto ao fechado', async ({ browser }) => {
   prefixo = PREFIXO
@@ -162,6 +166,7 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
   await prepararCartao(rosa[0]!.id, 2025, eu.user!.id)
 
   // M30: o pároco liga a chave, e a Secretaria registra só no lote dela.
+  ligouChave = true
   await paroco.getByRole('button', { name: 'Permitir que a Secretaria registre' }).click()
   await expect(
     paroco.getByRole('button', { name: 'Voltar o registro para a Pastoral' }),

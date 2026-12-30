@@ -11,7 +11,12 @@ import { competenciaDe, somarMeses } from '@/modules/dizimo/dominio/competencia'
 import { somarDias } from '@/modules/dizimo/dominio/data'
 
 import { clienteDoPapel } from '../setup/clientes'
-import { limparDizimo, prepararCartao, PREFIXO_TESTE } from '../setup/limpeza-dizimo'
+import {
+  desligarChaveDaSecretaria,
+  limparDizimo,
+  prepararCartao,
+  PREFIXO_TESTE,
+} from '../setup/limpeza-dizimo'
 import { TODOS_OS_PAPEIS } from '../setup/matriz-rbac'
 
 // SDD 001. Os lotes ficam em 2001, longe de qualquer dado de quem desenvolve, e
@@ -80,9 +85,13 @@ const chave = (quem: SupabaseClient, ligada: boolean) =>
 
 beforeAll(async () => {
   for (const papel of TODOS_OS_PAPEIS) c[papel] = await clienteDoPapel(papel)
+  await desligarChaveDaSecretaria()
   await limparDizimo([])
 })
-afterAll(() => limparDizimo(lotes))
+afterAll(async () => {
+  await desligarChaveDaSecretaria()
+  await limparDizimo(lotes)
+})
 
 describe('M13 a M17: inscrição', () => {
   it('salva só com nome e telefone, e recusa sem um dos dois', async () => {

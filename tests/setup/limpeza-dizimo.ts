@@ -45,6 +45,23 @@ export async function apagarLotesVazios(lotes: string[]) {
 }
 
 /**
+ * Para quem liga a chave, se o teste parar no meio. Não entra em `limparDizimo`:
+ * a chave é uma só, e a limpeza de um arquivo a desligava no meio do outro.
+ */
+export async function desligarChaveDaSecretaria() {
+  const sql = conectarComoDono()
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.origem', 'teste:limpeza', true)`
+      await tx`update public.paroquia set secretaria_registra_dizimo = false
+                 where secretaria_registra_dizimo`
+    })
+  } finally {
+    await sql.end()
+  }
+}
+
+/**
  * Apaga o que os testes do Dízimo criaram, e só isso. A aplicação não apaga
  * nada, então é preciso entrar como dono do banco — por isso a trava de host.
  */
@@ -82,8 +99,6 @@ export async function limparDizimo(lotes: string[], prefixo: string = PREFIXO_TE
       await tx.unsafe(
         `alter table public.dizimista alter column codigo restart with ${Number(resto!.proximo)}`,
       )
-      await tx`update public.paroquia set secretaria_registra_dizimo = false
-                 where secretaria_registra_dizimo`
     })
   } finally {
     await sql.end()
