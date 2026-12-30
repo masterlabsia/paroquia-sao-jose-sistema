@@ -2,7 +2,9 @@ import 'server-only'
 
 import { criarClienteServidor } from '@/lib/supabase/server'
 
-import { contatoDe, type Aniversariante } from '../../dominio/aniversario'
+import type { Aniversariante } from '../../dominio/aniversario'
+import type { Dizimista } from '../../dominio/cadastro'
+import { contatoDe } from '../../dominio/contato'
 
 // Caminho A: a RLS decide o que cada papel recebe.
 
@@ -16,7 +18,8 @@ export async function buscarAniversariantes(meses: number[]): Promise<Aniversari
       .from('pessoa')
       .select(
         'nome, telefone, preferencia_contato, observacao_contato, nascimento_dia, nascimento_mes, ' +
-          'dizimista!inner(id, codigo, mirim, responsavel_nome)',
+          'dizimista!inner(id, codigo, mirim, responsavel_nome, ' +
+          'responsavel:responsavel_dizimista_id(pessoa(nome)))',
       )
       .eq('dizimista.status', 'ativo')
       .in('nascimento_mes', meses)
@@ -41,7 +44,8 @@ export async function buscarAniversariantes(meses: number[]): Promise<Aniversari
       telefone: p.telefone,
       preferenciaContato: p.preferencia_contato,
       mirim: d.mirim,
-      responsavelNome: d.responsavel_nome,
+      // Pode ter sido informado só pelo código de dizimista dele.
+      responsavelNome: d.responsavel_nome ?? d.responsavel?.pessoa.nome ?? null,
     }),
     observacaoContato: p.observacao_contato,
   }))
@@ -51,9 +55,15 @@ export async function buscarAniversariantes(meses: number[]): Promise<Aniversari
 interface Linha {
   nome: string
   telefone: string | null
-  preferencia_contato: string | null
+  preferencia_contato: Dizimista['preferenciaContato']
   observacao_contato: string | null
   nascimento_dia: number
   nascimento_mes: number
-  dizimista: { id: string; codigo: number; mirim: boolean; responsavel_nome: string | null }
+  dizimista: {
+    id: string
+    codigo: number
+    mirim: boolean
+    responsavel_nome: string | null
+    responsavel: { pessoa: { nome: string } } | null
+  }
 }

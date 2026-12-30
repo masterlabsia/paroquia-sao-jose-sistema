@@ -1,18 +1,16 @@
-import Link from 'next/link'
-
 import { Cartao } from '@/componentes/cartao'
 import { EstadoVazio } from '@/componentes/estado-vazio'
 
 import type { Aniversariante, GrupoAniversario } from '../../dominio/aniversario'
+import { diaEMes } from '../../dominio/data'
 import { ContatoDaPessoa } from './contato-da-pessoa'
+import { LinkDaLinha } from './link-da-linha'
 
 const GRUPOS: { grupo: GrupoAniversario; titulo: string }[] = [
   { grupo: 'hoje', titulo: 'Hoje' },
   { grupo: 'semana', titulo: 'Esta semana' },
   { grupo: 'mes', titulo: 'Resto do mês' },
 ]
-
-const dois = (n: number) => String(n).padStart(2, '0')
 
 export function AniversariosDoPainel({
   grupos,
@@ -58,16 +56,10 @@ export function AniversariosDoPainel({
             {grupos[grupo].map((pessoa) => (
               <tr key={pessoa.id} className="border-t border-linha align-top hover:bg-papel">
                 <td className="px-4 py-3 text-corpo tabular-nums">
-                  {dois(pessoa.aniversario.dia)}/{dois(pessoa.aniversario.mes)}
+                  {diaEMes(pessoa.aniversario.dia, pessoa.aniversario.mes)}
                 </td>
                 <th scope="row" className="px-4 pb-2 font-normal">
-                  <Link
-                    href={`/dizimo/dizimistas/${pessoa.id}`}
-                    prefetch={false}
-                    className="inline-flex min-h-11 items-center text-corpo font-medium text-azul underline-offset-4 hover:underline"
-                  >
-                    {pessoa.nome}
-                  </Link>
+                  <LinkDaLinha href={`/dizimo/dizimistas/${pessoa.id}`}>{pessoa.nome}</LinkDaLinha>
                   <span className="block text-micro text-tinta-fraca">Código {pessoa.codigo}</span>
                 </th>
                 <td className="px-4 py-3">

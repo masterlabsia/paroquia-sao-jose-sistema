@@ -4,13 +4,13 @@ import { precisaDeAcompanhamento } from './acompanhamento'
 import {
   agruparAniversarios,
   anoDoCartao,
-  contatoDe,
   dataNoAno,
   grupoDoAniversario,
   mesesDoPainel,
   naSemana,
 } from './aniversario'
 import { competenciaDe, nomeDaCompetencia, somarMeses } from './competencia'
+import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
 import { diferencas, formaPelaSigla, totaisPorForma } from './lote'
 import {
@@ -147,25 +147,26 @@ describe('DIZ-001-R02: contato conforme a preferência', () => {
   }
 
   it('mostra o telefone, e diz de quem é quando é do responsável', () => {
-    expect(contatoDe(base)).toEqual({ telefone: '21988880000', aviso: null, responsavel: null })
-    expect(contatoDe({ ...base, mirim: true, responsavelNome: 'Ana' }).responsavel).toBe(
-      'Responsável: Ana',
-    )
+    expect(contatoDe(base)).toEqual({ telefone: '21988880000', responsavel: null })
+    expect(contatoDe({ ...base, mirim: true, responsavelNome: 'Ana' })).toMatchObject({
+      responsavel: 'Responsável: Ana',
+    })
     // O nome do responsável é opcional no cadastro (M17).
-    expect(contatoDe({ ...base, mirim: true }).responsavel).toBe('Telefone do responsável')
+    expect(contatoDe({ ...base, mirim: true })).toMatchObject({
+      responsavel: 'Telefone do responsável',
+    })
   })
 
   it('quem prefere não receber não tem o telefone mostrado', () => {
     expect(
       contatoDe({ ...base, preferenciaContato: 'nenhum', mirim: true, responsavelNome: 'Ana' }),
-    ).toEqual({ telefone: null, aviso: 'Prefere não receber contato', responsavel: null })
+    ).toEqual({ telefone: null, aviso: 'Prefere não receber contato' })
   })
 
   it('sem telefone, diz isso', () => {
     expect(contatoDe({ ...base, telefone: null })).toEqual({
       telefone: null,
       aviso: 'Sem telefone',
-      responsavel: null,
     })
   })
 })
