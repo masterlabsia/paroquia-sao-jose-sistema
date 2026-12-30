@@ -21,6 +21,9 @@ export function formaPelaSigla(texto: string): Forma | null {
   return FORMAS.find((forma) => SIGLA_FORMA[forma] === sigla) ?? null
 }
 
+export const fraseDeContribuicoes = (quantas: number) =>
+  quantas === 1 ? '1 contribuição' : `${quantas} contribuições`
+
 // Dinheiro é somado em centavos: em ponto flutuante, 0,1 + 0,2 não fecha caixa.
 export const emCentavos = (valor: number) => Math.round(valor * 100)
 

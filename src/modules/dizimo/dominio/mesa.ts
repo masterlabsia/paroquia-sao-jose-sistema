@@ -186,6 +186,10 @@ export function nomeDoLote({ origem, data, horario }: Identidade): string {
 export const diaDoLote = ({ data }: Identidade) =>
   `${DIAS_DA_SEMANA[diaDaSemana(data)]}, ${formatarData(data)}`
 
+/** Estornada não conta. */
+export const quantasValem = (registros: readonly Registro[]) =>
+  registros.filter((r) => r.estornadoEm === null).length
+
 /** Quantas contribuições cada pessoa registrou (M26). Estornada não conta. */
 export function quemRegistrou(registros: readonly Registro[]): { quem: string; total: number }[] {
   const contagem = new Map<string, number>()

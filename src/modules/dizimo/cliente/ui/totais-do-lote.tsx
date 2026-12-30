@@ -2,8 +2,14 @@ import { Cartao } from '@/componentes/cartao'
 import { Valor } from '@/componentes/valor'
 import { dataHora } from '@/lib/hoje'
 
-import { diferencas, FORMAS, ROTULO_FORMA, totaisPorForma } from '../../dominio/lote'
-import { quemRegistrou, type LoteComRegistros } from '../../dominio/mesa'
+import {
+  diferencas,
+  FORMAS,
+  fraseDeContribuicoes,
+  ROTULO_FORMA,
+  totaisPorForma,
+} from '../../dominio/lote'
+import { quantasValem, quemRegistrou, type LoteComRegistros } from '../../dominio/mesa'
 
 const linha = 'flex items-baseline justify-between gap-4 border-t border-linha py-2 text-corpo'
 
@@ -15,7 +21,6 @@ export function TotaisDoLote({
 }: LoteComRegistros & { indicadoPor: string | null }) {
   const totais = totaisPorForma(registros)
   const contou = lote.emConferencia || lote.situacao !== 'aberto'
-  const quantas = registros.filter((r) => r.estornadoEm === null).length
   const difere = new Map(
     contou ? diferencas(totais, lote.contado).map((d) => [d.forma, d.diferenca]) : [],
   )
@@ -23,7 +28,7 @@ export function TotaisDoLote({
   return (
     <Cartao aria-label="Totais do lote">
       <h2 className="text-rotulo text-tinta-fraca">
-        {quantas === 1 ? '1 contribuição' : `${quantas} contribuições`}
+        {fraseDeContribuicoes(quantasValem(registros))}
       </h2>
       <p className="mt-1 text-heroi text-tinta">
         <Valor>{totais.total}</Valor>

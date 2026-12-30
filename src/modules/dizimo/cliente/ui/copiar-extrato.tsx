@@ -9,17 +9,18 @@ import { CampoTexto } from '@/componentes/campo'
 export function CopiarExtrato({ texto }: { texto: string }) {
   // Guarda o texto, e não um "sim": se os valores mudam, o aviso deixa de valer.
   const [copiado, setCopiado] = useState<string>()
-  const [falhou, setFalhou] = useState(false)
+  /** Quantas vezes falhou: a cada clique o campo renasce, com o texto selecionado. */
+  const [falhas, setFalhas] = useState(0)
 
   async function copiar() {
     try {
       // Fora de https o navegador nem oferece `clipboard`: cai aqui embaixo também.
       await navigator.clipboard.writeText(texto)
       setCopiado(texto)
-      setFalhou(false)
+      setFalhas(0)
     } catch {
       setCopiado(undefined)
-      setFalhou(true)
+      setFalhas((vezes) => vezes + 1)
     }
   }
 
@@ -33,8 +34,9 @@ export function CopiarExtrato({ texto }: { texto: string }) {
           {copiado === texto ? 'Extrato copiado' : null}
         </span>
       </div>
-      {falhou ? (
+      {falhas > 0 ? (
         <CampoTexto
+          key={falhas}
           rotulo="Copie o texto abaixo"
           ajuda="O navegador não deixou copiar sozinho."
           readOnly

@@ -257,6 +257,13 @@ test('DIZ-002-R05: copiar o extrato, do lote e do período', async ({ browser })
     `Dízimo\nmaio de 2005\n\n${fim}`,
   )
   await expect(page.getByText('Extrato copiado', { exact: true })).toHaveCount(0)
+  // Outro período começa do zero: ninguém pediu para copiar aquele.
+  await page.getByRole('link', { name: 'Fim de semana' }).click()
+  await expect(page.getByRole('heading', { name: /^\d.* a \d/ })).toBeVisible()
+  await page.getByRole('link', { name: 'Mês', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'maio de 2005' })).toBeVisible()
+  await expect(copiar).toBeVisible()
+  await expect(page.getByLabel('Copie o texto abaixo')).toHaveCount(0)
   await page.context().close()
 })
 

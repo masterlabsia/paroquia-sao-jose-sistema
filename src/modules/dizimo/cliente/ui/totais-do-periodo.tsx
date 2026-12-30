@@ -4,7 +4,7 @@ import { Aviso } from '@/componentes/aviso'
 import { Cartao } from '@/componentes/cartao'
 import { Valor } from '@/componentes/valor'
 
-import { FORMAS, ROTULO_FORMA } from '../../dominio/lote'
+import { FORMAS, fraseDeContribuicoes, ROTULO_FORMA } from '../../dominio/lote'
 import { fraseDeAbertos, type TotaisDoPeriodo as Totais } from '../../dominio/periodo'
 
 export interface TotaisDoPeriodoProps {
@@ -19,9 +19,7 @@ export function TotaisDoPeriodo({
 }: TotaisDoPeriodoProps) {
   return (
     <Cartao aria-label="Total do período">
-      <h3 className="text-rotulo text-tinta-fraca">
-        {contribuicoes === 1 ? '1 contribuição' : `${contribuicoes} contribuições`}
-      </h3>
+      <h3 className="text-rotulo text-tinta-fraca">{fraseDeContribuicoes(contribuicoes)}</h3>
       <p className="mt-1 text-heroi text-tinta">
         <Valor>{total}</Valor>
       </p>

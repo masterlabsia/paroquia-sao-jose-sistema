@@ -1,13 +1,13 @@
 import { formatarData } from './data'
-import { FORMAS, ROTULO_FORMA, totaisPorForma } from './lote'
-import { nomeDoLote, type LoteComRegistros } from './mesa'
+import { FORMAS, fraseDeContribuicoes, ROTULO_FORMA, totaisPorForma } from './lote'
+import { nomeDoLote, quantasValem, type LoteComRegistros } from './mesa'
 import { fraseDeAbertos, nomeDoPeriodo, type Periodo, type TotaisDoPeriodo } from './periodo'
 
 type EmReais = (valor: number) => string
 
 /**
- * O que se cola no grupo (DIZ-002-R05). Só recebe totais: sem nome na entrada, não
- * há como um dizimista ou alguém da equipe sair no texto.
+ * O que se cola no grupo (DIZ-002-R05). Só recebe totais, e em `oQue` a missa ou o
+ * período: nunca nome de dizimista, de quem recebeu ou da equipe.
  */
 export function textoDoExtrato(
   oQue: readonly string[],
@@ -18,10 +18,7 @@ export function textoDoExtrato(
     [
       ['Dízimo', ...oQue],
       FORMAS.map((forma) => `${ROTULO_FORMA[forma]}: ${emReais(formas[forma])}`),
-      [
-        contribuicoes === 1 ? '1 contribuição' : `${contribuicoes} contribuições`,
-        `Total: ${emReais(total)}`,
-      ],
+      [fraseDeContribuicoes(contribuicoes), `Total: ${emReais(total)}`],
       ...(abertos > 0 ? [[`${fraseDeAbertos(abertos)}.`]] : []),
     ]
       .map((linhas) => linhas.join('\n'))
@@ -36,7 +33,7 @@ export function extratoDoLote({ lote, registros }: LoteComRegistros, emReais: Em
   const totais = {
     total,
     formas,
-    contribuicoes: registros.filter((r) => r.estornadoEm === null).length,
+    contribuicoes: quantasValem(registros),
     abertos: lote.situacao === 'aberto' ? 1 : 0,
   }
   return textoDoExtrato([nomeDoLote(lote), formatarData(lote.data)], totais, emReais)

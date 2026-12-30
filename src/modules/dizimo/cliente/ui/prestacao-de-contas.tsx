@@ -80,7 +80,11 @@ export function PrestacaoDeContas({
         </EstadoVazio>
       ) : (
         <TotaisDoPeriodo totais={totais}>
-          <CopiarExtrato texto={extratoDoPeriodo(periodo, totais, reais)} />
+          <CopiarExtrato
+            // Outro período é outro extrato: o aviso do anterior não vale para ele.
+            key={periodo.fim + periodo.tipo}
+            texto={extratoDoPeriodo(periodo, totais, reais)}
+          />
         </TotaisDoPeriodo>
       )}
       {mensal ? (
