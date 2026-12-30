@@ -1,13 +1,14 @@
 import 'server-only'
 
 import { exigirPapel } from '@/lib/auth/guards'
+import { temAlgumPapel } from '@/lib/auth/papeis'
 import { hojeNaParoquia } from '@/lib/hoje'
 
 import { agruparAniversarios, fraseDoAlerta, mesesDoPainel } from '../../dominio/aniversario'
-import { lerSituacao, type FiltrosDoMes } from '../../dominio/cartao'
+import { lerSituacao, podeAssinar, type FiltrosDoMes } from '../../dominio/cartao'
 import { lerMes } from '../../dominio/competencia'
 import { buscarAniversariantes, buscarCartoesDoMes } from '../dados/aniversarios'
-import { LEEM_CADASTRO, veAlertaDeAniversarios, veContribuicao } from '../papeis'
+import { LEEM_CADASTRO, PREPARAM_CARTAO, veAlertaDeAniversarios, veContribuicao } from '../papeis'
 
 // Leitura para RSC, sem 'use server': com a diretiva viraria endpoint público.
 
@@ -38,10 +39,18 @@ export async function consultarAniversariosDoMes(endereco: {
 }) {
   const papeis = await exigirPapel(...LEEM_CADASTRO)
   const filtraContribuicao = veContribuicao(papeis)
-  const inicio = lerMes(endereco.mes, hojeNaParoquia())
+  const hoje = hojeNaParoquia()
+  const inicio = lerMes(endereco.mes, hoje)
   const filtros: FiltrosDoMes = {
     situacao: lerSituacao(endereco.situacao),
     contribuiu: filtraContribuicao && endereco.contribuiu === '1',
   }
-  return { inicio, filtros, filtraContribuicao, ...(await buscarCartoesDoMes(inicio, filtros)) }
+  return {
+    inicio,
+    filtros,
+    filtraContribuicao,
+    prepara: temAlgumPapel(papeis, PREPARAM_CARTAO),
+    noPrazo: podeAssinar(inicio, hoje),
+    ...(await buscarCartoesDoMes(inicio, filtros)),
+  }
 }

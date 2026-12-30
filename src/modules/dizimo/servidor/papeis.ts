@@ -8,6 +8,8 @@ export const LEEM_CADASTRO = ['paroco', 'admin', 'secretaria', 'pastoral_dizimo'
 export const ESCREVEM_CADASTRO = ['secretaria', 'pastoral_dizimo', 'admin'] as const
 // A Secretaria não vê se alguém contribuiu, nem com a chave ligada (SDD, seção 7).
 const VEEM_CONTRIBUICAO = ['pastoral_dizimo', 'paroco', 'admin'] as const
+// DIZ-001-R07 e R11: assinar e desfazer. Entregar é na mesa.
+export const PREPARAM_CARTAO = ['pastoral_dizimo'] as const
 // DIZ-001-R03: a Administração vê os aniversários só dentro do módulo.
 const VEEM_ALERTA = ['pastoral_dizimo', 'secretaria', 'paroco'] as const
 // A Secretaria só com a chave ligada, e só nos próprios lotes: `acesso-lotes.ts`.
