@@ -28,9 +28,8 @@ export async function consultarRecibo(id: string) {
 
 function voltarDe({ lote, conteudo: c }: Recibo): { href: string; para: string } {
   if (lote) return { href: `/dizimo/lotes/${lote}`, para: 'o lote' }
-  if (c.modelo !== 'extrato_periodo') return { href: '/dizimo', para: 'Dízimo' }
-  return {
-    href: enderecoDoPeriodo(periodoDasDatas(c.inicio, c.fim)),
-    para: 'a prestação de contas',
-  }
+  const periodo = c.modelo === 'extrato_periodo' ? periodoDasDatas(c.inicio, c.fim) : null
+  return periodo
+    ? { href: enderecoDoPeriodo(periodo), para: 'a prestação de contas' }
+    : { href: '/dizimo', para: 'Dízimo' }
 }

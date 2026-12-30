@@ -5,6 +5,7 @@ import { criarClienteServidor } from '@/lib/supabase/server'
 import { ehUuid } from '@/lib/uuid'
 
 import { ehDataIso } from '../../dominio/data'
+import { periodoDasDatas } from '../../dominio/periodo'
 import type { PedidoRecibo, ResultadoRecibo } from '../../dominio/recibo'
 import { exigirLeituraDeLotes } from '../acesso-lotes'
 import { buscarOriginal, buscarRecibo } from '../dados/recibos'
@@ -46,7 +47,7 @@ export async function emitirRecibo(pedido: PedidoRecibo): Promise<ResultadoRecib
     // DIZ-002-R04: a Secretaria não entra, nem com a chave ligada.
     await exigirPapel(...LEEM_TODOS_OS_LOTES)
     const { inicio, fim } = pedido
-    if (!ehDataIso(inicio) || !ehDataIso(fim) || fim < inicio) return INVALIDO
+    if (!ehDataIso(inicio) || !ehDataIso(fim) || !periodoDasDatas(inicio, fim)) return INVALIDO
     argumentos = { p_inicio: inicio, p_fim: fim }
   } else return INVALIDO
 

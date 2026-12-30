@@ -630,6 +630,8 @@ describe('recibos', () => {
     for (const papel of TODOS_OS_PAPEIS) {
       const esperado = emitem.includes(papel) ? undefined : '42501'
       expect((await emitir(pedido, c[papel])).error?.code, papel).toBe(esperado)
+      const { data: lido } = await c[papel].from('recibo').select('numero').eq('id', primeiro)
+      expect(lido, papel).toHaveLength(emitem.includes(papel) ? 1 : 0)
     }
   })
 

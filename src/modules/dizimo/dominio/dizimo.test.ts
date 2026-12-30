@@ -754,7 +754,10 @@ describe('DIZ-002-R02: o fim de semana', () => {
     expect(periodoDasDatas(virada.inicio, virada.fim)).toEqual(virada)
     expect(periodoDasDatas(dezembro.inicio, dezembro.fim)).toEqual(dezembro)
     // Segunda, dia 1.
-    expect(periodoDasDatas('2027-02-01', '2027-02-07').tipo).toBe('fim-de-semana')
+    expect(periodoDasDatas('2027-02-01', '2027-02-07')?.tipo).toBe('fim-de-semana')
+    // Nem semana nem mês inteiros.
+    expect(periodoDasDatas('2027-01-10', '2027-01-20')).toBeNull()
+    expect(periodoDasDatas('2027-01-05', '2027-01-11')).toBeNull()
   })
 
   it('o nome e o endereço', () => {

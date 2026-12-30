@@ -3,7 +3,13 @@ import 'server-only'
 import type { Json, Tables } from '@/lib/db/tipos-supabase'
 import { criarClienteServidor } from '@/lib/supabase/server'
 
-import type { ConteudoRecibo, ContribuicaoDaPessoa, Recibo } from '../../dominio/recibo'
+import type { DataIso } from '../../dominio/data'
+import type {
+  ConteudoRecibo,
+  ContribuicaoDaPessoa,
+  ExtratoEmitido,
+  Recibo,
+} from '../../dominio/recibo'
 
 // Caminho A em tudo: a RLS decide que recibo cada papel enxerga.
 
@@ -97,6 +103,33 @@ export async function buscarOriginal(
   ).maybeSingle()
   if (error) throw new Error(`Não foi possível procurar o recibo: ${error.message}`)
   return data
+}
+
+/** Os originais deste período exato, do mais novo para o mais antigo. */
+export async function buscarExtratosEmitidos({
+  inicio,
+  fim,
+}: {
+  inicio: DataIso
+  fim: DataIso
+}): Promise<ExtratoEmitido[]> {
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase
+    .from('recibo')
+    .select('id, numero, emitido_em, por:conteudo->>emitido_por')
+    .eq('modelo', 'extrato_periodo')
+    .eq('periodo_inicio', inicio)
+    .eq('periodo_fim', fim)
+    .is('via_de', null)
+    .order('numero', { ascending: false })
+    .limit(10)
+  if (error) throw new Error(`Não foi possível carregar os extratos: ${error.message}`)
+  return data.map((r) => ({
+    id: r.id,
+    numero: r.numero,
+    em: r.emitido_em,
+    por: r.por ?? 'Sem nome',
+  }))
 }
 
 const LIMITE = 200

@@ -35,12 +35,11 @@ export function lerPeriodo(
   return ehDataIso(domingo) ? semanaDe(domingo) : fimDeSemanaAtual(hoje)
 }
 
-/** De um extrato guardado, que só tem as datas. Mês nenhum tem 7 dias. */
-export const periodoDasDatas = (inicio: DataIso, fim: DataIso): Periodo => ({
-  tipo: somarDias(inicio, 6) === fim ? 'fim-de-semana' : 'mes',
-  inicio,
-  fim,
-})
+/** De um extrato, que só tem as datas. Nem semana nem mês inteiros: `null`. */
+export const periodoDasDatas = (inicio: DataIso, fim: DataIso): Periodo | null =>
+  [semanaDe(inicio), mesInteiro(competenciaDe(inicio))].find(
+    (p) => p.inicio === inicio && p.fim === fim,
+  ) ?? null
 
 export const vizinho = ({ tipo, inicio }: Periodo, passo: 1 | -1): Periodo =>
   tipo === 'mes' ? mesInteiro(somarMeses(inicio, passo)) : semanaDe(somarDias(inicio, 7 * passo))

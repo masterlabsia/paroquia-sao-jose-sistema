@@ -13,9 +13,9 @@ import {
   vizinho,
   type Periodo,
 } from '../../dominio/periodo'
-import type { PapelImpressao } from '../../dominio/recibo'
+import type { ExtratoEmitido, PapelImpressao } from '../../dominio/recibo'
+import { AcoesDoExtrato, type AcoesDoExtratoProps } from './acoes-do-extrato'
 import { DiasDaSecretaria } from './dias-da-secretaria'
-import { ExtratoDoPeriodo, type ExtratoDoPeriodoProps } from './extrato-do-periodo'
 import { ListaLotes } from './lista-lotes'
 import { SecaoDaOrigem } from './secao-da-origem'
 import { PassosDoPeriodo } from './seletor-de-mes'
@@ -35,7 +35,8 @@ export interface PrestacaoDeContasProps {
   /** Abre os dias da Secretaria a partir do papel (DIZ-002-R08). */
   abre: boolean
   papel: PapelImpressao
-  aoEmitir: ExtratoDoPeriodoProps['aoEmitir']
+  emitidos: readonly ExtratoEmitido[]
+  aoEmitir: AcoesDoExtratoProps['aoEmitir']
 }
 
 export function PrestacaoDeContas({
@@ -45,6 +46,7 @@ export function PrestacaoDeContas({
   hoje,
   abre,
   papel,
+  emitidos,
   aoEmitir,
 }: PrestacaoDeContasProps) {
   const mensal = periodo.tipo === 'mes'
@@ -85,12 +87,11 @@ export function PrestacaoDeContas({
         </EstadoVazio>
       ) : (
         <TotaisDoPeriodo totais={totais}>
-          <ExtratoDoPeriodo
-            // Outro período é outro extrato: o aviso do anterior não vale para ele.
-            key={periodo.fim + periodo.tipo}
+          <AcoesDoExtrato
             periodo={periodo}
             texto={extratoDoPeriodo(periodo, totais, reais)}
             papel={papel}
+            emitidos={emitidos}
             aoEmitir={aoEmitir}
           />
         </TotaisDoPeriodo>
