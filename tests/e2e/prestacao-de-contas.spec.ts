@@ -187,6 +187,14 @@ test('DIZ-002-R08: no domingo, a Pastoral abre os dias da Secretaria', async ({ 
   await expect(page).toHaveURL(new RegExp(`/dizimo/lotes/${terca}$`))
   await page.goto(novo)
   await page.getByRole('button', { name: 'Abrir lote' }).click()
+  // O aviso é daquele dia: trocar a data obriga a conferir de novo.
+  const data = page.getByLabel('Data', { exact: true })
+  await expect(page.getByRole('button', { name: 'Abrir outro lote' })).toBeVisible()
+  await data.fill('2005-03-03')
+  await page.getByRole('button', { name: 'Abrir lote', exact: true }).click()
+  await expect(page.getByText(/^Divergente, R\$\s60,00/)).toBeVisible()
+  await data.fill('2005-03-01')
+  await page.getByRole('button', { name: 'Abrir lote', exact: true }).click()
   await page.getByRole('button', { name: 'Abrir outro lote' }).click()
   await page.waitForURL(/\/dizimo\/lotes\/[0-9a-f-]{36}$/)
   const outro = page.url().split('/').at(-1)!
@@ -198,11 +206,16 @@ test('DIZ-002-R08: no domingo, a Pastoral abre os dias da Secretaria', async ({ 
   await page.getByLabel('Data', { exact: true }).fill(somarDias(hojeNaParoquia(), 1))
   await page.getByRole('button', { name: 'Abrir lote' }).click()
   await expect(page.getByText('Esta data ainda não chegou.')).toBeVisible()
+  await expect(page).toHaveURL(/\/lotes\/novo/)
 
   await paroco.goto(semana)
   await expect(dia(paroco, 'Segunda, 28')).toContainText('nenhum lote')
   await expect(dia(paroco, 'Terça').getByRole('link', { name: 'Ver lote' })).toHaveCount(2)
   await expect(paroco.getByRole('link', { name: 'Abrir lote deste dia' })).toHaveCount(0)
+  // A semana que vem: nenhum dia chegou.
+  await page.goto(`${ROTA}?domingo=${somarDias(hojeNaParoquia(), 14)}`)
+  await expect(dia(page, 'Terça')).toContainText('ainda não chegou')
+  await expect(page.getByRole('link', { name: 'Abrir lote deste dia' })).toHaveCount(0)
   // Semana sem lote nenhum: os dias continuam à vista.
   await page.goto(`${ROTA}?domingo=2005-04-10`)
   await expect(page.getByRole('link', { name: 'Abrir lote deste dia' })).toHaveCount(6)

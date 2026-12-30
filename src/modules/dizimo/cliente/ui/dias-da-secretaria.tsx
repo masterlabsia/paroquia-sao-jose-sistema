@@ -3,11 +3,12 @@ import { LinkBotao } from '@/componentes/link-botao'
 import { Valor } from '@/componentes/valor'
 
 import { formatarData, nomeDoDia, type DataIso } from '../../dominio/data'
-import { ROTULO_ORIGEM, type ResumoLote } from '../../dominio/mesa'
+import type { ResumoLote } from '../../dominio/mesa'
 import { somarLotes } from '../../dominio/periodo'
 import { diasDaSecretaria } from '../../dominio/secretaria'
 import { LinkDaLinha } from './link-da-linha'
-import { SituacaoDoLote } from './lista-lotes'
+import { PilulasDoLote } from './lista-lotes'
+import { SecaoDaOrigem } from './secao-da-origem'
 
 export interface DiasDaSecretariaProps {
   segunda: DataIso
@@ -23,10 +24,7 @@ export function DiasDaSecretaria({ segunda, hoje, lotes, abre }: DiasDaSecretari
   const dias = diasDaSecretaria(segunda, lotes)
   const todos = dias.flatMap((dia) => dia.lotes)
   return (
-    <section aria-labelledby="lotes-secretaria" className="flex flex-col gap-3">
-      <h3 id="lotes-secretaria" className="text-subtitulo text-tinta">
-        {ROTULO_ORIGEM.secretaria}
-      </h3>
+    <SecaoDaOrigem origem="secretaria">
       <Cartao className="p-0">
         <ul className="divide-y divide-linha">
           {dias.map(({ data, lotes: doDia }) => (
@@ -36,7 +34,7 @@ export function DiasDaSecretaria({ segunda, hoje, lotes, abre }: DiasDaSecretari
             >
               <p className="text-corpo text-tinta">
                 {nomeDoDia(data)}, {formatarData(data)}
-                {doDia.length === 0 ? ': nenhum lote' : null}
+                {doDia.length > 0 ? null : data <= hoje ? ': nenhum lote' : ': ainda não chegou'}
               </p>
               {doDia.length > 0 ? (
                 <ul className="flex flex-col gap-1 max-sm:w-full">
@@ -46,7 +44,7 @@ export function DiasDaSecretaria({ segunda, hoje, lotes, abre }: DiasDaSecretari
                       className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-corpo max-sm:justify-between"
                     >
                       <LinkDaLinha href={`/dizimo/lotes/${lote.id}`}>Ver lote</LinkDaLinha>
-                      <SituacaoDoLote {...lote} />
+                      <PilulasDoLote {...lote} />
                       <Valor>{lote.total}</Valor>
                     </li>
                   ))}
@@ -71,6 +69,6 @@ export function DiasDaSecretaria({ segunda, hoje, lotes, abre }: DiasDaSecretari
           <Valor>{somarLotes(todos).total}</Valor>
         </p>
       </Cartao>
-    </section>
+    </SecaoDaOrigem>
   )
 }

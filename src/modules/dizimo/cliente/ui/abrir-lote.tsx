@@ -177,7 +177,12 @@ export function AbrirLote({
           </Aviso>
         ) : null}
         <div className="flex flex-wrap gap-3">
-          <Botao type="submit" disabled={pendente}>
+          {/* Outro lote no mesmo dia é a exceção: sem o destaque da ação principal. */}
+          <Botao
+            type="submit"
+            variante={existentes.length > 0 ? 'secundario' : 'primario'}
+            disabled={pendente}
+          >
             {pendente ? 'Abrindo…' : existentes.length > 0 ? 'Abrir outro lote' : 'Abrir lote'}
           </Botao>
           <LinkBotao href="/dizimo/lotes" variante="secundario">
