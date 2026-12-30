@@ -1,5 +1,5 @@
 import type { DataIso } from './data'
-import { diaDaSemana, formatarData } from './data'
+import { DIAS_DA_SEMANA, diaDaSemana, formatarData } from './data'
 import type { Contado, Forma } from './lote'
 
 export const ORIGENS = ['missa', 'secretaria', 'pix_direto'] as const
@@ -127,8 +127,6 @@ export interface PedidoFechamento {
 export const MINIMO_MOTIVO = 10
 export const MAXIMO_MESES = 12
 
-const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
-
 /** "09:00" → "9h"; "18:30" → "18h30". */
 export function horaCurta(horario: string): string {
   const [hora, minuto] = horario.split(':')
@@ -138,11 +136,11 @@ export function horaCurta(horario: string): string {
 export function nomeDoLote({ origem, data, horario }: Identidade): string {
   if (origem === 'secretaria') return 'Recebido na Secretaria'
   if (origem === 'pix_direto') return 'PIX direto'
-  return `Missa de ${DIAS[diaDaSemana(data)]}, ${horaCurta(horario ?? '00:00')}`
+  return `Missa de ${DIAS_DA_SEMANA[diaDaSemana(data)]}, ${horaCurta(horario ?? '00:00')}`
 }
 
 export const diaDoLote = ({ data }: Identidade) =>
-  `${DIAS[diaDaSemana(data)]}, ${formatarData(data)}`
+  `${DIAS_DA_SEMANA[diaDaSemana(data)]}, ${formatarData(data)}`
 
 /** Quantas contribuições cada pessoa registrou (M26). Estornada não conta. */
 export function quemRegistrou(registros: readonly Registro[]): { quem: string; total: number }[] {

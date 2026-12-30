@@ -12,7 +12,7 @@ import type { CartaoAEntregar } from '../../dominio/cartao'
 import { lerMes, somarMeses } from '../../dominio/competencia'
 import { somarDias } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
-import { missaSugerida } from '../../dominio/missa'
+import { lerMissa, missasSemLote, missaSugerida, type Missa } from '../../dominio/missa'
 import { COOKIE_PAPEL, COOKIE_RECIBO, lerEscolhaRecibo, lerPapel } from '../../dominio/recibo'
 import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarCartaoAEntregar } from '../dados/cartoes'
@@ -28,13 +28,26 @@ export async function consultarInicio() {
   const papeis = await exigirPapel(...LEEM_LOTES, 'conselho_economico')
   const acesso = await acessoAosLotes(papeis)
   const opera = acesso.pastoral || acesso.secretaria
-  const leLotes =
-    opera || (['paroco', 'admin', 'tesouraria'] as const).some((papel) => papeis.includes(papel))
+  const [abertos, semLote] = await Promise.all([
+    opera || acesso.leTodos ? buscarResumos() : null,
+    // A Secretaria só vê os próprios lotes: para ela, toda missa pareceria sem lote.
+    acesso.leTodos ? buscarMissasSemLote() : [],
+  ])
   return {
     cadastro: LEEM_CADASTRO.some((papel) => papeis.includes(papel)),
     opera,
-    abertos: leLotes ? await buscarResumos() : null,
+    pastoral: acesso.pastoral,
+    abertos,
+    semLote,
   }
+}
+
+async function buscarMissasSemLote(): Promise<Missa[]> {
+  // O mesmo instante nos dois: à meia-noite, o dia e a hora discordariam.
+  const agora = new Date()
+  const hoje = hojeNaParoquia(agora)
+  const lotes = await buscarResumos({ inicio: somarDias(hoje, -7), fim: hoje })
+  return missasSemLote(hoje, horaNaParoquia(agora), lotes)
 }
 
 export async function consultarLotes(mes: unknown) {
@@ -48,11 +61,16 @@ export async function consultarLotes(mes: unknown) {
   }
 }
 
-export async function consultarAbertura() {
+/** Do endereço vêm a data e o horário de uma missa sem lote (DIZ-001-R12). */
+export async function consultarAbertura(endereco: { data?: unknown; horario?: unknown }) {
   const papeis = await exigirPapel(...OPERAM_LOTES)
   const { pastoral } = await exigirOperacaoDeLotes(papeis)
   const hoje = hojeNaParoquia()
-  return { pastoral, hoje, sugerida: missaSugerida(hoje, horaNaParoquia()) }
+  const { data, horario } = lerMissa(endereco, hoje) ?? {
+    data: hoje,
+    horario: missaSugerida(hoje, horaNaParoquia()),
+  }
+  return { pastoral, hoje, data, horario }
 }
 
 export async function consultarMesa(id: string, dizimistaId: unknown) {
