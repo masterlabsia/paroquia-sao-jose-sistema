@@ -10,11 +10,12 @@ import { reais } from '@/lib/dinheiro'
 import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
 import { ehUuid } from '@/lib/uuid'
 
+import { lerAbertura } from '../../dominio/abertura'
 import type { CartaoAEntregar } from '../../dominio/cartao'
 import { competenciaDe, lerMes } from '../../dominio/competencia'
 import { somarDias, type DataIso } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
-import { lerMissa, missasSemLote, missaSugerida, type Missa } from '../../dominio/missa'
+import { missasSemLote, type Missa } from '../../dominio/missa'
 import {
   enderecoDoPeriodo,
   fraseDoMes,
@@ -95,22 +96,23 @@ export async function consultarLotes(mes: unknown) {
 
 /** DIZ-002-R01. A Secretaria não entra, nem com a chave ligada. */
 export async function consultarPrestacao(endereco: { mes?: unknown; domingo?: unknown }) {
-  await exigirPapel(...LEEM_TODOS_OS_LOTES)
+  const papeis = await exigirPapel(...LEEM_TODOS_OS_LOTES)
   const hoje = hojeNaParoquia()
   const periodo = lerPeriodo(endereco, hoje)
-  return { periodo, outroTipo: trocarTipo(periodo, hoje), lotes: await buscarResumos(periodo) }
+  return {
+    periodo,
+    outroTipo: trocarTipo(periodo, hoje),
+    lotes: await buscarResumos(periodo),
+    hoje,
+    abre: papeis.includes('pastoral_dizimo'),
+  }
 }
 
-/** Do endereço vêm a data e o horário de uma missa sem lote (DIZ-001-R12). */
-export async function consultarAbertura(endereco: { data?: unknown; horario?: unknown }) {
+export async function consultarAbertura(endereco: Parameters<typeof lerAbertura>[0]) {
   const papeis = await exigirPapel(...OPERAM_LOTES)
   const { pastoral } = await exigirOperacaoDeLotes(papeis)
   const hoje = hojeNaParoquia()
-  const { data, horario } = lerMissa(endereco, hoje) ?? {
-    data: hoje,
-    horario: missaSugerida(hoje, horaNaParoquia()),
-  }
-  return { pastoral, hoje, data, horario }
+  return { pastoral, hoje, ...lerAbertura(endereco, hoje, horaNaParoquia()) }
 }
 
 export async function consultarMesa(id: string, dizimistaId: unknown) {

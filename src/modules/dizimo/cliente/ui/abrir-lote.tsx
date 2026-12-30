@@ -8,13 +8,15 @@ import { Botao } from '@/componentes/botao'
 import { Campo, CampoSelecao } from '@/componentes/campo'
 import { Cartao } from '@/componentes/cartao'
 import { LinkBotao } from '@/componentes/link-botao'
+import { reais } from '@/lib/dinheiro'
 
-import { horaCurta, type ResultadoMesa } from '../../dominio/mesa'
+import { horaCurta, situacaoDoLote, type OrigemLote, type ResultadoMesa } from '../../dominio/mesa'
 import { missasDoDia } from '../../dominio/missa'
 
 export interface AbrirLoteProps {
   hoje: string
-  /** M04: a missa do momento, ou a que veio do painel (DIZ-001-R12). */
+  /** M04: a missa do momento, ou o que veio no endereço (DIZ-001-R12 e DIZ-002-R08). */
+  origem: OrigemLote
   data: string
   horario: string | null
   /** Falso: é a Secretaria, que só abre lote dela. */
@@ -24,6 +26,7 @@ export interface AbrirLoteProps {
     data: string
     horario: string
     recebidoPor: string
+    confirmado: boolean
   }) => Promise<ResultadoMesa>
 }
 
@@ -36,6 +39,7 @@ const OUTRO = 'outro'
 
 export function AbrirLote({
   hoje,
+  origem: origemInicial,
   data: dataInicial,
   horario: horarioInicial,
   pastoral,
@@ -44,15 +48,18 @@ export function AbrirLote({
   const roteador = useRouter()
   const [pendente, iniciar] = useTransition()
   const [resultado, setResultado] = useState<ResultadoMesa>({})
-  const [origem, setOrigem] = useState(pastoral ? 'missa' : 'secretaria')
+  const [origem, setOrigem] = useState<string>(pastoral ? origemInicial : 'secretaria')
   const [data, setData] = useState(dataInicial)
   const [horario, setHorario] = useState(horarioInicial ?? OUTRO)
 
   const missas = missasDoDia(data)
+  const existentes = resultado.existentes ?? []
   const usaOutro = !missas.includes(horario)
 
   function trocarData(nova: string) {
     setData(nova)
+    // O aviso é daquele dia: em outro, confere de novo.
+    setResultado({})
     const doDia = missasDoDia(nova)
     if (!doDia.includes(horario)) setHorario(doDia[0] ?? OUTRO)
   }
@@ -75,6 +82,8 @@ export function AbrirLote({
               data: ler('data'),
               horario: escolhido === OUTRO ? ler('outro_horario') : escolhido,
               recebidoPor: ler('recebido_por'),
+              // Pela data do aviso: o campo pode ter mudado sem a tela saber.
+              confirmado: existentes.some((lote) => lote.data === ler('data')),
             }).catch((): ResultadoMesa => ({
               erro: 'Sem resposta do servidor. Confira a internet e tente de novo.',
             }))
@@ -95,7 +104,10 @@ export function AbrirLote({
             opcoes={ORIGENS}
             vazio={null}
             value={origem}
-            onChange={(evento) => setOrigem(evento.target.value)}
+            onChange={(evento) => {
+              setOrigem(evento.target.value)
+              setResultado({})
+            }}
           />
         ) : null}
         <Campo
@@ -143,9 +155,30 @@ export function AbrirLote({
             name="recebido_por"
           />
         ) : null}
+        {existentes.length > 0 ? (
+          <Aviso tom="atencao" role="alert" className="flex flex-col gap-3">
+            <p>
+              {existentes.length === 1
+                ? 'Já existe um lote da Secretaria neste dia.'
+                : `Já existem ${existentes.length} lotes da Secretaria neste dia.`}
+            </p>
+            <ul className="flex flex-col gap-3">
+              {existentes.map((lote) => (
+                <li key={lote.id} className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-tinta">
+                    {situacaoDoLote(lote)}, {reais(lote.total)}
+                  </span>
+                  <LinkBotao variante="secundario" href={`/dizimo/lotes/${lote.id}`}>
+                    Entrar no lote
+                  </LinkBotao>
+                </li>
+              ))}
+            </ul>
+          </Aviso>
+        ) : null}
         <div className="flex flex-wrap gap-3">
           <Botao type="submit" disabled={pendente}>
-            {pendente ? 'Abrindo…' : 'Abrir lote'}
+            {pendente ? 'Abrindo…' : existentes.length > 0 ? 'Abrir outro lote' : 'Abrir lote'}
           </Botao>
           <LinkBotao href="/dizimo/lotes" variante="secundario">
             Cancelar

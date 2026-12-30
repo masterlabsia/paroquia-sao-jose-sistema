@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { hojeNaParoquia } from '@/lib/hoje'
+
 import { clienteDoPapel } from '../setup/clientes'
 import { desligarChaveDaSecretaria, limparDizimo, prepararCartao } from '../setup/limpeza-dizimo'
 import { CONTA_DO_PAPEL, CONTA_PASTORAL_2 } from '../setup/matriz-rbac'
@@ -195,7 +197,17 @@ test('quem só lê não opera; Secretaria sem a chave não entra; atualizar sozi
   await expect(secretaria.getByLabel('De onde vem')).toHaveCount(0)
   await secretaria.getByRole('button', { name: 'Abrir lote' }).click()
   await secretaria.waitForURL(/\/dizimo\/lotes\/[0-9a-f-]{36}$/)
-  lotes.push(secretaria.url().split('/').at(-1)!)
+  const daSecretaria = secretaria.url().split('/').at(-1)!
+  lotes.push(daSecretaria)
+  // DIZ-002-R08: o lote dela aparece no dia, para a Pastoral.
+  const outraAba = await pastoral.context().newPage()
+  await outraAba.goto(`/dizimo/prestacao-de-contas?domingo=${hojeNaParoquia()}`)
+  await expect(
+    outraAba
+      .getByRole('region', { name: 'Secretaria', exact: true })
+      .locator(`a[href="/dizimo/lotes/${daSecretaria}"]`),
+  ).toBeVisible()
+  await outraAba.close()
   await expect(secretaria.getByRole('heading', { name: 'Registrar contribuição' })).toBeVisible()
   await secretaria.getByLabel('Nome ou código').fill(nome)
   await secretaria.keyboard.press('Enter')

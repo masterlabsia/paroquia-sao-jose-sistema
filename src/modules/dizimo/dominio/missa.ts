@@ -1,4 +1,4 @@
-import { DIAS_DA_SEMANA, diaDaSemana, ehDataIso, somarDias, type DataIso } from './data'
+import { diaDaSemana, ehDataIso, nomeDoDia, somarDias, type DataIso } from './data'
 import { horaCurta, type ResumoLote } from './mesa'
 
 /** Grade do manual, p. 2. Outro horário continua possível na tela. */
@@ -56,10 +56,8 @@ export function missasSemLote(
 }
 
 /** Informa, e não cobra: pode ser que ninguém tenha contribuído. */
-export function fraseSemLote({ data, horario }: Missa): string {
-  const dia = DIAS_DA_SEMANA[diaDaSemana(data)]!
-  return `${dia[0]!.toUpperCase()}${dia.slice(1)}, ${horaCurta(horario)}: nenhum lote`
-}
+export const fraseSemLote = ({ data, horario }: Missa) =>
+  `${nomeDoDia(data)}, ${horaCurta(horario)}: nenhum lote`
 
 /**
  * A missa que veio no endereço. Data inválida ou futura: `null`, como se não

@@ -57,6 +57,8 @@ import {
   trocarTipo,
   vizinho,
 } from './periodo'
+import { diasDaSecretaria } from './secretaria'
+import { lerAbertura } from './abertura'
 import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
 
 describe('competência', () => {
@@ -751,4 +753,40 @@ describe('DIZ-002-R02: o fim de semana', () => {
     expect(enderecoDoPeriodo(virada)).toBe('/dizimo/prestacao-de-contas?domingo=2027-01-03')
     expect(enderecoDoPeriodo(dezembro)).toBe('/dizimo/prestacao-de-contas?mes=2026-12')
   })
+})
+
+describe('DIZ-002-R08: os dias da Secretaria', () => {
+  const lote = (data: string, origem = 'secretaria' as const) => ({ id: data, data, origem })
+
+  it('de segunda a sábado, cada dia com os lotes dele', () => {
+    const dias = diasDaSecretaria('2026-12-28', [
+      lote('2026-12-30'),
+      lote('2026-12-30'),
+      { ...lote('2026-12-29'), origem: 'missa' as const },
+    ])
+    expect(dias.map((d) => [d.data, d.lotes.length])).toEqual([
+      ['2026-12-28', 0],
+      ['2026-12-29', 0],
+      ['2026-12-30', 2],
+      ['2026-12-31', 0],
+      ['2027-01-01', 0],
+      ['2027-01-02', 0],
+    ])
+  })
+
+  it('o domingo só aparece se tiver lote: senão, o valor somaria sem se ver', () => {
+    expect(diasDaSecretaria('2026-12-28', [lote('2027-01-03')]).at(-1)?.data).toBe('2027-01-03')
+  })
+
+  it.each([
+    [{ origem: 'secretaria', data: '2026-12-29' }, ['secretaria', '2026-12-29', null]],
+    // Sábado: se a pessoa trocar para missa, o horário já é do dia.
+    [{ origem: 'secretaria', data: '2026-12-26' }, ['secretaria', '2026-12-26', '16:00']],
+    [{ origem: 'secretaria', data: '2026-12-31' }, ['secretaria', '2026-12-30', null]],
+    [{ origem: 'secretaria', data: '2027-02-31' }, ['secretaria', '2026-12-30', null]],
+    [{ origem: 'outra', data: '2026-12-27', horario: '09:00' }, ['missa', '2026-12-27', '09:00']],
+    [{}, ['missa', '2026-12-30', null]],
+  ])('do endereço %o', (endereco, [origem, data, horario]) =>
+    expect(lerAbertura(endereco, '2026-12-30', '10:00')).toEqual({ origem, data, horario }),
+  )
 })
