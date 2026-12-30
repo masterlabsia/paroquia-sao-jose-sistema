@@ -18,6 +18,7 @@ const AMBAR = [
   'Pendente',
   'Em análise',
   'Aguardando',
+  'Em conferência',
   'Divergente',
   'Previsto',
   'Repor',

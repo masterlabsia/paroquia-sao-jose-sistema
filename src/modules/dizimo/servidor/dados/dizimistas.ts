@@ -163,5 +163,6 @@ export async function buscarHistorico(id: string): Promise<RegistroHistorico[]> 
     acao: l.acao,
     entidade: l.entidade,
     campos: l.campos,
+    detalhe: l.detalhe,
   }))
 }

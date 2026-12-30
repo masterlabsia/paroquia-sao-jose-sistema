@@ -78,12 +78,11 @@ export async function consultarMesa(id: string, dizimistaId: unknown) {
   const acesso = await exigirLeituraDeLotes(papeis)
   if (!ehUuid(id)) notFound()
   const eu = await obterUsuario()
-  const estado = await buscarEstado(id, eu!.id)
-  if (!estado) notFound()
+  const inicial = await buscarEstado(id, eu!.id)
+  if (!inicial) notFound()
 
-  const { abertoPorId, ...inicial } = estado
   const jarra = await cookies()
-  const opera = acesso.pastoral || (acesso.secretaria && abertoPorId === eu!.id)
+  const opera = acesso.pastoral || (acesso.secretaria && inicial.fecha)
   // M20: quem acabou de ser inscrito volta já escolhido.
   const escolhido = opera && ehUuid(dizimistaId) ? await buscarDizimista(dizimistaId) : null
   return {
@@ -117,8 +116,7 @@ export async function consultarEstado(id: string): Promise<EstadoDoLote> {
   const eu = await obterUsuario()
   const estado = ehUuid(id) ? await buscarEstado(id, eu!.id) : null
   if (!estado) notFound()
-  const { lote, registros, fecha } = estado
-  return { lote, registros, fecha }
+  return estado
 }
 
 /** DIZ-001-R08: o aviso ao escolher a pessoa. Só para quem opera a mesa. */

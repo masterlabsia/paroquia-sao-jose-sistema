@@ -5,10 +5,12 @@ import { consultarMesa } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
 import { entregarCartao } from '@/modules/dizimo/servidor/acoes/entregar-cartao'
 import { emitirRecibo } from '@/modules/dizimo/servidor/acoes/emitir-recibo'
 import {
+  aprovarLote,
   corrigirContribuicao,
   estornarContribuicao,
   fecharLote,
   mudarHorario,
+  pedirConferencia,
   registrarContribuicao,
   verHistoricoDoLote,
 } from '@/modules/dizimo/servidor/acoes/operar-lote'
@@ -29,6 +31,8 @@ export default async function Pagina({ params, searchParams }: PageProps<'/dizim
           registrar: registrarContribuicao,
           estornar: estornarContribuicao,
           corrigir: corrigirContribuicao,
+          pedirConferencia,
+          aprovar: aprovarLote,
           fechar: fecharLote,
           mudarHorario,
           verHistorico: verHistoricoDoLote,

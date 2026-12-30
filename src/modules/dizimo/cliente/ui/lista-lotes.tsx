@@ -5,17 +5,17 @@ import { Valor } from '@/componentes/valor'
 import {
   diaDoLote,
   nomeDoLote,
-  ROTULO_SITUACAO,
   SEM_CONFERENCIA,
+  situacaoDoLote,
   type ResumoLote,
 } from '../../dominio/mesa'
 import { LinkDaLinha } from './link-da-linha'
 
-function Situacao({ situacao, semConferencia }: ResumoLote) {
+function Situacao(lote: ResumoLote) {
   return (
     <span className="flex flex-wrap gap-2">
-      <Pilula>{ROTULO_SITUACAO[situacao]}</Pilula>
-      {semConferencia ? <Pilula>{SEM_CONFERENCIA}</Pilula> : null}
+      <Pilula>{situacaoDoLote(lote)}</Pilula>
+      {lote.semConferencia ? <Pilula>{SEM_CONFERENCIA}</Pilula> : null}
     </span>
   )
 }

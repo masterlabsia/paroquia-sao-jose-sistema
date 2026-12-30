@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
+import { clienteDoPapel } from '../setup/clientes'
 import { limparDizimo } from '../setup/limpeza-dizimo'
-import { CONTA_DO_PAPEL, CONTA_PASTORAL_2 } from '../setup/matriz-rbac'
+import { CONTA_DO_PAPEL, CONTA_PASTORAL_2, CONTA_PASTORAL_3 } from '../setup/matriz-rbac'
 import { abrirLote, entrar } from './apoio'
 
 // Domingo de 2002, só deste arquivo.
@@ -13,11 +14,31 @@ test.beforeAll(async () => {
   const { config } = await import('dotenv')
   config({ path: '.env.local', quiet: true })
 })
-test.afterAll(() => limparDizimo(lotes, PREFIXO))
+// Cada teste limpa só o que criou: rodam em paralelo.
+let prefixo = PREFIXO
+test.afterEach(() => limparDizimo(lotes.splice(0), prefixo))
+
+async function inscrever(nome: string) {
+  const api = await clienteDoPapel('pastoral_dizimo')
+  const { error } = await api.rpc('inscrever_dizimista', {
+    p_dados: { nome, telefone: '21900000000' },
+  })
+  if (error) throw error
+}
+
+async function registrar(page: Page, nome: string, valor: string) {
+  await page.getByLabel('Nome ou código').fill(nome)
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Valor').fill(valor)
+  await page.getByLabel('Forma').selectOption('dinheiro')
+  await page.getByRole('button', { name: 'Registrar', exact: true }).click()
+  await expect(page.getByText(/^Registrado: /)).toBeVisible()
+}
 
 test('DIZ-004-R01 e R08: só quem abriu fecha; sozinho, o lote ganha a marca', async ({
   browser,
 }) => {
+  prefixo = `${PREFIXO} Sozinha`
   const [rosa, joao] = await Promise.all([
     entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
     entrar(browser, CONTA_PASTORAL_2),
@@ -43,4 +64,67 @@ test('DIZ-004-R01 e R08: só quem abriu fecha; sozinho, o lote ganha a marca', a
   await expect(joao.getByRole('row', { name: /Missa de domingo, 7h/ })).toContainText(
     'Sem segunda conferência',
   )
+})
+
+test('DIZ-004-R02 a R04, R07 e R09: pedir, aprovar, mudar, aprovar de novo e fechar', async ({
+  browser,
+}) => {
+  prefixo = `${PREFIXO} Três`
+  const nome = `${prefixo} Joaquim ${Date.now()}`
+  await inscrever(nome)
+  const [rosa, joao, ana] = await Promise.all([
+    entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo),
+    entrar(browser, CONTA_PASTORAL_2),
+    entrar(browser, CONTA_PASTORAL_3),
+  ])
+  const lote = await abrirLote(rosa, DOMINGO, '9h')
+  lotes.push(lote)
+  await Promise.all([joao, ana].map((page) => page.goto(`/dizimo/lotes/${lote}`)))
+  await registrar(joao, nome, '100')
+  await registrar(ana, nome, '200')
+
+  const conferencia = (page: Page) => page.getByRole('region', { name: 'Conferência do lote' })
+  const fechar = rosa.getByRole('button', { name: 'Fechar lote' })
+  const contar = async (botao: string, valor: string) => {
+    await rosa.getByRole('button', { name: botao }).click()
+    await rosa.getByLabel('Dinheiro contado').fill(valor)
+    await rosa.getByRole('dialog').getByRole('button', { name: 'Pedir conferência' }).click()
+    await expect(rosa.getByRole('dialog')).toHaveCount(0)
+  }
+  await contar('Pedir conferência', '300')
+  await expect(conferencia(rosa)).toContainText('Falta a aprovação de Ana Lacerda e João Siqueira.')
+  await expect(rosa.getByText('Em conferência', { exact: true })).toBeVisible()
+  await expect(rosa.getByRole('button', { name: 'Conferi e aprovo' })).toHaveCount(0)
+
+  await joao.getByRole('button', { name: 'Conferi e aprovo' }).click()
+  await expect(conferencia(joao)).toContainText('Falta a aprovação de Ana Lacerda.')
+  await expect(joao.getByRole('button', { name: 'Conferi e aprovo' })).toHaveCount(0)
+
+  await registrar(ana, nome, '50')
+  for (const page of [ana, joao, rosa]) {
+    await expect(conferencia(page)).toContainText('O lote mudou: é preciso conferir de novo.', {
+      timeout: 10_000,
+    })
+  }
+  await expect(fechar).toHaveCount(0)
+
+  await contar('Mudar o contado', '350')
+  for (const page of [joao, ana]) {
+    await expect(page.getByText('Contado: R$ 350,00, bateu')).toBeVisible({ timeout: 10_000 })
+    await page.getByRole('button', { name: 'Conferi e aprovo' }).click()
+    await expect(page.getByRole('button', { name: 'Conferi e aprovo' })).toHaveCount(0)
+  }
+  await fechar.click()
+  await rosa.getByRole('dialog').getByRole('button', { name: 'Fechar lote' }).click()
+  await expect(rosa.getByText('Fechado', { exact: true })).toBeVisible()
+
+  await rosa.getByRole('button', { name: 'Ver histórico do lote' }).click()
+  for (const [ato, vezes] of [
+    ['Conferiu e aprovou', 3],
+    ['Registrou uma contribuição. Caiu a aprovação de João Siqueira', 1],
+    ['Pediu a conferência', 2],
+    ['Fechou o lote', 1],
+  ] as const) {
+    await expect(rosa.getByText(ato, { exact: true })).toHaveCount(vezes)
+  }
 })

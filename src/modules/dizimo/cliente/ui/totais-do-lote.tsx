@@ -3,17 +3,17 @@ import { Valor } from '@/componentes/valor'
 import { dataHora } from '@/lib/hoje'
 
 import { diferencas, FORMAS, ROTULO_FORMA, totaisPorForma } from '../../dominio/lote'
-import { quemRegistrou, type EstadoDoLote } from '../../dominio/mesa'
+import { quemRegistrou, type LoteComRegistros } from '../../dominio/mesa'
 
 const linha = 'flex items-baseline justify-between gap-4 border-t border-linha py-2 text-corpo'
 
-/** Com o lote aberto, a soma ao vivo. Fechado, é o Resumo da Missa (M25). */
-export function TotaisDoLote({ lote, registros }: Pick<EstadoDoLote, 'lote' | 'registros'>) {
+/** Com o lote aberto, a soma ao vivo. Contado o dinheiro, é o Resumo da Missa (M25). */
+export function TotaisDoLote({ lote, registros }: LoteComRegistros) {
   const totais = totaisPorForma(registros)
-  const fechado = lote.situacao !== 'aberto'
+  const contou = lote.emConferencia || lote.situacao !== 'aberto'
   const quantas = registros.filter((r) => r.estornadoEm === null).length
   const difere = new Map(
-    fechado ? diferencas(totais, lote.contado).map((d) => [d.forma, d.diferenca]) : [],
+    contou ? diferencas(totais, lote.contado).map((d) => [d.forma, d.diferenca]) : [],
   )
 
   return (
@@ -32,7 +32,7 @@ export function TotaisDoLote({ lote, registros }: Pick<EstadoDoLote, 'lote' | 'r
             <div key={forma} className={linha}>
               <dt className="text-tinta">
                 {ROTULO_FORMA[forma]}
-                {fechado && contado !== null && contado !== undefined ? (
+                {contou && contado !== null && contado !== undefined ? (
                   <span className="block text-micro text-tinta-fraca">
                     Contado: <Valor>{contado}</Valor>
                     {diferenca === undefined ? ', bateu' : null}
