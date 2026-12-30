@@ -14,8 +14,6 @@ test.beforeAll(async () => {
   const { config } = await import('dotenv')
   config({ path: '.env.local', quiet: true })
 })
-// Só o lote, e não `limparDizimo`: ela desliga a chave da Secretaria, que
-// `mesa.spec.ts` pode estar usando.
 test.afterEach(() => apagarLotesVazios(lotes.splice(0)))
 
 test('DIZ-001-R12: a Pastoral abre o lote da missa que faltava, e a linha some', async ({

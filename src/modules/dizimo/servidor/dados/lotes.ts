@@ -22,8 +22,9 @@ export async function buscarResumos(periodo?: {
     periodo ? { p_inicio: periodo.inicio, p_fim: periodo.fim } : {},
   )
   if (error) throw new Error(`Não foi possível carregar os lotes: ${error.message}`)
-  return data.map(({ status, horario, ...l }) => ({
+  return data.map(({ status, horario, sem_conferencia, ...l }) => ({
     ...l,
+    semConferencia: sem_conferencia,
     horario: hora(horario),
     situacao: status,
   }))
@@ -65,8 +66,10 @@ async function nomesPeloBasico(ids: string[]) {
   return nomes
 }
 
+/** `eu`: a conta de quem está vendo. */
 export async function buscarEstado(
   id: string,
+  eu: string,
 ): Promise<(EstadoDoLote & { abertoPorId: string }) | null> {
   const supabase = await criarClienteServidor()
   const [consulta, equipe, linhas] = await Promise.all([
@@ -86,6 +89,7 @@ export async function buscarEstado(
 
   return {
     abertoPorId: l.aberto_por,
+    fecha: l.aberto_por === eu,
     lote: {
       id: l.id,
       origem: l.origem,
@@ -103,6 +107,7 @@ export async function buscarEstado(
         credito: l.contado_credito,
       },
       justificativa: l.justificativa,
+      semConferencia: l.sem_conferencia,
     },
     registros: linhas.map((c): Registro => {
       const pessoa = c.dizimista?.pessoa
