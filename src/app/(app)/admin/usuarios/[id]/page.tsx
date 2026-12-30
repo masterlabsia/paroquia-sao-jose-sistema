@@ -6,6 +6,7 @@ import { exigirPapel } from '@/lib/auth/guards'
 import { EditorAcesso } from '@/modules/admin/cliente/ui/editor-acesso'
 import { FilaPedidos } from '@/modules/admin/cliente/ui/fila-pedidos'
 import {
+  aprovarComAutorizacao,
   decidirPedido,
   pedirPapeis,
   retirarPapeis,
@@ -20,6 +21,7 @@ export default async function Pagina({ params }: PageProps<'/admin/usuarios/[id]
   const { usuarios, operador } = await consultarUsuarios()
   const usuario = usuarios.find((u) => u.id === id)
   if (!usuario) notFound()
+  const nomes = Object.fromEntries(usuarios.map((u) => [u.id, u.nome]))
 
   return (
     <div className="flex flex-col gap-6">
@@ -27,17 +29,20 @@ export default async function Pagina({ params }: PageProps<'/admin/usuarios/[id]
       <CabecalhoPagina titulo={usuario.nome} descricao={usuario.email} />
       <FilaPedidos
         usuarios={[usuario]}
-        nomes={Object.fromEntries(usuarios.map((u) => [u.id, u.nome]))}
+        nomes={nomes}
         operador={operador}
         telas={TELAS_POR_PAPEL}
         aoDecidir={decidirPedido}
+        aoAprovarComAutorizacao={aprovarComAutorizacao}
       />
       <EditorAcesso
         usuario={usuario}
         operador={operador}
+        nomesDasContas={nomes}
         telas={TELAS_POR_PAPEL}
         aoPedir={pedirPapeis}
         aoRetirar={retirarPapeis}
+        aoAprovarComAutorizacao={aprovarComAutorizacao}
       />
     </div>
   )

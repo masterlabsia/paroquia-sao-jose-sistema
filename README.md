@@ -6,13 +6,14 @@ Hoje a paróquia trabalha com livros, cadernos e planilhas. O sistema troca isso
 
 ## Em que ponto está
 
-| Área                                                                             | Situação                                                                              |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Dízimo**                                                                       | Construído: dizimistas, a mesa com dois computadores, recibos, aniversários e cartões |
-| **Usuários e papéis**                                                            | Pronto: a administração pede um papel, e o pároco aprova ou retira                    |
-| Prestação de contas                                                              | Especificada: [DIZ-002](docs/specs/dizimo/DIZ-002-prestacao-de-contas/spec.md)        |
-| Acompanhamento e cadastro                                                        | Especificado: [DIZ-003](docs/specs/dizimo/DIZ-003-acompanhamento-e-cadastro/spec.md)  |
-| Membros, Registros sacramentais, Processos, Tesouraria, Ação social e Calendário | Só a entrada no menu, com "em construção"                                             |
+| Área                                                                             | Situação                                                                                                  |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Dízimo**                                                                       | Construído: dizimistas, a mesa com dois computadores, recibos, aniversários e cartões                     |
+| **Usuários e papéis**                                                            | Pronto: o pároco aprova ou retira o papel; a administração pede, ou aprova documentando que ele autorizou |
+| **Minha conta**                                                                  | Pronto: cada pessoa troca a própria senha e o próprio e-mail                                              |
+| Prestação de contas                                                              | Especificada: [DIZ-002](docs/specs/dizimo/DIZ-002-prestacao-de-contas/spec.md)                            |
+| Acompanhamento e cadastro                                                        | Especificado: [DIZ-003](docs/specs/dizimo/DIZ-003-acompanhamento-e-cadastro/spec.md)                      |
+| Membros, Registros sacramentais, Processos, Tesouraria, Ação social e Calendário | Só a entrada no menu, com "em construção"                                                                 |
 
 O dízimo não é dívida. Por isso a tela diz "Contribuiu" e "Ainda não contribuiu", nunca "inadimplente". As palavras de cada conceito estão no [glossário](docs/GLOSSARY.md).
 

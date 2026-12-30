@@ -18,11 +18,13 @@ import {
 } from '@/componentes/ui/dialog'
 import { PAPEIS, ROTULO_PAPEL, type PapelSistema } from '@/lib/auth/papeis'
 
+import { DialogoAutorizacao, type AoAprovarComAutorizacao } from './dialogo-autorizacao'
 import {
   MINIMO_JUSTIFICATIVA,
   justificativaValida,
   papeisDepois,
   podeAlterar,
+  podeRegistrarAutorizacao,
   situacaoDoPapel,
   type Operador,
   type ResultadoAcao,
@@ -32,19 +34,31 @@ import {
 export interface EditorAcessoProps {
   usuario: UsuarioComAcesso
   operador: Operador
+  /** Nome de cada conta, por id. */
+  nomesDasContas: Record<string, string>
   /** Telas que cada papel libera, na ordem do menu. */
   telas: Record<PapelSistema, string[]>
   aoPedir: (usuarioId: string, papeis: string[], motivo: string) => Promise<ResultadoAcao>
   aoRetirar: (usuarioId: string, papeis: string[], motivo: string) => Promise<ResultadoAcao>
+  aoAprovarComAutorizacao: AoAprovarComAutorizacao
 }
 
-export function EditorAcesso({ usuario, operador, telas, aoPedir, aoRetirar }: EditorAcessoProps) {
+export function EditorAcesso({
+  usuario,
+  operador,
+  nomesDasContas,
+  telas,
+  aoPedir,
+  aoRetirar,
+  aoAprovarComAutorizacao,
+}: EditorAcessoProps) {
   // Só o que mudou em relação ao servidor. Quando a página revalida, o estado
   // novo aparece sem precisar sincronizar cópia.
   const [alterados, setAlterados] = useState<ReadonlySet<string>>(new Set())
   const [motivo, setMotivo] = useState('')
   const [justificativa, setJustificativa] = useState('')
   const [confirmando, setConfirmando] = useState(false)
+  const [autorizando, setAutorizando] = useState(false)
   const [erro, setErro] = useState<string>()
   const [mensagem, setMensagem] = useState<string | null>(null)
   const [pendente, iniciar] = useTransition()
@@ -54,6 +68,10 @@ export function EditorAcesso({ usuario, operador, telas, aoPedir, aoRetirar }: E
   const novos = PAPEIS.filter((p) => alterados.has(p) && situacao(p) === 'sem')
   const retirados = PAPEIS.filter((p) => alterados.has(p) && situacao(p) === 'aprovado')
   const nomes = (papeis: readonly PapelSistema[]) => papeis.map((p) => ROTULO_PAPEL[p]).join(', ')
+
+  const autorizados = usuario.vinculos.flatMap(({ papel, autorizacao }) =>
+    autorizacao ? [{ papel: papel as PapelSistema, ...autorizacao }] : [],
+  )
 
   const telasDe = (papeis: readonly string[]) => [
     ...new Set(PAPEIS.filter((p) => papeis.includes(p)).flatMap((p) => telas[p])),
@@ -70,6 +88,15 @@ export function EditorAcesso({ usuario, operador, telas, aoPedir, aoRetirar }: E
     })
   }
 
+  function concluir(feitos: readonly string[], ok: string) {
+    setAlterados((antes) => new Set([...antes].filter((p) => !feitos.includes(p))))
+    setMotivo('')
+    setJustificativa('')
+    setConfirmando(false)
+    setAutorizando(false)
+    setMensagem(ok)
+  }
+
   function executar(acao: () => Promise<ResultadoAcao>, feitos: readonly string[], ok: string) {
     setErro(undefined)
     iniciar(async () => {
@@ -78,11 +105,7 @@ export function EditorAcesso({ usuario, operador, telas, aoPedir, aoRetirar }: E
         setErro(resultado.erro)
         return
       }
-      setAlterados((antes) => new Set([...antes].filter((p) => !feitos.includes(p))))
-      setMotivo('')
-      setJustificativa('')
-      setConfirmando(false)
-      setMensagem(ok)
+      concluir(feitos, ok)
     })
   }
 
@@ -101,7 +124,7 @@ export function EditorAcesso({ usuario, operador, telas, aoPedir, aoRetirar }: E
             <h2 className="text-subtitulo text-tinta">O que esta pessoa pode ver</h2>
             <p className="mt-1 text-apoio text-tinta-fraca">
               {operador.pede
-                ? 'Marque os papéis da pessoa. Cada um libera as telas escritas abaixo dele, depois que o pároco aprovar.'
+                ? 'Marque os papéis da pessoa. Cada um libera as telas escritas abaixo dele, depois de aprovado.'
                 : 'Desmarque para retirar o acesso. Papel novo é pedido pela administração.'}
             </p>
           </div>
@@ -146,6 +169,23 @@ export function EditorAcesso({ usuario, operador, telas, aoPedir, aoRetirar }: E
         ) : null}
       </Cartao>
 
+      {autorizados.length > 0 ? (
+        <Cartao>
+          <h2 className="text-subtitulo text-tinta">Autorizações do pároco registradas</h2>
+          <ul className="mt-2 flex flex-col gap-3">
+            {autorizados.map(({ papel, data, como, registradaPor }) => (
+              <li key={papel} className="text-apoio text-tinta-fraca">
+                <span className="font-medium text-tinta">{ROTULO_PAPEL[papel]}: </span>
+                autorizado em {data.split('-').reverse().join('/')}. {como}
+                <span className="block text-micro">
+                  Registrado por {nomesDasContas[registradaPor] ?? 'conta removida'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Cartao>
+      ) : null}
+
       {confirmando ? null : alerta}
 
       {novos.length > 0 ? (
@@ -166,9 +206,16 @@ export function EditorAcesso({ usuario, operador, telas, aoPedir, aoRetirar }: E
             maxLength={500}
             onChange={(evento) => setMotivo(evento.target.value)}
           />
-          <Botao type="submit" disabled={pendente} className="self-start">
-            {pendente ? 'Pedindo aprovação…' : `Pedir aprovação: ${nomes(novos)}`}
-          </Botao>
+          <div className="flex flex-wrap gap-2">
+            <Botao type="submit" disabled={pendente}>
+              {pendente ? 'Pedindo aprovação…' : `Pedir aprovação: ${nomes(novos)}`}
+            </Botao>
+            {novos.every((papel) => podeRegistrarAutorizacao(usuario.id, papel, operador)) ? (
+              <Botao variante="secundario" disabled={pendente} onClick={() => setAutorizando(true)}>
+                O pároco já autorizou…
+              </Botao>
+            ) : null}
+          </div>
         </form>
       ) : null}
 
@@ -183,6 +230,17 @@ export function EditorAcesso({ usuario, operador, telas, aoPedir, aoRetirar }: E
         >
           Retirar acesso: {nomes(retirados)}…
         </Botao>
+      ) : null}
+
+      {autorizando ? (
+        <DialogoAutorizacao
+          usuario={usuario}
+          papeis={novos}
+          nomes={nomes(novos)}
+          aoAprovar={aoAprovarComAutorizacao}
+          aoConcluir={() => concluir(novos, 'Acesso aprovado.')}
+          aoFechar={() => setAutorizando(false)}
+        />
       ) : null}
 
       <Dialog open={confirmando} onOpenChange={setConfirmando}>

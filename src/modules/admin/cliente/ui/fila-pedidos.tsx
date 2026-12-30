@@ -7,8 +7,10 @@ import { Cartao } from '@/componentes/cartao'
 import { Faixa } from '@/componentes/faixa'
 import { ROTULO_PAPEL, type PapelSistema } from '@/lib/auth/papeis'
 
+import { DialogoAutorizacao, type AoAprovarComAutorizacao } from './dialogo-autorizacao'
 import {
   podeDecidir,
+  podeRegistrarAutorizacao,
   type Operador,
   type ResultadoAcao,
   type UsuarioComAcesso,
@@ -26,9 +28,18 @@ export interface FilaPedidosProps {
   operador: Operador
   telas: Record<PapelSistema, string[]>
   aoDecidir: (pedidoId: string, decisao: 'aprovado' | 'rejeitado') => Promise<ResultadoAcao>
+  aoAprovarComAutorizacao: AoAprovarComAutorizacao
 }
 
-export function FilaPedidos({ usuarios, nomes, operador, telas, aoDecidir }: FilaPedidosProps) {
+export function FilaPedidos({
+  usuarios,
+  nomes,
+  operador,
+  telas,
+  aoDecidir,
+  aoAprovarComAutorizacao,
+}: FilaPedidosProps) {
+  const [autorizando, setAutorizando] = useState<string | null>(null)
   const [erro, setErro] = useState<string>()
   const [mensagem, setMensagem] = useState<string | null>(null)
   const [pendente, iniciar] = useTransition()
@@ -39,6 +50,8 @@ export function FilaPedidos({ usuarios, nomes, operador, telas, aoDecidir }: Fil
       .filter((vinculo) => vinculo.status === 'solicitado')
       .map((vinculo) => ({ usuario, vinculo, papel: vinculo.papel as PapelSistema })),
   )
+
+  const aberto = pedidos.find(({ vinculo }) => vinculo.id === autorizando)
 
   function decidir(id: string, decisao: 'aprovado' | 'rejeitado') {
     setErro(undefined)
@@ -95,6 +108,15 @@ export function FilaPedidos({ usuarios, nomes, operador, telas, aoDecidir }: Fil
                         Aprovar
                       </Botao>
                     </div>
+                  ) : podeRegistrarAutorizacao(usuario.id, papel, operador) ? (
+                    <Botao
+                      variante="secundario"
+                      className="shrink-0"
+                      aria-label={`Registrar autorização e aprovar ${ROTULO_PAPEL[papel]} para ${usuario.nome}`}
+                      onClick={() => setAutorizando(vinculo.id)}
+                    >
+                      O pároco já autorizou…
+                    </Botao>
                   ) : (
                     <p className="shrink-0 text-micro text-tinta-fraca">
                       {operador.aprova
@@ -115,6 +137,19 @@ export function FilaPedidos({ usuarios, nomes, operador, telas, aoDecidir }: Fil
         >
           {erro}
         </p>
+      ) : null}
+      {aberto ? (
+        <DialogoAutorizacao
+          usuario={aberto.usuario}
+          papeis={[aberto.papel]}
+          nomes={ROTULO_PAPEL[aberto.papel]}
+          aoAprovar={aoAprovarComAutorizacao}
+          aoConcluir={() => {
+            setAutorizando(null)
+            setMensagem('Acesso aprovado.')
+          }}
+          aoFechar={() => setAutorizando(null)}
+        />
       ) : null}
       <Faixa mensagem={mensagem} aoFechar={fecharMensagem} />
     </>

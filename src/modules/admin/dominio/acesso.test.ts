@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  dataAutorizacaoValida,
   justificativaValida,
   papeisDepois,
   podeAlterar,
   podeDecidir,
+  podeRegistrarAutorizacao,
   situacaoDoPapel,
   type VinculoPapel,
 } from './acesso'
@@ -16,6 +18,7 @@ const vinculo = (papel: string, status: VinculoPapel['status']): VinculoPapel =>
   solicitadoPor: 'admin',
   solicitadoEm: '2026-12-01T12:00:00Z',
   motivo: null,
+  autorizacao: null,
 })
 
 const VINCULOS = [vinculo('cantina', 'aprovado'), vinculo('secretaria', 'solicitado')]
@@ -42,6 +45,20 @@ describe('gestão de acesso', () => {
     expect(podeDecidir(pedido, paroco)).toBe(true)
     expect(podeDecidir(pedido, admin)).toBe(false)
     expect(podeDecidir(pedido, { id: 'admin', pede: true, aprova: true })).toBe(false)
+  })
+
+  it('administração registra a autorização, menos para si e para o papel de pároco', () => {
+    expect(podeRegistrarAutorizacao('clara', 'cantina', admin)).toBe(true)
+    expect(podeRegistrarAutorizacao('admin', 'tesouraria', admin)).toBe(false)
+    expect(podeRegistrarAutorizacao('clara', 'paroco', admin)).toBe(false)
+    expect(podeRegistrarAutorizacao('clara', 'cantina', paroco)).toBe(false)
+  })
+
+  it('a data da autorização existe no calendário e não é futura', () => {
+    expect(dataAutorizacaoValida('2026-12-30', '2026-12-30')).toBe(true)
+    expect(dataAutorizacaoValida('2026-12-31', '2026-12-30')).toBe(false)
+    expect(dataAutorizacaoValida('2026-02-30', '2026-12-30')).toBe(false)
+    expect(dataAutorizacaoValida('', '2026-12-30')).toBe(false)
   })
 
   it('pedido que aguarda não conta como acesso', () => {

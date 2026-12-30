@@ -3,7 +3,7 @@ import { Voltar } from '@/componentes/voltar'
 import { exigirPapel } from '@/lib/auth/guards'
 import { FilaPedidos } from '@/modules/admin/cliente/ui/fila-pedidos'
 import { TabelaUsuarios } from '@/modules/admin/cliente/ui/tabela-usuarios'
-import { decidirPedido } from '@/modules/admin/servidor/acoes/alterar-acesso'
+import { aprovarComAutorizacao, decidirPedido } from '@/modules/admin/servidor/acoes/alterar-acesso'
 import { consultarUsuarios } from '@/modules/admin/servidor/acoes/consultar-usuarios'
 
 import { TELAS_POR_PAPEL } from './telas'
@@ -17,7 +17,7 @@ export default async function Pagina() {
       <Voltar href="/admin" para="Administração" />
       <CabecalhoPagina
         titulo="Usuários e acessos"
-        descricao="Quem tem conta e o que cada pessoa pode ver. A administração pede, o pároco aprova."
+        descricao="Quem tem conta e o que cada pessoa pode ver. O pároco aprova, ou a administração registra que ele autorizou."
       />
       <FilaPedidos
         usuarios={usuarios}
@@ -25,6 +25,7 @@ export default async function Pagina() {
         operador={operador}
         telas={TELAS_POR_PAPEL}
         aoDecidir={decidirPedido}
+        aoAprovarComAutorizacao={aprovarComAutorizacao}
       />
       <TabelaUsuarios usuarios={usuarios} />
     </div>

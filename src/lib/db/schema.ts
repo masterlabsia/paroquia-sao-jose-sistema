@@ -12,8 +12,8 @@ import {
   uniqueIndex,
   foreignKey,
   boolean,
-  smallint,
   date,
+  smallint,
   unique,
   integer,
   time,
@@ -145,6 +145,8 @@ export const usuarioPapel = pgTable(
       mode: 'string',
     }).generatedAlwaysAs(sql`aprovado_em`),
     ativo: boolean().generatedAlwaysAs(sql`(status = 'aprovado'::status_papel)`),
+    autorizadoEm: date('autorizado_em'),
+    autorizacao: text(),
   },
   (table) => [
     index('usuario_papel_aprovados')
@@ -203,6 +205,14 @@ export const usuarioPapel = pgTable(
       to: ['app_admin'],
     }),
     check(
+      'usuario_papel_autorizacao_completa',
+      sql`((autorizacao IS NULL) = (autorizado_em IS NULL)) AND ((autorizacao IS NULL) OR (length(btrim(autorizacao)) >= 10))`,
+    ),
+    check(
+      'usuario_papel_autorizacao_so_aprovado',
+      sql`(autorizacao IS NULL) OR (aprovado_por IS NOT NULL)`,
+    ),
+    check(
       'usuario_papel_estado_coerente',
       sql`CHECK (
 CASE status
@@ -215,7 +225,7 @@ END)`,
     ),
     check(
       'usuario_papel_segregacao_funcao',
-      sql`(aprovado_por IS NULL) OR (aprovado_por <> solicitado_por)`,
+      sql`(aprovado_por IS NULL) OR (aprovado_por <> solicitado_por) OR (autorizacao IS NOT NULL)`,
     ),
   ],
 )
