@@ -28,13 +28,10 @@ export async function consultarInicio() {
   const papeis = await exigirPapel(...LEEM_LOTES, 'conselho_economico')
   const acesso = await acessoAosLotes(papeis)
   const opera = acesso.pastoral || acesso.secretaria
-  const leTodos =
-    acesso.pastoral ||
-    (['paroco', 'admin', 'tesouraria'] as const).some((papel) => papeis.includes(papel))
   const [abertos, semLote] = await Promise.all([
-    opera || leTodos ? buscarResumos() : null,
+    opera || acesso.leTodos ? buscarResumos() : null,
     // A Secretaria só vê os próprios lotes: para ela, toda missa pareceria sem lote.
-    leTodos ? buscarMissasSemLote() : [],
+    acesso.leTodos ? buscarMissasSemLote() : [],
   ])
   return {
     cadastro: LEEM_CADASTRO.some((papel) => papeis.includes(papel)),

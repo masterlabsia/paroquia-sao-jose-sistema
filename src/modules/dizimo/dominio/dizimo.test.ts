@@ -83,6 +83,17 @@ describe('DIZ-001-R12: missas sem lote', () => {
     ])
   })
 
+  it('atravessa a virada do ano', () => {
+    // 2027-01-01 é sexta: as missas são as de 26 e 27 de dezembro.
+    expect(missasSemLote('2027-01-01', '12:00', []).map((m) => m.data)).toEqual([
+      '2026-12-27',
+      '2026-12-27',
+      '2026-12-27',
+      '2026-12-26',
+      '2026-12-26',
+    ])
+  })
+
   it('diz a missa em tom neutro', () => {
     expect(fraseSemLote({ data: '2027-01-03', horario: '09:00' })).toBe('Domingo, 9h: nenhum lote')
   })

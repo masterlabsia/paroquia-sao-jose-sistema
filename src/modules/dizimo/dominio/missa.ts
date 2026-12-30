@@ -1,5 +1,5 @@
-import { dataExiste, diaDaSemana, somarDias, type DataIso } from './data'
-import { DIAS, horaCurta, type ResumoLote } from './mesa'
+import { DIAS_DA_SEMANA, diaDaSemana, ehDataIso, somarDias, type DataIso } from './data'
+import { horaCurta, type ResumoLote } from './mesa'
 
 /** Grade do manual, p. 2. Outro horário continua possível na tela. */
 const GRADE: Record<number, readonly string[]> = {
@@ -57,7 +57,7 @@ export function missasSemLote(
 
 /** Informa, e não cobra: pode ser que ninguém tenha contribuído. */
 export function fraseSemLote({ data, horario }: Missa): string {
-  const dia = DIAS[diaDaSemana(data)]!
+  const dia = DIAS_DA_SEMANA[diaDaSemana(data)]!
   return `${dia[0]!.toUpperCase()}${dia.slice(1)}, ${horaCurta(horario)}: nenhum lote`
 }
 
@@ -70,9 +70,7 @@ export function lerMissa(
   hoje: DataIso,
 ): { data: DataIso; horario: string | null } | null {
   const { data, horario } = endereco
-  if (typeof data !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(data) || data > hoje) return null
-  const [ano, mes, dia] = data.split('-').map(Number) as [number, number, number]
-  if (!dataExiste(ano, mes, dia)) return null
+  if (!ehDataIso(data) || data > hoje) return null
   const missas = missasDoDia(data)
   return { data, horario: missas.find((m) => m === horario) ?? missas[0] ?? null }
 }

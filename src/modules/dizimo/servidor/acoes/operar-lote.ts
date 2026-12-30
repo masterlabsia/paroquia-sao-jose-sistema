@@ -10,7 +10,7 @@ import { criarClienteServidor } from '@/lib/supabase/server'
 import { ehUuid } from '@/lib/uuid'
 
 import { somarMeses } from '../../dominio/competencia'
-import { dataExiste, type DataIso } from '../../dominio/data'
+import { ehDataIso, type DataIso } from '../../dominio/data'
 import { resumirHistorico, type EventoHistorico } from '../../dominio/historico'
 import { FORMAS, type Forma } from '../../dominio/lote'
 import {
@@ -34,11 +34,8 @@ const INVALIDO: ResultadoMesa = { erro: 'Pedido inválido. Recarregue a página 
 
 const texto = (valor: unknown, limite = 500) =>
   typeof valor === 'string' ? valor.trim().slice(0, limite) : ''
-const ehData = (valor: unknown): valor is DataIso =>
-  typeof valor === 'string' &&
-  /^20\d{2}-\d{2}-\d{2}$/.test(valor) &&
-  dataExiste(...(valor.split('-').map(Number) as [number, number, number]))
-const ehCompetencia = (valor: unknown): valor is DataIso => ehData(valor) && valor.endsWith('-01')
+const ehCompetencia = (valor: unknown): valor is DataIso =>
+  ehDataIso(valor) && valor.endsWith('-01')
 const ehForma = (valor: unknown): valor is Forma => FORMAS.includes(valor as Forma)
 const ehObjeto = (valor: unknown): valor is object => typeof valor === 'object' && valor !== null
 
@@ -75,7 +72,7 @@ export async function abrirLote(pedido: {
   const origem = pedido.origem as OrigemLote
   if (!pastoral && origem !== 'secretaria') return INVALIDO
 
-  if (!ehData(pedido.data)) return { erros: { data: 'Escolha a data.' } }
+  if (!ehDataIso(pedido.data)) return { erros: { data: 'Escolha a data.' } }
   if (pedido.data > hojeNaParoquia()) return { erros: { data: 'Esta data ainda não chegou.' } }
   const horario = origem === 'missa' ? texto(pedido.horario) : null
   if (horario !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)) {
@@ -141,7 +138,7 @@ export async function registrarContribuicao(pedido: PedidoRegistro): Promise<Res
   if (!ehCompetencia(competencia)) erros.competencia = 'Escolha o mês.'
   if (!Number.isInteger(meses) || meses < 1 || meses > MAXIMO_MESES)
     erros.meses = 'Escolha quantos.'
-  if (!ehData(data)) erros.data = 'Escolha a data.'
+  if (!ehDataIso(data)) erros.data = 'Escolha a data.'
   else if (data > hojeNaParoquia()) erros.data = 'Esta data ainda não chegou.'
   if (Object.keys(erros).length > 0 || !valor || !ehForma(forma)) return { erros }
 
