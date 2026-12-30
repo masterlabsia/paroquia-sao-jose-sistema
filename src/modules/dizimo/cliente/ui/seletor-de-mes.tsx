@@ -9,8 +9,8 @@ export interface PassosDoPeriodoProps {
   /** "Mês", "Semana" ou "Ano": abre os textos dos links, curtos para caber no celular. */
   rotulo: string
   titulo: string
-  anterior: string
-  /** `null`: este é o último. */
+  /** `null`: este é o primeiro, ou o último. */
+  anterior: string | null
   seguinte: string | null
 }
 
@@ -18,9 +18,11 @@ export interface PassosDoPeriodoProps {
 export function PassosDoPeriodo({ rotulo, titulo, anterior, seguinte }: PassosDoPeriodoProps) {
   return (
     <nav aria-label={rotulo} className="flex flex-wrap items-center gap-2">
-      <Link href={anterior} className={CLASSE}>
-        ← {rotulo} anterior
-      </Link>
+      {anterior ? (
+        <Link href={anterior} className={CLASSE}>
+          ← {rotulo} anterior
+        </Link>
+      ) : null}
       <h2 className="min-w-44 text-center text-subtitulo text-tinta max-sm:order-first max-sm:w-full max-sm:text-left">
         {titulo}
       </h2>

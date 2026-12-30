@@ -1,7 +1,7 @@
 import { Cartao } from '@/componentes/cartao'
 import { Valor } from '@/componentes/valor'
 
-import type { MesDoAno } from '../../dominio/resumo'
+import { PRIMEIRO_ANO, type MesDoAno } from '../../dominio/resumo'
 import { PassosDoPeriodo } from './seletor-de-mes'
 
 export interface ResumoDoConselhoProps {
@@ -18,7 +18,7 @@ export function ResumoDoConselho({ ano, meses, ultimo }: ResumoDoConselhoProps) 
       <PassosDoPeriodo
         rotulo="Ano"
         titulo={String(ano)}
-        anterior={`/dizimo?ano=${ano - 1}`}
+        anterior={ano > PRIMEIRO_ANO ? `/dizimo?ano=${ano - 1}` : null}
         seguinte={ultimo ? null : `/dizimo?ano=${ano + 1}`}
       />
       <Cartao className="overflow-x-auto p-0">
@@ -38,7 +38,7 @@ export function ResumoDoConselho({ ano, meses, ultimo }: ResumoDoConselhoProps) 
           </thead>
           <tbody>
             {meses.map(({ mes, nome, emAndamento, soma }) => (
-              <tr key={mes} className="border-t border-linha">
+              <tr key={mes} className="border-t border-linha hover:bg-papel">
                 <th scope="row" className="px-4 py-3 text-corpo font-normal text-tinta">
                   <span className="block">{nome}</span>
                   {emAndamento ? (

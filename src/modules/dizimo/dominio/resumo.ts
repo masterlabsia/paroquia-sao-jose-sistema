@@ -5,7 +5,7 @@ import { anoDe, montar, type DataIso } from './data'
 export interface SomaDoMes {
   mes: DataIso
   total: number
-  /** `null`: menos de 5. O número exato não sai do banco. */
+  /** `null`: menos de 5. O limite é o de `adminQuery_resumoDizimo`. */
   contribuintes: number | null
 }
 
@@ -16,6 +16,9 @@ export interface MesDoAno {
   /** `null`: mês sem lote, que é diferente de zero. */
   soma: SomaDoMes | null
 }
+
+/** O menor que o endereço aceita, como em `lerMes`. */
+export const PRIMEIRO_ANO = 2000
 
 /** `ano` vem do endereço. O que não for ano, ou ainda não chegou, vira o atual. */
 export function lerAno(ano: unknown, hoje: DataIso): number {

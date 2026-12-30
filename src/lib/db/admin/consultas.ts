@@ -63,7 +63,7 @@ export interface LinhaResumoDizimo {
   /** O dia 1 do mês. Mês sem lote não vem. */
   mes: string
   total: string
-  /** Nulo abaixo de 5: o número exato não sai do banco. */
+  /** Nulo abaixo de 5, que a tela escreve "menos de 5". O número não sai do banco. */
   contribuintes: number | null
 }
 
@@ -72,7 +72,8 @@ export interface LinhaResumoDizimo {
  * lote, como o Pároco vê em `resumo_dos_lotes`, e não pela competência.
  *
  * Regra 3 por desenho: sem nome, código, lote ou forma. Total de um lote
- * pequeno, ou de uma forma que só uma pessoa usou, seria o valor dela.
+ * pequeno, ou de uma forma que só uma pessoa usou, seria o valor dela. O mês com um
+ * só contribuinte também é, e a SPEC aceitou isso: o total aparece sempre.
  */
 export async function adminQuery_resumoDizimo(
   atorId: string,

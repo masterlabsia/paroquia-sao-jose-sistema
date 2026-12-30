@@ -320,6 +320,17 @@ test('DIZ-002-R06: o Conselho vê o ano, mês a mês, sem lote nem nome', async 
   await expect(page.locator('main')).not.toContainText(/Dinheiro|PIX|9h/)
   expect(await page.content()).not.toContain(PREFIXO)
 
+  // Abrir a tela fica na auditoria, em nome de quem abriu.
+  const conselho = await clienteDoPapel('conselho_economico')
+  const { data: conta } = await conselho.auth.getUser()
+  const { data: registro } = await conselho
+    .from('audit_log')
+    .select('ator_id, payload_diff')
+    .eq('ator_origem', 'app:resumo-dizimo')
+    .order('id', { ascending: false })
+    .limit(1)
+  expect(registro).toEqual([{ ator_id: conta.user!.id, payload_diff: { ano: 2005 } }])
+
   // O mesmo total do Pároco.
   const paroco = await entrar(browser, CONTA_DO_PAPEL.paroco)
   await paroco.goto(`${ROTA}?mes=2005-10`)
@@ -328,6 +339,9 @@ test('DIZ-002-R06: o Conselho vê o ano, mês a mês, sem lote nem nome', async 
 
   await page.getByRole('link', { name: 'Ano anterior' }).click()
   await expect(page.getByRole('heading', { name: '2004', exact: true })).toBeVisible()
+  await page.goto('/dizimo?ano=2000')
+  await expect(page.getByRole('link', { name: 'Ano seguinte' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ano anterior' })).toHaveCount(0)
   await page.goto('/dizimo')
   const hoje = hojeNaParoquia()
   await expect(linha(MESES[mesDe(hoje) - 1]!)).toContainText('mês em andamento')
