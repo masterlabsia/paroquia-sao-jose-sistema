@@ -563,6 +563,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      aniversariantes_do_mes: {
+        Args: {
+          p_ano: number
+          p_contribuiu?: boolean
+          p_mes: number
+          p_situacao?: string
+        }
+        Returns: {
+          codigo: number
+          contribuiu: boolean
+          dia: number
+          id: string
+          nome: string
+          situacao: string
+          total: number
+        }[]
+      }
       atualizar_dizimista: {
         Args: { p_dados: Json; p_id: string }
         Returns: undefined

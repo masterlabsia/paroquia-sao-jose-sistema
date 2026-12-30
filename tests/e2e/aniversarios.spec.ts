@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+import type { PapelSistema } from '@/lib/auth/papeis'
 import { hojeNaParoquia } from '@/lib/hoje'
+import { competenciaDe, nomeDaCompetencia } from '@/modules/dizimo/dominio/competencia'
 
 import { clienteDoPapel } from '../setup/clientes'
 import { limparDizimo } from '../setup/limpeza-dizimo'
@@ -11,7 +13,9 @@ const PREFIXO = 'Teste Aniversário'
 /** `dd/mm`, como a tela mostra. */
 const DIA = hojeNaParoquia().split('-').slice(1).reverse().join('/')
 const CARIMBO = Date.now()
-const nome = (quem: string) => `${PREFIXO} ${quem} ${CARIMBO}`
+// O carimbo vem antes: a limpeza de um processo não pode levar as pessoas do outro.
+const MEU_PREFIXO = `${PREFIXO} ${process.pid} ${CARIMBO}`
+const nome = (quem: string) => `${MEU_PREFIXO} ${quem}`
 
 // Aqui dentro, e não no arquivo: cada processo prepara e limpa, e o teste que
 // acabasse primeiro apagaria as pessoas do outro.
@@ -41,6 +45,10 @@ test.describe('com aniversariantes', () => {
     // O responsável também pode vir só pelo código de dizimista dele.
     await inscrever('Vinculado', { mirim: true, responsavel_dizimista_id: adulto.id })
     codigo = adulto.codigo
+    const cartao = await pastoral
+      .from('cartao_aniversario')
+      .insert({ dizimista_id: adulto.id, ano: Number(hojeNaParoquia().slice(0, 4)) })
+    if (cartao.error) throw cartao.error
     await inscrever('Reservada', { preferencia_contato: 'nenhum' })
     await inscrever('Sem Data', { nascimento_dia: null, nascimento_mes: null })
     const { error } = await pastoral.rpc('mudar_situacao_dizimista', {
@@ -50,7 +58,7 @@ test.describe('com aniversariantes', () => {
     })
     if (error) throw error
   })
-  test.afterAll(() => limparDizimo([], PREFIXO))
+  test.afterAll(() => limparDizimo([], MEU_PREFIXO))
 
   test('DIZ-001-R01 e R02: quem lê o cadastro vê os aniversários e o contato', async ({
     browser,
@@ -76,6 +84,89 @@ test.describe('com aniversariantes', () => {
     }
     await Promise.all((['pastoral_dizimo', 'secretaria', 'paroco', 'admin'] as const).map(conferir))
   })
+
+  test('DIZ-001-R04 e R05: a Pastoral filtra a lista do mês', async ({ browser }) => {
+    const page = await entrar(browser, CONTA_DO_PAPEL.pastoral_dizimo)
+    const linha = (quem: string) => page.getByRole('row').filter({ hasText: nome(quem) })
+    const mesAtual = nomeDaCompetencia(competenciaDe(hojeNaParoquia()))
+    await page.goto('/dizimo')
+    await page.getByRole('link', { name: 'Ver a lista do mês' }).click()
+
+    await expect(page.getByRole('heading', { name: mesAtual })).toBeVisible()
+    await expect(linha('Adulto')).toContainText('Assinado')
+    await expect(linha('Adulto')).toContainText('Ainda não contribuiu')
+    await expect(linha('Mirim')).toContainText('A preparar')
+    await expect(linha('Inativo')).toHaveCount(0)
+
+    await page.getByLabel('Situação do cartão').selectOption('A preparar')
+    await page.getByRole('button', { name: 'Filtrar' }).click()
+    await expect(page).toHaveURL(/situacao=a_preparar/)
+    await expect(linha('Mirim')).toBeVisible()
+    await expect(linha('Adulto')).toHaveCount(0)
+    await expect(page.getByLabel('Situação do cartão')).toHaveValue('a_preparar')
+
+    await expect(page.getByText('Filtro ligado: cartão "A preparar".')).toBeVisible()
+
+    // Trocar de mês mantém o filtro.
+    await page.getByRole('link', { name: 'Mês seguinte' }).click()
+    await expect(page.getByRole('heading', { name: mesAtual })).toHaveCount(0)
+    await expect(page).toHaveURL(/situacao=a_preparar/)
+
+    await page.goto('/dizimo/aniversarios?mes=2027-13')
+    await expect(page.getByRole('heading', { name: mesAtual })).toBeVisible()
+    await page.getByLabel('Só quem contribuiu nos últimos três meses').check()
+    await page.getByRole('button', { name: 'Filtrar' }).click()
+    await expect(page).toHaveURL(/contribuiu=1/)
+    await expect(linha('Adulto')).toHaveCount(0)
+    await page.context().close()
+  })
+
+  test('DIZ-001-R05: para a Secretaria o filtro de contribuição não existe', async ({
+    browser,
+  }) => {
+    const page = await entrar(browser, CONTA_DO_PAPEL.secretaria)
+    await page.goto('/dizimo/aniversarios?contribuiu=1')
+    await expect(page.getByRole('link', { name: nome('Adulto') })).toBeVisible()
+    await expect(page.getByLabel('Situação do cartão')).toBeVisible()
+    await expect(page.getByText(/contribuiu/i)).toHaveCount(0)
+    await page.context().close()
+  })
+
+  test('DIZ-001-R03: o alerta do Painel geral aparece só para os três papéis', async ({
+    browser,
+  }) => {
+    const conferir = async (papel: PapelSistema, ve: boolean) => {
+      const page = await entrar(browser, CONTA_DO_PAPEL[papel])
+      await expect(page.getByRole('heading', { name: 'Onde você pode trabalhar' })).toBeVisible()
+      await expect(page.getByText(/^\d+ aniversários? hoje/), papel).toHaveCount(ve ? 1 : 0)
+      await expect(page.getByRole('main'), papel).not.toContainText(PREFIXO)
+      if (ve) {
+        await page.getByRole('link', { name: 'Ver aniversários' }).click()
+        await expect(page).toHaveURL('/dizimo/aniversarios')
+      }
+      await page.context().close()
+    }
+    await Promise.all([
+      conferir('pastoral_dizimo', true),
+      conferir('secretaria', true),
+      conferir('paroco', true),
+      conferir('admin', false),
+      conferir('cantina', false),
+    ])
+  })
+})
+
+test('DIZ-001-R04: quem não lê o cadastro recebe "não encontrado" na lista do mês', async ({
+  browser,
+}) => {
+  const recusar = async (papel: PapelSistema) => {
+    const page = await entrar(browser, CONTA_DO_PAPEL[papel])
+    expect((await page.goto('/dizimo/aniversarios'))?.status(), papel).toBe(404)
+    await page.context().close()
+  }
+  await Promise.all(
+    (['tesouraria', 'conselho_economico', 'cantina', 'acao_social'] as const).map(recusar),
+  )
 })
 
 test('DIZ-001-R01: Tesouraria e Conselho abrem o módulo sem a seção', async ({ browser }) => {

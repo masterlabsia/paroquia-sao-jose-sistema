@@ -1,11 +1,14 @@
 import Link from 'next/link'
 
+import { Aviso } from '@/componentes/aviso'
 import { CabecalhoPagina } from '@/componentes/cabecalho-pagina'
 import { EstadoVazio } from '@/componentes/estado-vazio'
 import { IconeModulo } from '@/componentes/icone-modulo'
+import { LinkBotao } from '@/componentes/link-botao'
 import { modulosVisiveis } from '@/lib/auth/navegacao'
 import { ROTULO_PAPEL } from '@/lib/auth/papeis'
 import { obterNome, obterPapeis } from '@/lib/auth/sessao'
+import { consultarAlertaDeAniversarios } from '@/modules/dizimo/servidor/acoes/consultar-aniversarios'
 import { MODULOS } from '@/modules/registro'
 
 export default async function Painel() {
@@ -24,12 +27,22 @@ export default async function Painel() {
     )
   }
 
+  const aniversarios = await consultarAlertaDeAniversarios()
   return (
     <div className="flex flex-col gap-6">
       <CabecalhoPagina
         titulo={`Olá, ${nome}`}
         descricao={`Seu acesso: ${papeis.map((papel) => ROTULO_PAPEL[papel]).join(', ')}.`}
       />
+
+      {aniversarios ? (
+        <Aviso className="flex flex-wrap items-center justify-between gap-3">
+          <p>{aniversarios}</p>
+          <LinkBotao variante="secundario" href="/dizimo/aniversarios">
+            Ver aniversários
+          </LinkBotao>
+        </Aviso>
+      ) : null}
 
       <section>
         <h2 className="mb-3 text-subtitulo text-tinta">Onde você pode trabalhar</h2>

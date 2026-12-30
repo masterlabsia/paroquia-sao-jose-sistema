@@ -14,6 +14,7 @@ Uma palavra por conceito, no código e na tela.
 | Estorno      | Anulação de uma contribuição, com motivo. O registro continua lá                                                                              | Exclusão, que não existe                       |
 | Recibo       | Comprovante montado pelo banco: devolução, entrega de espécie ou extrato                                                                      | 2ª via                                         |
 | 2ª via       | Toda reimpressão de recibo, sempre registrada                                                                                                 | Recibo novo                                    |
+| Cartão       | Cartão de aniversário, físico, um por ano. Situações: a preparar, assinado, entregue ou não retirado, que é o assinado cujo dia já passou     | Recibo                                         |
 | Ficha        | A tela com os dados e o histórico de uma pessoa ou dizimista                                                                                  | Dossiê                                         |
 | Folha        | Página do livro de registro sacramental                                                                                                       | Lote                                           |
 | Coordenada   | A tripla livro, folha e número do registro sacramental                                                                                        | Endereço                                       |
