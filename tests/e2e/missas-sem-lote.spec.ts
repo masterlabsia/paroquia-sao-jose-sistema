@@ -23,9 +23,9 @@ test('DIZ-001-R12: a Pastoral abre o lote da missa que faltava, e a linha some',
   await page.goto('/dizimo')
   const secao = page.getByRole('region', { name: 'Missas sem lote' })
   const linha = secao.getByRole('listitem').first()
-  const frase = (await linha.getByText(/: nenhum lote$/).textContent())!
-  expect(frase).toMatch(/^(Sábado, (16|18)h|Domingo, (7|9|18)h): nenhum lote$/)
-  const missa = frase.replace(': nenhum lote', '')
+  await expect(linha.getByText('Nenhum lote', { exact: true })).toBeVisible()
+  const missa = (await linha.getByRole('paragraph').first().textContent())!
+  expect(missa).toMatch(/^(Sábado, (16|18)h|Domingo, (7|9|18)h)$/)
 
   await linha.getByRole('link', { name: /^Abrir lote/ }).click()
   await expect(page.getByLabel('Data da missa')).toHaveValue(/^20\d{2}-\d{2}-\d{2}$/)
@@ -41,7 +41,7 @@ test('DIZ-001-R12: a Pastoral abre o lote da missa que faltava, e a linha some',
 
   await page.goto('/dizimo')
   await expect(page.getByRole('heading', { name: 'Lotes abertos' })).toBeVisible()
-  await expect(page.getByText(frase, { exact: true })).toHaveCount(0)
+  await expect(secao.getByText(missa, { exact: true })).toHaveCount(0)
 
   // Endereço adulterado: a tela abre como se nada tivesse vindo.
   await page.goto('/dizimo/lotes/novo')
@@ -61,7 +61,7 @@ test('DIZ-001-R12: quem lê todos os lotes vê, sem o link; Secretaria e Conselh
     const secao = page.getByRole('region', { name: 'Missas sem lote' })
     await expect(secao, papel).toHaveCount(ve ? 1 : 0)
     if (ve) {
-      await expect(secao.getByText(/: nenhum lote$/).first()).toBeVisible()
+      await expect(secao.getByText('Nenhum lote', { exact: true }).first()).toBeVisible()
       await expect(secao.getByRole('link'), papel).toHaveCount(0)
     }
     await page.context().close()

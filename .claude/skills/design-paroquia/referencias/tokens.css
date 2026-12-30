@@ -19,6 +19,7 @@
 
   /* -- Linhas -- */
   --color-linha: #e4e4e8; /* borda de cartão, régua: decorativa */
+  --color-linha-bloco: #cfcfd7; /* borda de bloco: um tom acima da do cartão */
   --color-linha-forte: #85858f; /* borda de campo e botão: precisa de 3:1 */
 
   /* -- Ação -- */
@@ -82,7 +83,7 @@
   --text-micro--font-weight: 500;
 
   /* -- Raio -- */
-  --radius-menu: 16px; /* só o painel do menu */
+  --radius-bloco: 16px; /* painel do menu e bloco de tela de entrada */
   --radius-cartao: 12px; /* cartão, modal */
   --radius-campo: 8px; /* campo, botão, item de menu, faixa */
   --radius-pilula: 6px; /* pílula, cápsula, barra */
@@ -90,6 +91,8 @@
   /* -- Elevação: só estas duas -- */
   --shadow-cartao: 0 1px 2px rgb(0 0 0 / 0.05);
   --shadow-painel: 0 4px 12px -6px rgb(0 0 0 / 0.12), 0 20px 48px -12px rgb(0 0 0 / 0.25);
+  --shadow-bloco:
+    0 1px 2px rgb(0 0 0 / 0.05), 0 12px 24px -18px rgb(0 0 0 / 0.28); /* o bloco que vem primeiro */
   --shadow-item:
     inset 0 0 0 1px var(--color-vidro-borda), 0 2px 8px -2px rgb(0 0 0 / 0.16); /* item ativo do menu */
 
@@ -127,6 +130,7 @@
   --color-tinta-sutil: #9395a0;
 
   --color-linha: #2a2c31;
+  --color-linha-bloco: #2f3137;
   --color-linha-forte: #70737e;
 
   --color-azul: #9db7ec;

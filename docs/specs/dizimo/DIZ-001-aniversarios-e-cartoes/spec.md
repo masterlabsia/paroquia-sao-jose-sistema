@@ -42,7 +42,7 @@ A entrada do módulo também passa a mostrar as missas dos últimos dias que fic
 
 ### DIZ-001-R01: Aniversários do mês no painel do dízimo
 
-Em `/dizimo`, três grupos: hoje, esta semana (domingo a sábado) e o resto do mês. Cada pessoa aparece em um grupo só, com nome, código, dia e telefone.
+Em `/dizimo`, dois grupos: hoje e esta semana (domingo a sábado). O mês inteiro fica na lista do mês (R04). Cada pessoa aparece em um grupo só, com nome, código, dia e telefone.
 
 Quem faz: Pastoral do Dízimo, Secretaria, Pároco e Administração.
 Quem não pode: Tesouraria e Conselho Econômico, que entram em `/dizimo` mas não veem aniversários. Os demais papéis não entram no módulo.
@@ -93,7 +93,7 @@ Falha: dado um usuário da Secretaria, quando ele abre a página, então o filtr
 
 ### DIZ-001-R06: Aviso para preparar os cartões do mês seguinte
 
-A partir do dia 20, `/dizimo` mostra "Preparar cartões de janeiro (18)", com link para a lista daquele mês. O número conta só os que faltam assinar.
+A partir do dia 20, `/dizimo` mostra "Cartões de janeiro" e "18 cartões a preparar", com link para a lista daquele mês. O número conta só os que faltam assinar.
 
 Quem faz: Pastoral do Dízimo.
 Quem não pode: os demais papéis não veem o aviso, porque não marcam cartão.
@@ -157,13 +157,13 @@ Falha: dado um usuário da Secretaria com a chave ligada, quando ele tenta desfa
 
 ### DIZ-001-R12: Missas sem lote
 
-`/dizimo` lista as missas da grade dos últimos 7 dias que não têm lote. É informação, não cobrança: uma missa pode ficar sem lote porque ninguém contribuiu. O texto é "Domingo, 9h: nenhum lote", em tom neutro, sem pedir justificativa.
+`/dizimo` lista as missas da grade dos últimos 7 dias que não têm lote. É informação, não cobrança: uma missa pode ficar sem lote porque ninguém contribuiu. O texto é "Domingo, 9h" e "Nenhum lote", em tom neutro, sem pedir justificativa.
 
 A missa entra na lista 1 hora depois do horário dela. Sai quando o lote é aberto ou quando passa dos 7 dias.
 
 Quem faz: Pastoral do Dízimo, Pároco, Tesouraria e Administração veem. Só a Pastoral tem o link "Abrir lote", já com a data e o horário da missa.
 Quem não pode: Secretaria, com ou sem a chave, porque não vê os lotes dos outros. Conselho Econômico.
-Sucesso: dado que a missa de domingo às 9h não teve lote, quando a Pastoral abre `/dizimo` na segunda, então lê "Domingo, 9h: nenhum lote". Quando ela abre o lote dessa missa, a linha some.
+Sucesso: dado que a missa de domingo às 9h não teve lote, quando a Pastoral abre `/dizimo` na segunda, então lê "Domingo, 9h" e "Nenhum lote". Quando ela abre o lote dessa missa, a linha some.
 Falha: dado que é domingo, 9h30, quando a Pastoral abre `/dizimo`, então a missa das 9h ainda não está na lista.
 Falha: dado que ninguém contribuiu e nenhum lote foi aberto, quando passam 7 dias, então a linha some sozinha, sem ação de ninguém.
 
@@ -202,13 +202,14 @@ As pendências P6 (base legal) e P7 (encarregado de dados) do PRD não impedem c
 
 ## Aprovação e histórico
 
-| Data       | Quem                            | Mudança ou decisão                                                                                          |
-| ---------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 29/12/2026 | Responsável pelo projeto        | Etapa 5 dividida em três SPECs, começando por esta                                                          |
-| 29/12/2026 | Responsável pelo projeto        | Missa sem lote é situação normal: ninguém pode ter contribuído. O R12 informa e não cobra                   |
-| 29/12/2026 | Responsável pelo projeto        | Marcação de cartão pode ser desfeita (R11)                                                                  |
-| 29/12/2026 | Responsável pelo projeto        | Para a DIZ-002: o Conselho vê o mesmo total do mês que o Pároco, pela soma dos lotes, e não por competência |
-| 29/12/2026 | Claude, a pedido do responsável | Primeira versão, em rascunho                                                                                |
-| 29/12/2026 | Vini Peixoto, PO                | SPEC aprovada, com ajuste no R09: entrega só na mesa, para todo aniversariante, mesmo depois da data        |
-| 29/12/2026 | Claude, a partir do ajuste      | R08 acompanha o R09: o aviso na mesa deixa de ter prazo. O SDD dizia "até o fim do mês seguinte"            |
-| 29/12/2026 | Vini Peixoto, PO                | O aceite será em homologação. Defeito encontrado ali vira issue no GitHub                                   |
+| Data       | Quem                            | Mudança ou decisão                                                                                                                           |
+| ---------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 29/12/2026 | Responsável pelo projeto        | Etapa 5 dividida em três SPECs, começando por esta                                                                                           |
+| 29/12/2026 | Responsável pelo projeto        | Missa sem lote é situação normal: ninguém pode ter contribuído. O R12 informa e não cobra                                                    |
+| 29/12/2026 | Responsável pelo projeto        | Marcação de cartão pode ser desfeita (R11)                                                                                                   |
+| 29/12/2026 | Responsável pelo projeto        | Para a DIZ-002: o Conselho vê o mesmo total do mês que o Pároco, pela soma dos lotes, e não por competência                                  |
+| 29/12/2026 | Claude, a pedido do responsável | Primeira versão, em rascunho                                                                                                                 |
+| 29/12/2026 | Vini Peixoto, PO                | SPEC aprovada, com ajuste no R09: entrega só na mesa, para todo aniversariante, mesmo depois da data                                         |
+| 29/12/2026 | Claude, a partir do ajuste      | R08 acompanha o R09: o aviso na mesa deixa de ter prazo. O SDD dizia "até o fim do mês seguinte"                                             |
+| 29/12/2026 | Vini Peixoto, PO                | O aceite será em homologação. Defeito encontrado ali vira issue no GitHub                                                                    |
+| 30/12/2026 | Vini Peixoto, PO                | Entrada do Dízimo redesenhada no Claude Design: o painel mostra hoje e a semana, sem o resto do mês (R01), e mudam os textos do R06 e do R12 |

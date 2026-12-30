@@ -52,7 +52,6 @@ import { correcoesEsperando } from './correcao'
 import {
   enderecoDoPeriodo,
   fraseDeAbertos,
-  fraseDoMes,
   lerPeriodo,
   nomeDoPeriodo,
   periodoDasDatas,
@@ -63,7 +62,7 @@ import {
 import { extratoDoLote, textoDoExtrato } from './extrato'
 import { diasDaSecretaria } from './secretaria'
 import { lerAbertura } from './abertura'
-import { fraseSemLote, lerMissa, missaSugerida, missasSemLote } from './missa'
+import { lerMissa, missaSugerida, missasSemLote, nomeDaMissa } from './missa'
 
 describe('competência', () => {
   it('é sempre o dia 1 e atravessa o ano', () => {
@@ -118,8 +117,8 @@ describe('DIZ-001-R12: missas sem lote', () => {
     ])
   })
 
-  it('diz a missa em tom neutro', () => {
-    expect(fraseSemLote({ data: '2027-01-03', horario: '09:00' })).toBe('Domingo, 9h: nenhum lote')
+  it('diz a missa pelo dia e pela hora', () => {
+    expect(nomeDaMissa({ data: '2027-01-03', horario: '09:00' })).toBe('Domingo, 9h')
   })
 
   it.each([
@@ -288,9 +287,10 @@ describe('DIZ-001-R06: aviso para preparar os cartões do mês seguinte', () => 
     ['2027-01-20', '2027-02-01'],
   ])('em %s → %s', (hoje, mes) => expect(mesAPreparar(hoje)).toBe(mes))
 
-  it('diz o mês e quantos faltam; com todos assinados, não há aviso', () => {
-    expect(fraseDePreparar('2027-01-01', 18)).toBe('Preparar cartões de janeiro (18)')
-    expect(fraseDePreparar('2027-01-01', 0)).toBeNull()
+  it('diz quantos faltam; com todos assinados, não há aviso', () => {
+    expect(fraseDePreparar(18)).toBe('18 cartões a preparar')
+    expect(fraseDePreparar(1)).toBe('1 cartão a preparar')
+    expect(fraseDePreparar(0)).toBeNull()
   })
 })
 
@@ -713,11 +713,6 @@ describe('DIZ-002-R01 e R03: o total do período', () => {
       contribuicoes: 4,
       abertos: 1,
     })
-  })
-
-  it('R07: a frase da entrada do Dízimo', () => {
-    expect(fraseDoMes('2027-01-01', 'R$ 500,00')).toBe('Total de janeiro: R$ 500,00')
-    expect(fraseDoMes('2027-01-01', null)).toBe('Sem lotes em janeiro')
   })
 
   it('avisa quantos lotes ainda estão abertos', () => {

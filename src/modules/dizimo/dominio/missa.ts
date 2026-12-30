@@ -55,9 +55,7 @@ export function missasSemLote(
   return semLote
 }
 
-/** Informa, e não cobra: pode ser que ninguém tenha contribuído. */
-export const fraseSemLote = ({ data, horario }: Missa) =>
-  `${nomeDoDia(data)}, ${horaCurta(horario)}: nenhum lote`
+export const nomeDaMissa = ({ data, horario }: Missa) => `${nomeDoDia(data)}, ${horaCurta(horario)}`
 
 /**
  * A missa que veio no endereço. Data inválida ou futura: `null`, como se não
