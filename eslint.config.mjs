@@ -89,6 +89,13 @@ const eslintConfig = defineConfig([
                 'servidor/ importa dominio/ e lib/, nunca cliente/. De outro módulo, só o dominio/.',
             },
 
+            // CAMINHO B (plano §3.7): só `servidor/acoes`, a mesma zona autorizada
+            // do `no-restricted-imports` lá embaixo. `servidor/dados` não.
+            {
+              from: [{ element: { type: 'servidor-acoes' } }],
+              allow: [{ to: { element: { type: 'lib-admin' } } }],
+            },
+
             // REGRA 2 e 5. `cliente/` NUNCA importa de `servidor/`.
             {
               from: [{ element: { type: 'cliente' } }, { element: { type: 'cliente-ui' } }],

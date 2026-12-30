@@ -6,26 +6,31 @@ const CLASSE =
   'inline-flex min-h-11 items-center rounded-campo px-3 text-rotulo text-azul hover:bg-realce'
 
 export interface PassosDoPeriodoProps {
-  /** "Mês" ou "Semana": abre os textos dos links, curtos para caber no celular. */
+  /** "Mês", "Semana" ou "Ano": abre os textos dos links, curtos para caber no celular. */
   rotulo: string
   titulo: string
-  anterior: string
-  seguinte: string
+  /** `null`: este é o primeiro, ou o último. */
+  anterior: string | null
+  seguinte: string | null
 }
 
 /** O período fica no endereço: dá para voltar, recarregar e mandar o link. */
 export function PassosDoPeriodo({ rotulo, titulo, anterior, seguinte }: PassosDoPeriodoProps) {
   return (
     <nav aria-label={rotulo} className="flex flex-wrap items-center gap-2">
-      <Link href={anterior} className={CLASSE}>
-        ← {rotulo} anterior
-      </Link>
+      {anterior ? (
+        <Link href={anterior} className={CLASSE}>
+          ← {rotulo} anterior
+        </Link>
+      ) : null}
       <h2 className="min-w-44 text-center text-subtitulo text-tinta max-sm:order-first max-sm:w-full max-sm:text-left">
         {titulo}
       </h2>
-      <Link href={seguinte} className={CLASSE}>
-        {rotulo} seguinte →
-      </Link>
+      {seguinte ? (
+        <Link href={seguinte} className={CLASSE}>
+          {rotulo} seguinte →
+        </Link>
+      ) : null}
     </nav>
   )
 }

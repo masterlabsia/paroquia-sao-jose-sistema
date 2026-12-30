@@ -39,6 +39,7 @@ import {
   nomeDosMeses,
   type ContribuicaoDaPessoa,
 } from './recibo'
+import { lerAno, mesesDoAno } from './resumo'
 import { resumirHistorico, type RegistroHistorico } from './historico'
 import {
   faltaAprovar,
@@ -463,6 +464,28 @@ describe('DIZ-001-R11: o cartão no histórico', () => {
       campos: ['assinado_em', 'assinado_por'],
     }
     expect(resumirHistorico([registro])[0]!.texto).toBe(texto)
+  })
+})
+
+describe('o resumo do Conselho (DIZ-002-R06)', () => {
+  it('o ano do endereço, ou o atual quando não serve', () => {
+    expect(lerAno('2026', '2027-03-10')).toBe(2026)
+    for (const ano of [undefined, '', '26', '1999', '2028', ['2026'], '2026-01']) {
+      expect(lerAno(ano, '2027-03-10'), String(ano)).toBe(2027)
+    }
+  })
+
+  it('mês sem lote não é zero, e o que não chegou não aparece', () => {
+    const linhas = [
+      { mes: '2027-01-01', total: 60, contribuintes: null },
+      { mes: '2027-03-01', total: 0, contribuintes: null },
+    ]
+    expect(mesesDoAno(2027, linhas, '2027-03-10')).toEqual([
+      { mes: '2027-01-01', nome: 'janeiro', emAndamento: false, soma: linhas[0] },
+      { mes: '2027-02-01', nome: 'fevereiro', emAndamento: false, soma: null },
+      { mes: '2027-03-01', nome: 'março', emAndamento: true, soma: linhas[1] },
+    ])
+    expect(mesesDoAno(2026, [], '2027-03-10')).toHaveLength(12)
   })
 })
 
