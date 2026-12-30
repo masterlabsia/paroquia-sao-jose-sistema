@@ -10,7 +10,7 @@ export interface Periodo {
   fim: DataIso
 }
 
-const mesInteiro = (inicio: DataIso): Periodo => ({
+export const mesInteiro = (inicio: DataIso): Periodo => ({
   tipo: 'mes',
   inicio,
   fim: somarDias(somarMeses(inicio, 1), -1),
@@ -38,9 +38,15 @@ export function lerPeriodo(
 export const vizinho = ({ tipo, inicio }: Periodo, passo: 1 | -1): Periodo =>
   tipo === 'mes' ? mesInteiro(somarMeses(inicio, passo)) : semanaDe(somarDias(inicio, 7 * passo))
 
-/** Do mês, o último domingo dele, ou o atual se for o mês de hoje. */
+/**
+ * Do mês, o último domingo dele, ou o atual se for o mês de hoje. Do fim de semana,
+ * o mês do domingo, ou o de hoje: a semana de hoje pode acabar no mês que vem.
+ */
 export function trocarTipo({ tipo, inicio, fim }: Periodo, hoje: DataIso): Periodo {
-  if (tipo === 'fim-de-semana') return mesInteiro(competenciaDe(fim))
+  if (tipo === 'fim-de-semana') {
+    const atual = inicio <= hoje && hoje <= fim
+    return mesInteiro(competenciaDe(atual ? hoje : fim))
+  }
   if (inicio === competenciaDe(hoje)) return fimDeSemanaAtual(hoje)
   return semanaDe(somarDias(fim, -diaDaSemana(fim)))
 }

@@ -11,11 +11,18 @@ import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
 import { ehUuid } from '@/lib/uuid'
 
 import type { CartaoAEntregar } from '../../dominio/cartao'
-import { competenciaDe, lerMes, somarMeses } from '../../dominio/competencia'
+import { competenciaDe, lerMes } from '../../dominio/competencia'
 import { somarDias, type DataIso } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
 import { lerMissa, missasSemLote, missaSugerida, type Missa } from '../../dominio/missa'
-import { fraseDoMes, lerPeriodo, somarLotes, trocarTipo } from '../../dominio/periodo'
+import {
+  enderecoDoPeriodo,
+  fraseDoMes,
+  lerPeriodo,
+  mesInteiro,
+  somarLotes,
+  trocarTipo,
+} from '../../dominio/periodo'
 import { COOKIE_PAPEL, COOKIE_RECIBO, lerEscolhaRecibo, lerPapel } from '../../dominio/recibo'
 import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarCartaoAEntregar } from '../dados/cartoes'
@@ -52,7 +59,7 @@ export async function consultarInicio() {
     abertos,
     semLote,
     mes: mes && {
-      inicio: mes.inicio,
+      endereco: enderecoDoPeriodo(mesInteiro(mes.inicio)),
       titulo: fraseDoMes(
         mes.inicio,
         mes.lotes.length > 0 ? reais(somarLotes(mes.lotes).total) : null,
@@ -65,7 +72,7 @@ export async function consultarInicio() {
 async function buscarMes(inicio: DataIso) {
   return {
     inicio,
-    lotes: await buscarResumos({ inicio, fim: somarDias(somarMeses(inicio, 1), -1) }),
+    lotes: await buscarResumos(mesInteiro(inicio)),
   }
 }
 

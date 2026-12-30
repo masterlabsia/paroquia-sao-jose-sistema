@@ -84,7 +84,7 @@ Separa grupos de cartões: `h2` em `text-subtitulo` e, na mesma linha, explicaç
 
 - **Abas** trocam o conteúdo da página e ficam na URL. Lista com `border-b border-linha`; aba `min-h-11 px-3 text-rotulo text-tinta-fraca`; ativa `text-tinta border-b-2 border-azul`.
 - **Alternador** troca o recorte do mesmo conteúdo (Lista × Mês, período). Trilho `bg-rebaixo rounded-campo p-1`; opção `min-h-11 px-3 text-rotulo`; ativa `bg-superficie shadow-cartao text-tinta`. De duas a quatro opções; acima disso é Select.
-- Teclado e ARIA: Radix Tabs para abas; `radiogroup` para alternador.
+- Teclado e ARIA: Radix Tabs para abas; `radiogroup` para alternador; quando o recorte mora na URL, links com `aria-current`.
 
 ## Campo [existe]
 

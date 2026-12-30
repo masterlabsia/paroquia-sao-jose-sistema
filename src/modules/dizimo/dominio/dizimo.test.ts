@@ -735,7 +735,14 @@ describe('DIZ-002-R02: o fim de semana', () => {
   it('ao trocar o tipo, fica perto de onde estava', () => {
     expect(trocarTipo(dezembro, hoje).fim).toBe('2026-12-27')
     expect(trocarTipo(lerPeriodo({ mes: '2026-10' }, hoje), hoje).fim).toBe('2026-10-25')
-    expect(trocarTipo(virada, hoje).inicio).toBe('2027-01-01')
+    expect(trocarTipo(virada, '2027-02-10').inicio).toBe('2027-01-01')
+  })
+
+  it('na semana de hoje, volta ao mês de hoje, e não ao do domingo', () => {
+    const sabado = '2026-10-31'
+    const semana = trocarTipo(lerPeriodo({}, sabado), sabado)
+    expect(semana.fim).toBe('2026-11-01')
+    expect(trocarTipo(semana, sabado).inicio).toBe('2026-10-01')
   })
 
   it('o nome e o endereço', () => {
