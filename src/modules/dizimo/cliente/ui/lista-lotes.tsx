@@ -9,6 +9,7 @@ import {
   situacaoDoLote,
   type ResumoLote,
 } from '../../dominio/mesa'
+import { somarLotes } from '../../dominio/periodo'
 import { LinkDaLinha } from './link-da-linha'
 
 function Situacao(lote: ResumoLote) {
@@ -21,8 +22,6 @@ function Situacao(lote: ResumoLote) {
 }
 
 export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
-  // Em centavos: em ponto flutuante a soma pode sair um centavo errada.
-  const total = lotes.reduce((soma, { total }) => soma + Math.round(total * 100), 0) / 100
   return (
     <Cartao className="overflow-x-auto p-0">
       <table className="w-full text-left">
@@ -72,7 +71,7 @@ export function ListaLotes({ lotes }: { lotes: ResumoLote[] }) {
             {/* No celular estas duas colunas somem: `colSpan` criaria uma vazia. */}
             <td colSpan={2} className="max-md:hidden" />
             <td className="px-4 py-3 text-right text-corpo font-semibold">
-              <Valor>{total}</Valor>
+              <Valor>{somarLotes(lotes).total}</Valor>
             </td>
           </tr>
         </tfoot>

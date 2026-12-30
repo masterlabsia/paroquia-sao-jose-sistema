@@ -625,6 +625,22 @@ describe('DIZ-004-R10: corrigir depois de fechado pede outra pessoa', () => {
     return data!
   }
 
+  it('DIZ-002-R01: o período só muda quando o estorno é aprovado', async () => {
+    const { lote, contribuicao } = await fechado()
+    const somado = async () => {
+      const { data, error } = await rosa.rpc('resumo_dos_lotes', {
+        p_inicio: '2000-01-01',
+        p_fim: '2000-12-31',
+      })
+      expect(error).toBeNull()
+      return (data as { id: string }[]).find((l) => l.id === lote)
+    }
+    const { data: pedido } = await pedirCorrecao(contribuicao, joao, null)
+    expect(await somado()).toMatchObject({ status: 'fechado', total: 60, dinheiro: 60 })
+    expect((await decidir(pedido, rosa)).error).toBeNull()
+    expect(await somado()).toMatchObject({ contribuicoes: 0, total: 0, dinheiro: 0 })
+  })
+
   it('João pede, Rosa aprova, e só então o registro muda, com a autoria de quem pediu', async () => {
     const { lote, contribuicao } = await fechado()
     const { data: pedido, error } = await pedirCorrecao(contribuicao)
