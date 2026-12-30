@@ -4,6 +4,7 @@
 /docs/*
 !/docs/specs/
 !/docs/adr/
+!/docs/agents/
 !/docs/GLOSSARY.md
 
 # ---------------------------------------------------------------

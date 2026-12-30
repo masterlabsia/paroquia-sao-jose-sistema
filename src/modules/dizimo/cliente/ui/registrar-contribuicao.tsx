@@ -23,6 +23,7 @@ import {
 import { COOKIE_RECIBO, lerEscolhaRecibo, type EscolhaRecibo } from '../../dominio/recibo'
 import { BuscaDizimista, type BuscarDizimistas } from './busca-dizimista'
 import { CamposContribuicao, enviarComEnter } from './campos-contribuicao'
+import { CartaoNaMesa, type EntregarCartao } from './cartao-na-mesa'
 import { contextoDoItem } from './contexto-item'
 import { guardarPreferencia } from './preferencia'
 
@@ -34,6 +35,7 @@ export interface RegistrarContribuicaoProps {
   aoBuscar: BuscarDizimistas
   aoRegistrar: (pedido: PedidoRegistro) => Promise<ResultadoMesa>
   aoConcluir: () => void
+  aoEntregarCartao: EntregarCartao
   /** M06: começa como na última vez, neste computador. */
   escolhaRecibo: EscolhaRecibo
   aoPedirRecibo: (envio: string, cupom: boolean) => void
@@ -57,6 +59,7 @@ export function RegistrarContribuicao({
   aoBuscar,
   aoRegistrar,
   aoConcluir,
+  aoEntregarCartao,
   escolhaRecibo,
   aoPedirRecibo,
 }: RegistrarContribuicaoProps) {
@@ -85,8 +88,9 @@ export function RegistrarContribuicao({
   // porque só aqui o campo certo já existe na tela, por mais lento que seja o
   // computador. Quem digita sem olhar perderia o que escreveu.
   const escolhida = pessoa?.id
+  const focarValor = () => formulario.current?.querySelector<HTMLElement>('[name=valor]')?.focus()
   useEffect(() => {
-    if (escolhida) formulario.current?.querySelector<HTMLElement>('[name=valor]')?.focus()
+    if (escolhida) focarValor()
     else busca.current?.focus()
   }, [escolhida])
 
@@ -185,6 +189,12 @@ export function RegistrarContribuicao({
               Trocar pessoa
             </Botao>
           </div>
+          <CartaoNaMesa
+            key={pessoa.id}
+            dizimista={pessoa.id}
+            aoEntregar={aoEntregarCartao}
+            aoTerminar={focarValor}
+          />
 
           <div className="grid gap-5 sm:grid-cols-2">
             <CamposContribuicao

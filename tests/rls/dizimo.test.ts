@@ -6,9 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { PapelSistema } from '@/lib/auth/papeis'
 import { adminQuery_resumoDizimo } from '@/lib/db/admin/consultas'
+import { hojeNaParoquia } from '@/lib/hoje'
+import { competenciaDe, somarMeses } from '@/modules/dizimo/dominio/competencia'
+import { somarDias } from '@/modules/dizimo/dominio/data'
 
 import { clienteDoPapel } from '../setup/clientes'
-import { limparDizimo, PREFIXO_TESTE } from '../setup/limpeza-dizimo'
+import { limparDizimo, prepararCartao, PREFIXO_TESTE } from '../setup/limpeza-dizimo'
 import { TODOS_OS_PAPEIS } from '../setup/matriz-rbac'
 
 // SDD 001. Os lotes ficam em 2001, longe de qualquer dado de quem desenvolve, e
@@ -96,10 +99,19 @@ describe('M13 a M17: inscrição', () => {
     expect(new Set(feitos.map((d) => d.codigo)).size).toBe(12)
   })
 
-  it('só Pastoral e Secretaria inscrevem', async () => {
+  it('só Pastoral, Secretaria e Administração inscrevem, editam e mudam a situação', async () => {
+    const escrevem = ['pastoral_dizimo', 'secretaria', 'admin']
+    const { id } = await inscrever()
     for (const papel of TODOS_OS_PAPEIS) {
-      if (papel === 'pastoral_dizimo' || papel === 'secretaria') continue
-      await expect(inscrever({}, c[papel]), papel).rejects.toMatchObject({ code: '42501' })
+      const esperado = escrevem.includes(papel) ? undefined : '42501'
+      const feitos = [
+        await c[papel].rpc('inscrever_dizimista', {
+          p_dados: { nome: nome('José'), telefone: '21988880000' },
+        }),
+        await c[papel].rpc('atualizar_dizimista', { p_id: id, p_dados: { pastorais: papel } }),
+        await c[papel].rpc('mudar_situacao_dizimista', { p_id: id, p_ativo: true }),
+      ]
+      for (const { error } of feitos) expect(error?.code, papel).toBe(esperado)
     }
   })
 
@@ -608,24 +620,314 @@ describe('N03: histórico na tela', () => {
   })
 })
 
-describe('M34: cartão de aniversário', () => {
-  it('Pastoral marca assinado e entregue, uma vez; Secretaria só entrega com a chave', async () => {
-    const { id } = await inscrever()
-    const cartao = () => c.pastoral_dizimo.from('cartao_aniversario')
-    const { data } = await cartao().insert({ dizimista_id: id, ano: 2030 }).select().single()
-    expect(data.entregue_em).toBeNull()
-    expect((await cartao().insert({ dizimista_id: id, ano: 2030 })).error?.code).toBe('23505')
+describe('DIZ-001-R07, R09 e R11: assinar, entregar e desfazer', () => {
+  const hoje = hojeNaParoquia()
+  const ano = Number(hoje.slice(0, 4))
+  const doMes = (meses: number) => somarMeses(competenciaDe(hoje), meses)
+  const nascido = (data = hoje) =>
+    inscrever({
+      nascimento_dia: Number(data.slice(8)),
+      nascimento_mes: Number(data.slice(5, 7)),
+    }).then((d) => d.id)
+  const assinar = (ids: string[], p_ano = ano, quem = c.pastoral_dizimo) =>
+    quem.rpc('assinar_cartoes', { p_dizimistas: ids, p_ano })
+  const entregar = (id: string, quem = c.pastoral_dizimo) =>
+    quem.rpc('entregar_cartao', { p_dizimista: id, p_ano: ano })
+  const desfazer = (id: string, p_situacao: string, quem = c.pastoral_dizimo) =>
+    quem.rpc('desfazer_cartao', { p_dizimista: id, p_ano: ano, p_situacao })
+  const ler = async (id: string) =>
+    (await c.pastoral_dizimo.from('cartao_aniversario').select().eq('dizimista_id', id)).data!
 
-    const entregar = (quem: SupabaseClient) =>
-      quem
-        .from('cartao_aniversario')
-        .update({ entregue_em: '2000-01-01' })
-        .eq('id', data.id)
-        .select()
-    expect((await entregar(c.secretaria)).data).toEqual([])
-    const entregue = (await entregar(c.pastoral_dizimo)).data![0]
-    // A hora é a do banco, não a que a tela mandou.
-    expect(new Date(entregue.entregue_em).getFullYear()).toBeGreaterThan(2020)
-    expect((await entregar(c.pastoral_dizimo)).error?.code).toBe('42501')
+  it('marca 18 de uma vez, com o autor e a hora do banco', async () => {
+    const ids = await Promise.all(Array.from({ length: 18 }, () => nascido()))
+    const { data: eu } = await c.pastoral_dizimo.auth.getUser()
+    expect((await assinar(ids)).data).toBe(18)
+    const { data } = await c.pastoral_dizimo
+      .from('cartao_aniversario')
+      .select()
+      .in('dizimista_id', ids)
+    expect(data).toHaveLength(18)
+    for (const cartao of data!) {
+      expect(cartao).toMatchObject({ ano, assinado_por: eu.user!.id, entregue_em: null })
+      expect(Math.abs(Date.now() - Date.parse(cartao.assinado_em))).toBeLessThan(60_000)
+    }
+  })
+
+  it('só do mês anterior ao do aniversário até o fim do mês seguinte', async () => {
+    for (const [meses, codigo] of [
+      [-2, 'PS005'],
+      [-1, undefined],
+      [0, undefined],
+      [1, undefined],
+      [2, 'PS005'],
+    ] as const) {
+      const alvo = doMes(meses)
+      const id = await nascido(alvo)
+      const { error } = await assinar([id], Number(alvo.slice(0, 4)))
+      expect(error?.code, alvo).toBe(codigo)
+    }
+    // O ano faz parte do prazo.
+    expect((await assinar([await nascido()], ano + 1)).error?.code).toBe('PS005')
+  })
+
+  it('duas pessoas com a mesma lista: nada duplica, sem erro, vale a primeira', async () => {
+    const ids = await Promise.all([nascido(), nascido(), nascido()])
+    const [a, b] = await Promise.all([assinar(ids), assinar([...ids].reverse())])
+    expect([a.error, b.error]).toEqual([null, null])
+    expect(a.data + b.data).toBe(3)
+    const antes = await ler(ids[0]!)
+    expect(antes).toHaveLength(1)
+    expect((await assinar(ids)).data).toBe(0)
+    expect(await ler(ids[0]!)).toEqual(antes)
+  })
+
+  it('quem chega depois não toma a autoria de outra pessoa', async () => {
+    const id = await nascido()
+    const { data: outra } = await c.paroco.auth.getUser()
+    await prepararCartao(id, ano, outra.user!.id)
+    expect((await assinar([id])).data).toBe(0)
+    expect(await ler(id)).toMatchObject([{ assinado_por: outra.user!.id }])
+  })
+
+  it('inativo, sem nascimento e fora do prazo ficam de fora, sem travar os outros', async () => {
+    const [bom, inativo] = await Promise.all([nascido(), nascido()])
+    const semData = (await inscrever()).id
+    await c.pastoral_dizimo.rpc('mudar_situacao_dizimista', {
+      p_id: inativo,
+      p_ativo: false,
+      p_motivo: 'Teste',
+    })
+    // O mês foi corrigido depois que a lista abriu.
+    const longe = await nascido(doMes(5))
+    expect((await assinar([bom, inativo, semData, longe])).data).toBe(1)
+    expect(await ler(inativo)).toEqual([])
+    expect(await ler(longe)).toEqual([])
+  })
+
+  it('entrega só o assinado, uma vez, e diz quem já entregou', async () => {
+    const id = await nascido()
+    expect((await entregar(id)).error?.code).toBe('PS006')
+    await assinar([id])
+    const primeira = (await entregar(id)).data
+    expect(primeira).toMatchObject([{ agora: true }])
+    const segunda = (await entregar(id)).data
+    expect(segunda).toEqual([{ ...primeira[0], agora: false }])
+    expect(segunda[0].quem).not.toBe('Sem nome')
+  })
+
+  it('duas entregas ao mesmo tempo: só uma grava, e as duas dizem o mesmo', async () => {
+    const id = await nascido()
+    await assinar([id])
+    const [a, b] = await Promise.all([entregar(id), entregar(id)])
+    const [x, y] = [a.data![0]!, b.data![0]!]
+    expect([x.agora, y.agora].sort()).toEqual([false, true])
+    expect([x.quem, x.em]).toEqual([y.quem, y.em])
+  })
+
+  it('desfaz um passo por vez, sem apagar a linha, e deixa assinar de novo', async () => {
+    const id = await nascido()
+    await assinar([id])
+    await entregar(id)
+    expect((await desfazer(id, 'assinado')).error?.code).toBe('PS007')
+    expect((await desfazer(id, 'entregue')).error).toBeNull()
+    expect(await ler(id)).toMatchObject([{ entregue_em: null, entregue_por: null }])
+    // Clique repetido não desce dois passos.
+    expect((await desfazer(id, 'entregue')).error?.code).toBe('PS007')
+    expect((await desfazer(id, 'assinado')).error).toBeNull()
+    expect(await ler(id)).toMatchObject([{ assinado_em: null, assinado_por: null }])
+    expect((await entregar(id)).error?.code).toBe('PS006')
+    expect((await desfazer(id, 'assinado')).error?.code).toBe('PS007')
+    expect((await desfazer(id, 'outra')).error?.code).toBe('22023')
+    expect((await assinar([id])).data).toBe(1)
+
+    const { data } = await c.secretaria.rpc('historico_do_registro', {
+      p_entidade: 'dizimista',
+      p_id: id,
+    })
+    const passos = (data as { entidade: string; acao: string; quem: string }[]).filter(
+      (l) => l.entidade === 'cartao_aniversario',
+    )
+    expect(passos.map((l) => l.acao)).toEqual([
+      'assinou',
+      'desfez_assinatura',
+      'desfez_entrega',
+      'entregou',
+      'assinou',
+    ])
+    expect(passos.every((l) => l.quem !== 'Sem nome')).toBe(true)
+  })
+
+  it('só a Pastoral assina e desfaz; a Secretaria entrega com a chave e o próprio lote', async () => {
+    const id = await nascido()
+    const outros = TODOS_OS_PAPEIS.filter((p) => p !== 'pastoral_dizimo')
+    const recusar = async () => {
+      for (const papel of outros) {
+        expect((await assinar([id], ano, c[papel])).error?.code, papel).toBe('42501')
+        expect((await desfazer(id, 'assinado', c[papel])).error?.code, papel).toBe('42501')
+      }
+    }
+    await recusar()
+    await assinar([id])
+    for (const papel of outros) {
+      expect((await entregar(id, c[papel])).error?.code, papel).toBe('42501')
+    }
+    await chave(c.paroco, true)
+    try {
+      await recusar()
+      for (const papel of outros.filter((p) => p !== 'secretaria')) {
+        expect((await entregar(id, c[papel])).error?.code, papel).toBe('42501')
+      }
+      // A mesa dela é o próprio lote aberto: sem ele, não há onde entregar.
+      expect((await entregar(id, c.secretaria)).error?.code).toBe('42501')
+      const lote = await abrirLote('secretaria', c.secretaria)
+      expect((await entregar(id, c.secretaria)).data).toMatchObject([{ agora: true }])
+      const { data: eu } = await c.secretaria.auth.getUser()
+      expect(await ler(id)).toMatchObject([{ entregue_por: eu.user!.id }])
+      await fechar(lote.id, { p_dinheiro: 0 }, c.secretaria)
+      expect((await desfazer(id, 'entregue', c.secretaria)).error?.code).toBe('42501')
+    } finally {
+      await chave(c.paroco, false)
+    }
+  })
+
+  it('ninguém escreve direto na tabela', async () => {
+    const id = await nascido()
+    const tabela = () => c.pastoral_dizimo.from('cartao_aniversario')
+    expect((await tabela().insert({ dizimista_id: id, ano })).error?.code).toBe('42501')
+    await assinar([id])
+    const mudar = tabela().update({ entregue_em: hoje }).eq('dizimista_id', id)
+    expect((await mudar).error?.code).toBe('42501')
+    expect((await tabela().delete().eq('dizimista_id', id)).error?.code).toBe('42501')
+  })
+})
+
+// Por último: os testes de cima contam lotes e cartões, e estes criam os seus.
+describe('DIZ-001-R04 e R05: aniversariantes do mês', () => {
+  interface Linha {
+    id: string
+    codigo: number
+    dia: number
+    situacao: string
+    contribuiu: boolean | null
+    total: number
+  }
+  const leem = ['paroco', 'admin', 'secretaria', 'pastoral_dizimo']
+  const hoje = hojeNaParoquia()
+  const ontem = somarDias(hoje, -1)
+  const partes = (data: string) => data.split('-').map(Number) as [number, number, number]
+
+  const pedir = async (papel: PapelSistema, data: string, filtros = {}) => {
+    const [p_ano, p_mes] = partes(data)
+    const { data: linhas, error } = await c[papel].rpc('aniversariantes_do_mes', {
+      p_ano,
+      p_mes,
+      ...filtros,
+    })
+    expect(error, papel).toBeNull()
+    return linhas as Linha[]
+  }
+  const nascido = (data: string, dados = {}) => {
+    const [, nascimento_mes, nascimento_dia] = partes(data)
+    return inscrever({ nascimento_dia, nascimento_mes, ...dados })
+  }
+  const assinar = async (dizimista: string, ano: number, entregue = false) => {
+    const { data } = await c.pastoral_dizimo.auth.getUser()
+    await prepararCartao(dizimista, ano, data.user!.id, entregue)
+  }
+
+  it('diz a situação do cartão daquele ano, em ordem de código', async () => {
+    const preparar = await nascido('2023-02-10')
+    const naoRetirado = await nascido('2023-02-29')
+    const entregue = await nascido('2023-02-01')
+    const inativo = await nascido('2023-02-02')
+    await assinar(naoRetirado.id, 2023)
+    await assinar(entregue.id, 2023, true)
+    // Cartão de outro ano não conta para este.
+    await assinar(preparar.id, 2022)
+    await c.pastoral_dizimo.rpc('mudar_situacao_dizimista', {
+      p_id: inativo.id,
+      p_ativo: false,
+      p_motivo: 'Teste',
+    })
+
+    const meus = [preparar, naoRetirado, entregue, inativo].map((d) => d.id)
+    const so = (linhas: Linha[]) =>
+      linhas.filter((l) => meus.includes(l.id)).map((l) => [l.id, l.situacao])
+    const todas = await pedir('pastoral_dizimo', '2023-02-01')
+    expect(so(todas)).toEqual([
+      [preparar.id, 'a_preparar'],
+      [naoRetirado.id, 'nao_retirado'],
+      [entregue.id, 'entregue'],
+    ])
+    const codigos = todas.map((l) => l.codigo)
+    expect(codigos).toEqual([...codigos].sort((a, b) => a - b))
+
+    const faltam = await pedir('pastoral_dizimo', '2023-02-01', { p_situacao: 'a_preparar' })
+    expect(so(faltam)).toEqual([[preparar.id, 'a_preparar']])
+    expect(faltam.every((l) => l.situacao === 'a_preparar')).toBe(true)
+    // O total é o do mês, para a tela dizer "3 de 18".
+    expect(faltam[0]!.total).toBe(todas.length)
+  })
+
+  it('só é "não retirado" depois do dia do aniversário', async () => {
+    const deHoje = await nascido(hoje)
+    const deOntem = await nascido(ontem)
+    await assinar(deHoje.id, partes(hoje)[0])
+    await assinar(deOntem.id, partes(ontem)[0])
+    const situacao = async (data: string, id: string) =>
+      (await pedir('pastoral_dizimo', data)).find((l) => l.id === id)?.situacao
+    expect(await situacao(hoje, deHoje.id)).toBe('assinado')
+    expect(await situacao(ontem, deOntem.id)).toBe('nao_retirado')
+  })
+
+  it('só quem lê o cadastro recebe a lista', async () => {
+    const { id } = await nascido('2023-03-10')
+    for (const papel of TODOS_OS_PAPEIS) {
+      const achou = (await pedir(papel, '2023-03-01')).some((l) => l.id === id)
+      expect(achou, papel).toBe(leem.includes(papel))
+    }
+  })
+
+  it('contribuiu a partir de três meses antes, sem estornada, e nunca para a Secretaria', async () => {
+    const noLimite = await nascido('2023-04-10')
+    const antiga = await nascido('2023-04-11')
+    const estornada = await nascido('2023-04-12')
+    const meus = [noLimite.id, antiga.id, estornada.id]
+    const inicio = somarMeses(competenciaDe(hoje), -3)
+    await chave(c.paroco, true)
+    try {
+      // No lote da própria Secretaria: mesmo o que ela registrou não vira indicador.
+      const lote = await abrirLote('secretaria', c.secretaria)
+      const contribuir = async (quem: string, competencia: string) => {
+        const { data, error } = await registrar(lote.id, quem, { competencia }, c.secretaria)
+        expect(error).toBeNull()
+        return data.id as string
+      }
+      await contribuir(noLimite.id, inicio)
+      await contribuir(antiga.id, somarMeses(inicio, -1))
+      const desfeita = await contribuir(estornada.id, inicio)
+      await c.pastoral_dizimo
+        .from('contribuicao')
+        .update({ motivo_estorno: 'valor digitado errado' })
+        .eq('id', desfeita)
+
+      const ids = async (papel: PapelSistema, p_contribuiu: boolean) =>
+        (await pedir(papel, '2023-04-01', { p_contribuiu }))
+          .filter((l) => meus.includes(l.id))
+          .map((l) => [l.id, l.contribuiu])
+      for (const papel of ['pastoral_dizimo', 'paroco', 'admin'] as const) {
+        expect(await ids(papel, false), papel).toEqual([
+          [noLimite.id, true],
+          [antiga.id, false],
+          [estornada.id, false],
+        ])
+        expect(await ids(papel, true), papel).toEqual([[noLimite.id, true]])
+      }
+      const semIndicador = meus.map((id) => [id, null])
+      expect(await ids('secretaria', false)).toEqual(semIndicador)
+      expect(await ids('secretaria', true)).toEqual(semIndicador)
+    } finally {
+      await chave(c.paroco, false)
+    }
   })
 })

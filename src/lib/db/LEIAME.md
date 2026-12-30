@@ -26,9 +26,12 @@ snapshot e uma pasta `meta/`: o script `tipos` apaga os dois, porque um arquivo
 
 ## Introspecção precisa da porta de sessão
 
-`drizzle-kit pull` usa prepared statements. Em produção, aponte
-`DATABASE_URL_ADMIN` para o **session pooler na 5432**, nunca para o pooler
-transacional na 6543 — `drizzle.config.ts` recusa a 6543 na hora, com mensagem.
+`drizzle-kit pull` usa prepared statements. Se um dia a introspecção for contra a
+nuvem, use o **session pooler na 5432**: `drizzle.config.ts` recusa a 6543 na
+hora, com mensagem.
+
+Isso vale só para a introspecção. A aplicação em produção é o contrário: usa o
+pooler transacional na **6543**, e `admin/conexao.ts` recusa a 5432.
 
 Local, a porta é a 54322 (conexão direta).
 

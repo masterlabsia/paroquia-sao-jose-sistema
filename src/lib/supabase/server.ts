@@ -3,6 +3,7 @@ import 'server-only'
 import { createServerClient } from '@supabase/ssr'
 import { cookies, headers } from 'next/headers'
 
+import { ipDoCliente } from '@/lib/auth/ip'
 import type { Database } from '@/lib/db/tipos-supabase'
 
 /**
@@ -10,8 +11,8 @@ import type { Database } from '@/lib/db/tipos-supabase'
  *
  * Injeta `x-ator-ip` e `x-ator-ua`, e isso não é enfeite. `fn_audit()` lê o IP
  * de `current_setting('request.headers')`, que reflete a requisição que o
- * PostgREST recebeu — e ela sai da server action na Vercel, não do navegador.
- * Sem esses dois cabeçalhos o audit_log registra o IP de egresso da Vercel e
+ * PostgREST recebeu — e ela sai da server action na Netlify, não do navegador.
+ * Sem esses dois cabeçalhos o audit_log registra o IP de egresso da Netlify e
  * user agent `undici`: você auditaria a própria infraestrutura, com aparência
  * de log correto.
  */
@@ -19,8 +20,7 @@ export async function criarClienteServidor() {
   const armazemCookies = await cookies()
   const cabecalhos = await headers()
 
-  // `x-forwarded-for` é uma lista; o primeiro é o cliente original.
-  const ipReal = cabecalhos.get('x-forwarded-for')?.split(',')[0]?.trim()
+  const ipReal = ipDoCliente(cabecalhos)
   const uaReal = cabecalhos.get('user-agent')?.slice(0, 512)
 
   const cabecalhosDeAtor: Record<string, string> = {}

@@ -1,14 +1,38 @@
 name: esteira
+# Cópia do esteira-ci.yml da pxto-esteira. Este repositório é público, e o GitHub
+# não deixa um público usar workflow de um privado: o CI nem começava.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 permissions:
   contents: read
 jobs:
-  esteira:
-    uses: masterlabsia/pxto-esteira/.github/workflows/esteira-ci.yml@main
-    with:
-      install: npm ci
-      lint: npm run lint
-      typecheck: npm run typecheck
-      test: npm run test:unit
+  # De development para main não repete: cada mudança já passou aqui no PR para
+  # development. Qualquer outra branch que vá direto para a main roda o CI.
+  qualidade:
+    if: github.base_ref != 'main' || github.head_ref != 'development'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+  evidencia:
+    if: github.base_ref != 'main' || github.head_ref != 'development'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Exigir evidência no PR
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          body = re.sub(r"<!--.*?-->", "", os.environ.get("BODY") or "", flags=re.S)
+          m = re.search(r"^## (?:Evidência|Evidence)[ \t]*\r?$(.*?)(?=^## |\Z)", body, re.M | re.S)
+          if not m or not m.group(1).strip():
+              sys.exit("Preencha a seção Evidência no PR.")
+          PY

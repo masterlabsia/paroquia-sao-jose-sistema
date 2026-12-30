@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
 import { precisaDeAcompanhamento } from './acompanhamento'
-import { anoDoCartao, dataNoAno, grupoDoAniversario, naSemana } from './aniversario'
-import { competenciaDe, nomeDaCompetencia, somarMeses } from './competencia'
+import {
+  agruparAniversarios,
+  anoDoCartao,
+  dataNoAno,
+  fraseDoAlerta,
+  grupoDoAniversario,
+  mesesDoPainel,
+  naSemana,
+} from './aniversario'
+import { cartaoAEntregar, fraseDaEntrega, podeAssinar } from './cartao'
+import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
+import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
 import { diferencas, formaPelaSigla, totaisPorForma } from './lote'
 import {
@@ -97,6 +107,126 @@ describe('M19 e M33: aniversários', () => {
   })
 })
 
+describe('DIZ-001-R01: aniversários no painel', () => {
+  const pessoa = (nome: string, dia: number, mes: number) => ({ nome, aniversario: { dia, mes } })
+  const nomes = (hoje: string, ...pessoas: ReturnType<typeof pessoa>[]) => {
+    const { hoje: noDia, semana, mes } = agruparAniversarios(pessoas, hoje)
+    return [noDia, semana, mes].map((grupo) => grupo.map((p) => p.nome))
+  }
+
+  it('cada pessoa em um grupo só, na ordem do dia', () => {
+    expect(
+      nomes(
+        '2026-12-30',
+        pessoa('João', 1, 1),
+        pessoa('Rui', 20, 12),
+        pessoa('Lia', 30, 12),
+        pessoa('Eva', 31, 12),
+        pessoa('Ana', 5, 12),
+        pessoa('Fora', 5, 1),
+      ),
+    ).toEqual([['Lia'], ['Eva', 'João'], ['Ana', 'Rui']])
+  })
+
+  it('29/02 entra em "Hoje" no dia 28 dos anos comuns, e no dia certo dos bissextos', () => {
+    expect(nomes('2027-02-28', pessoa('Rita', 29, 2))).toEqual([['Rita'], [], []])
+    expect(nomes('2028-02-28', pessoa('Rita', 29, 2))).toEqual([[], ['Rita'], []])
+  })
+
+  it('busca também o mês vizinho quando a semana o alcança', () => {
+    expect(mesesDoPainel('2026-12-30')).toEqual([12, 1])
+    expect(mesesDoPainel('2027-01-01')).toEqual([12, 1])
+    expect(mesesDoPainel('2026-12-16')).toEqual([12])
+  })
+})
+
+describe('DIZ-001-R03: alerta no Painel geral', () => {
+  it.each([
+    [1, 3, '1 aniversário hoje, mais 3 nesta semana'],
+    [2, 0, '2 aniversários hoje'],
+    [0, 1, '1 aniversário nesta semana'],
+    [0, 4, '4 aniversários nesta semana'],
+    [0, 0, null],
+  ])('%i hoje e %i na semana → %s', (hoje, semana, frase) =>
+    expect(fraseDoAlerta({ hoje, semana })).toBe(frase),
+  )
+})
+
+describe('DIZ-001-R04: mês no endereço', () => {
+  it.each([
+    ['2027-01', '2027-01-01'],
+    ['2027-13', '2026-12-01'],
+    ['janeiro', '2026-12-01'],
+    [undefined, '2026-12-01'],
+    [['2027-01', '2027-02'], '2026-12-01'],
+  ])('%s → %s', (mes, inicio) => expect(lerMes(mes, '2026-12-29')).toBe(inicio))
+})
+
+describe('DIZ-001-R07: prazo de assinar', () => {
+  it.each([
+    ['2027-01-01', '2026-11-30', false],
+    ['2027-01-01', '2026-12-01', true],
+    ['2027-01-01', '2027-02-28', true],
+    ['2027-01-01', '2027-03-01', false],
+    // Mesmo mês, outro ano.
+    ['2026-01-01', '2026-12-29', false],
+  ])('cartões de %s em %s → %s', (inicio, hoje, pode) =>
+    expect(podeAssinar(inicio, hoje)).toBe(pode),
+  )
+})
+
+describe('DIZ-001-R08: cartão a entregar na mesa', () => {
+  const cartao = (ano: number, assinado: boolean, entregue = false) => ({ ano, assinado, entregue })
+
+  it.each([
+    ['sem cartão', [], null],
+    ['não assinado', [cartao(2026, false)], null],
+    ['assinado, sem prazo', [cartao(2024, true)], 2024],
+    ['entregue', [cartao(2026, true, true)], null],
+    ['o do ano seguinte já assinado', [cartao(2026, true), cartao(2027, true)], 2027],
+    ['o do ano seguinte ainda não', [cartao(2027, false), cartao(2026, true)], 2026],
+    ['o do ano seguinte já entregue', [cartao(2027, true, true), cartao(2026, true)], null],
+  ])('%s', (_, cartoes, ano) => expect(cartaoAEntregar(cartoes)).toBe(ano))
+
+  it('diz o dia, ou o ano quando a data saiu do cadastro', () => {
+    expect(fraseDaEntrega({ dia: 12, mes: 1 }, 2027)).toBe('Aniversário em 12/01: entregar cartão')
+    expect(fraseDaEntrega(null, 2027)).toBe('Cartão de aniversário de 2027: entregar')
+  })
+})
+
+describe('DIZ-001-R02: contato conforme a preferência', () => {
+  const base = {
+    telefone: '21988880000',
+    preferenciaContato: null,
+    mirim: false,
+    responsavelNome: null,
+  }
+
+  it('mostra o telefone, e diz de quem é quando é do responsável', () => {
+    expect(contatoDe(base)).toEqual({ telefone: '21988880000', responsavel: null })
+    expect(contatoDe({ ...base, mirim: true, responsavelNome: 'Ana' })).toMatchObject({
+      responsavel: 'Responsável: Ana',
+    })
+    // O nome do responsável é opcional no cadastro (M17).
+    expect(contatoDe({ ...base, mirim: true })).toMatchObject({
+      responsavel: 'Telefone do responsável',
+    })
+  })
+
+  it('quem prefere não receber não tem o telefone mostrado', () => {
+    expect(
+      contatoDe({ ...base, preferenciaContato: 'nenhum', mirim: true, responsavelNome: 'Ana' }),
+    ).toEqual({ telefone: null, aviso: 'Prefere não receber contato' })
+  })
+
+  it('sem telefone, diz isso', () => {
+    expect(contatoDe({ ...base, telefone: null })).toEqual({
+      telefone: null,
+      aviso: 'Sem telefone',
+    })
+  })
+})
+
 describe('acompanhamento pastoral', () => {
   const base = { inscritoEm: '2026-01-01', inicioDoUso: '2027-01-15', hoje: '2027-05-10' }
 
@@ -159,6 +289,24 @@ describe('N03: histórico', () => {
       'Alterou: telefone, aniversário, pastorais',
       'Inscreveu',
     ])
+  })
+})
+
+describe('DIZ-001-R11: o cartão no histórico', () => {
+  it.each([
+    ['assinou', 'Marcou o cartão de aniversário como assinado'],
+    ['entregou', 'Entregou o cartão de aniversário'],
+    ['desfez_assinatura', 'Desfez a assinatura do cartão de aniversário'],
+    ['desfez_entrega', 'Desfez a entrega do cartão de aniversário'],
+  ])('%s → %s', (acao, texto) => {
+    const registro = {
+      ocorridoEm: '2027-01-03T11:40:00Z',
+      quem: 'Rita',
+      acao,
+      entidade: 'cartao_aniversario',
+      campos: ['assinado_em', 'assinado_por'],
+    }
+    expect(resumirHistorico([registro])[0]!.texto).toBe(texto)
   })
 })
 

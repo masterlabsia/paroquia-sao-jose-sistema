@@ -15,6 +15,11 @@ test('o tema escolhido vem pronto do servidor', async ({ page }) => {
   expect(html).toMatch(/<html[^>]*class="[^"]*\bdark\b/)
 })
 
+test('nem a tela de login vai para buscador', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
+})
+
 test('no celular o menu é uma gaveta que fecha ao navegar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 })
   await page.goto('/login')

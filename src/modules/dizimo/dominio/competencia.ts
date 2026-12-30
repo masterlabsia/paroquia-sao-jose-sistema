@@ -18,6 +18,12 @@ export const MESES = [
 /** Competência é sempre o dia 1 do mês. */
 export const competenciaDe = (data: DataIso): DataIso => montar(anoDe(data), mesDe(data), 1)
 
+/** `mes` vem do endereço, `aaaa-mm`. O que não for mês vira o atual. */
+export const lerMes = (mes: unknown, hoje: DataIso): DataIso =>
+  typeof mes === 'string' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(mes)
+    ? `${mes}-01`
+    : competenciaDe(hoje)
+
 export function somarMeses(competencia: DataIso, meses: number): DataIso {
   const total = anoDe(competencia) * 12 + (mesDe(competencia) - 1) + meses
   return montar(Math.floor(total / 12), (total % 12) + 1, 1)

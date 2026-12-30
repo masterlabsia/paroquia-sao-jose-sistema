@@ -64,7 +64,7 @@ Defesa em profundidade: camada 1 (papel na aplicação), camada 2 (RLS no banco)
 - Nunca `force row level security` em `usuario_papel` — causa recursão `42P17` e derruba o login.
 - Nenhuma tabela sobe sem `enable row level security`, policies, índices e trigger de auditoria **no mesmo arquivo de migration**. Forward only: correção é migration nova.
 - Toda server action começa com `await exigirPapel(...)` na primeira linha, mesmo com RLS cobrindo.
-- **Nunca commitar ou dar push na `main`.** O trabalho é em `development` ou em branch de feature; `main` só recebe merge por PR. `scripts/protege-branch.sh` e `.husky/pre-push` bloqueiam, mas são contornáveis por `--no-verify` — a proteção real é a branch protection rule do GitHub.
+- **Nunca commitar, dar merge ou push na `main`.** Ela é a produção. PR de feature vai para `development`; `main` só recebe PR de `development`, sem repetir o CI. Os ganchos (`scripts/protege-branch.sh`, `.husky/pre-push`) bloqueiam, mas `--no-verify` e o botão de merge do GitHub passam: o plano grátis não tem branch protection em repositório privado.
 
 ## Commits
 
@@ -167,3 +167,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Um ticket por branch e por PR, com o ID da feature no título. Nunca faça commit direto na branch principal.
 - O merge é humano. O PR segue o modelo do repositório e traz a seção de evidência preenchida.
 - Requisito sem evidência é registrado em `validacao.md` como não verificado.
+
+## Agent skills
+
+### Issue tracker
+
+Issues no GitHub, pela CLI `gh`. A SPEC é feita com `/pxto-esteira:spec-pxto`, nunca com `/to-spec`. Veja `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Os cinco papéis padrão, cada um com a label de mesmo nome. Veja `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Contexto único. O glossário fica em `docs/GLOSSARY.md`, não na raiz. Veja `docs/agents/domain.md`.
