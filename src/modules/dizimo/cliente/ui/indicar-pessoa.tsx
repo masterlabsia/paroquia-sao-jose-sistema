@@ -19,6 +19,7 @@ import {
   paraFechar,
   type Indicavel,
   type PedidoIndicacao,
+  type PedidoPassagem,
 } from '../../dominio/conferencia'
 import { MINIMO_MOTIVO, type EstadoDoLote, type ResultadoMesa } from '../../dominio/mesa'
 
@@ -28,6 +29,7 @@ export interface IndicarPessoaProps {
   indicaveis: readonly Indicavel[]
   aoFechar: () => void
   aoIndicar: (pedido: PedidoIndicacao) => Promise<ResultadoMesa>
+  aoPassar: (pedido: PedidoPassagem) => Promise<ResultadoMesa>
   aoConcluir: () => Promise<void>
 }
 
@@ -37,6 +39,7 @@ const TEXTOS = {
     descricao:
       'Quem for indicado confere e aprova com o próprio login. O motivo fica no histórico.',
     campo: 'Quem vai conferir',
+    enviar: 'Indicar pessoa',
     exemplo: 'passou mal e foi embora',
   },
   fechar: {
@@ -44,6 +47,7 @@ const TEXTOS = {
     descricao:
       'Quem for indicado conta o dinheiro, pede a conferência e fecha. Quem fechava, se trabalhou no lote, passa a precisar aprovar.',
     campo: 'Quem vai fechar',
+    enviar: 'Passar o fechamento',
     exemplo: 'perdeu o acesso ao sistema',
   },
 }
@@ -55,6 +59,7 @@ export function IndicarPessoa({
   indicaveis,
   aoFechar,
   aoIndicar,
+  aoPassar,
   aoConcluir,
 }: IndicarPessoaProps) {
   const faltam = estado.aprovacoes.filter((a) => a.em === null)
@@ -78,12 +83,10 @@ export function IndicarPessoa({
           onSubmit={(evento) => {
             evento.preventDefault()
             iniciar(async () => {
-              const feito = await aoIndicar({
-                lote: estado.lote.id,
-                noLugarDe: para === 'conferir' ? noLugarDe : null,
-                indicado,
-                motivo,
-              }).catch((): ResultadoMesa => ({
+              const pedido = { lote: estado.lote.id, indicado, motivo }
+              const envio =
+                para === 'conferir' ? aoIndicar({ ...pedido, noLugarDe }) : aoPassar(pedido)
+              const feito = await envio.catch((): ResultadoMesa => ({
                 erro: 'Sem resposta do servidor. Confira a internet e tente de novo.',
               }))
               await aoConcluir()
@@ -133,7 +136,7 @@ export function IndicarPessoa({
               Cancelar
             </Botao>
             <Botao type="submit" disabled={pendente}>
-              {pendente ? 'Salvando…' : 'Indicar'}
+              {pendente ? 'Salvando…' : textos.enviar}
             </Botao>
           </DialogFooter>
         </form>

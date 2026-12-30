@@ -32,12 +32,14 @@ export interface Indicavel {
   fecha: boolean
 }
 
-export interface PedidoIndicacao {
+export interface PedidoPassagem {
   lote: string
-  /** Nulo: a indicação é para fechar. */
-  noLugarDe: string | null
   indicado: string
   motivo: string
+}
+
+export interface PedidoIndicacao extends PedidoPassagem {
+  noLugarDe: string
 }
 
 /** DIZ-004-R05: quem fecha nunca confere. */

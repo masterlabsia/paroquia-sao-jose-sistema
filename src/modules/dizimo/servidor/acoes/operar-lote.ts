@@ -10,7 +10,7 @@ import { criarClienteServidor } from '@/lib/supabase/server'
 import { ehUuid } from '@/lib/uuid'
 
 import { somarMeses } from '../../dominio/competencia'
-import type { PedidoAprovacao, PedidoIndicacao } from '../../dominio/conferencia'
+import type { PedidoAprovacao, PedidoIndicacao, PedidoPassagem } from '../../dominio/conferencia'
 import { ehDataIso, type DataIso } from '../../dominio/data'
 import { resumirHistorico, type EventoHistorico } from '../../dominio/historico'
 import { FORMAS, type Forma } from '../../dominio/lote'
@@ -26,7 +26,7 @@ import {
 } from '../../dominio/mesa'
 import { exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarHistoricoDoLote, buscarLoteDaMissa, buscarRepetida } from '../dados/lotes'
-import { CONFEREM_LOTES, LEEM_LOTES, OPERAM_LOTES } from '../papeis'
+import { CONFEREM_LOTES, LEEM_LOTES, OPERAM_LOTES, PASSAM_FECHAMENTO } from '../papeis'
 
 // Os argumentos vêm do navegador: o tipo do TypeScript não vale nada aqui.
 // A autoria (`aberto_por`, `lancado_por`) falta de propósito nos inserts: o banco
@@ -321,30 +321,50 @@ export async function aprovarLote(pedido: PedidoAprovacao): Promise<ResultadoMes
   })
   if (error?.code === 'PS002') {
     return {
-      erro: 'O contado não bate com o registrado, e falta a justificativa. Avise quem abriu o lote.',
+      erro: 'O contado não bate com o registrado, e falta a justificativa. Avise quem fecha o lote.',
     }
   }
   return error ? traduzir(error) : {}
 }
 
-/** DIZ-004-R05 e R06. Quem pode indicar, e a quem, o banco confere. */
-export async function indicarNoLote(pedido: PedidoIndicacao): Promise<ResultadoMesa> {
+/** O que as duas indicações têm em comum, ou o que há de errado nele. */
+function lerIndicacao(pedido: PedidoPassagem) {
+  const erros: ResultadoMesa['erros'] = {}
+  const motivo = lerMotivo(pedido.motivo)
+  if (!ehUuid(pedido.indicado)) erros.indicado = 'Escolha a pessoa.'
+  if (!motivo) erros.motivo = MOTIVO_CURTO
+  return {
+    erros,
+    comum: { p_lote: pedido.lote, p_indicado: pedido.indicado, p_motivo: motivo ?? '' },
+  }
+}
+
+/** DIZ-004-R05. Quem fecha também indica: isso, só o banco sabe. */
+export async function indicarConferente(pedido: PedidoIndicacao): Promise<ResultadoMesa> {
   const papeis = await exigirPapel(...CONFEREM_LOTES)
   await exigirLeituraDeLotes(papeis)
   if (!ehObjeto(pedido) || !ehUuid(pedido.lote)) return INVALIDO
-  const { noLugarDe, indicado } = pedido
-  const motivo = lerMotivo(pedido.motivo)
-  const erros: ResultadoMesa['erros'] = {}
-  if (noLugarDe !== null && !ehUuid(noLugarDe)) erros.no_lugar_de = 'Escolha a pessoa.'
-  if (!ehUuid(indicado)) erros.indicado = 'Escolha a pessoa.'
-  if (!motivo) erros.motivo = MOTIVO_CURTO
-  if (Object.keys(erros).length > 0 || !motivo) return { erros }
+  const { erros, comum } = lerIndicacao(pedido)
+  if (!ehUuid(pedido.noLugarDe)) erros.no_lugar_de = 'Escolha a pessoa.'
+  if (Object.keys(erros).length > 0) return { erros }
 
   const supabase = await criarClienteServidor()
-  const comum = { p_lote: pedido.lote, p_indicado: indicado, p_motivo: motivo }
-  const { error } = await (noLugarDe === null
-    ? supabase.rpc('passar_fechamento', comum)
-    : supabase.rpc('indicar_conferente', { ...comum, p_no_lugar_de: noLugarDe }))
+  const { error } = await supabase.rpc('indicar_conferente', {
+    ...comum,
+    p_no_lugar_de: pedido.noLugarDe,
+  })
+  return error ? traduzir(error) : {}
+}
+
+/** DIZ-004-R06. */
+export async function passarFechamento(pedido: PedidoPassagem): Promise<ResultadoMesa> {
+  await exigirPapel(...PASSAM_FECHAMENTO)
+  if (!ehObjeto(pedido) || !ehUuid(pedido.lote)) return INVALIDO
+  const { erros, comum } = lerIndicacao(pedido)
+  if (Object.keys(erros).length > 0) return { erros }
+
+  const supabase = await criarClienteServidor()
+  const { error } = await supabase.rpc('passar_fechamento', comum)
   return error ? traduzir(error) : {}
 }
 

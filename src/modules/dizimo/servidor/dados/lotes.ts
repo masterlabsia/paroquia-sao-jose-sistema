@@ -75,13 +75,14 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
   // velhos com a versão nova, e alguém aprovaria o que não viu. Nesta ordem, uma
   // mudança no meio deixa a versão velha, e o banco recusa a aprovação.
   const consulta = await supabase.from('lote_lancamento').select().eq('id', id).maybeSingle()
-  const [equipe, aprovam, conferentes, passagem, cairam, linhas] = await Promise.all([
+  const [equipe, fecha, aprovam, conferentes, passagem, cairam, linhas] = await Promise.all([
     supabase.rpc('nomes_da_equipe'),
+    supabase.rpc('quem_fecha_o_lote', { p_lote: id }),
     supabase.rpc('quem_aprova_o_lote', { p_lote: id }),
     supabase.rpc('conferentes_do_lote', { p_lote: id }),
     supabase
       .from('lote_indicacao')
-      .select('indicado, indicado_por')
+      .select('indicado_por')
       .eq('lote_id', id)
       .is('no_lugar_de', null)
       .order('indicado_em', { ascending: false })
@@ -98,6 +99,7 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
   const erro =
     consulta.error ??
     equipe.error ??
+    fecha.error ??
     aprovam.error ??
     conferentes.error ??
     passagem.error ??
@@ -111,7 +113,7 @@ export async function buscarEstado(id: string, eu: string): Promise<EstadoDoLote
   const nomes = new Map(equipe.data!.map((p) => [p.id, p.nome]))
   const nomeDe = (conta: string) => nomes.get(conta) ?? 'Sem nome'
 
-  const quemFecha = passagem.data?.indicado ?? l.aberto_por
+  const quemFecha = fecha.data!
 
   return {
     abriu: l.aberto_por === eu,

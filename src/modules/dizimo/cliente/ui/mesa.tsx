@@ -17,6 +17,7 @@ import {
   type Indicavel,
   type PedidoAprovacao,
   type PedidoIndicacao,
+  type PedidoPassagem,
 } from '../../dominio/conferencia'
 import type { EventoHistorico } from '../../dominio/historico'
 import {
@@ -67,6 +68,7 @@ export interface MesaProps {
     corrigir: (pedido: PedidoCorrecao) => Promise<ResultadoMesa>
     pedirConferencia: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
     indicar: (pedido: PedidoIndicacao) => Promise<ResultadoMesa>
+    passar: (pedido: PedidoPassagem) => Promise<ResultadoMesa>
     aprovar: (pedido: PedidoAprovacao) => Promise<ResultadoMesa>
     fechar: (pedido: PedidoFechamento) => Promise<ResultadoMesa>
     mudarHorario: (lote: string, horario: string) => Promise<ResultadoMesa>
@@ -161,6 +163,9 @@ export function Mesa({
   >(null)
   const { lote, registros, fecha, quemFecha } = estado
   const fase = faseDoFechamento(estado)
+  // Passado o fechamento à única pessoa que registrou, não há mais quem aprove: ela
+  // conta de novo e fecha, como em lote de uma pessoa só.
+  const conferindo = lote.emConferencia && estado.aprovacoes.length > 0
   const aberto = lote.situacao === 'aberto'
   const registra = opera && aberto
 
@@ -192,7 +197,7 @@ export function Mesa({
                   Passar o fechamento
                 </Botao>
               ) : null}
-              {fecha && (fase === 'pedir' || lote.emConferencia) ? (
+              {fecha && (fase === 'pedir' || conferindo) ? (
                 <Botao
                   variante={fase === 'pedir' ? 'secundario' : 'discreto'}
                   onClick={() => setAberta('pedir')}
@@ -226,7 +231,7 @@ export function Mesa({
         </Aviso>
       ) : null}
 
-      {lote.emConferencia ? (
+      {conferindo ? (
         <Conferencia
           estado={estado}
           aoAprovar={acoes.aprovar}
@@ -287,6 +292,7 @@ export function Mesa({
           registros={registros}
           aoCancelar={() => setAberta(null)}
           modo={aberta}
+          conferido={conferindo}
           aoEnviar={aberta === 'pedir' ? acoes.pedirConferencia : acoes.fechar}
           aoConcluir={atualizar}
         />
@@ -298,6 +304,7 @@ export function Mesa({
           indicaveis={indicaveis}
           aoFechar={() => setAberta(null)}
           aoIndicar={acoes.indicar}
+          aoPassar={acoes.passar}
           aoConcluir={atualizar}
         />
       ) : null}

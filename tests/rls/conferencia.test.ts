@@ -473,6 +473,17 @@ describe('DIZ-004-R06: passar o fechamento', () => {
     })
   })
 
+  it('passado à única pessoa que registrou, ela conta de novo e fecha, com a marca', async () => {
+    const lote = await abrir()
+    await registrar(lote, joao)
+    await pedir(lote)
+    await registrar(lote, joao, 10)
+    await passar(lote, joao)
+    expect(await situacao(lote)).toEqual({})
+    expect((await fechar(lote, joao, 110)).data).toBe('fechado')
+    expect((await ler(lote)).sem_conferencia).toBe(true)
+  })
+
   it('quem ia conferir no lugar de outro e recebe o fechamento deixa de conferir', async () => {
     const lote = await abrir()
     await registrar(lote, ana)
