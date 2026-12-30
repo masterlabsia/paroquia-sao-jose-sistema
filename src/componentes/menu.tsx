@@ -124,10 +124,19 @@ function Conteudo({
       </ul>
 
       <div className="border-t border-linha px-3 pt-3 pb-2">
-        <div className="px-3 pb-1">
-          <p className="text-rotulo text-tinta">{nome}</p>
-          <p className="text-micro text-tinta-fraca">{papel}</p>
-        </div>
+        <Link
+          href="/conta"
+          onClick={aoNavegar}
+          aria-current={caminho === '/conta' ? 'page' : undefined}
+          className={cn(
+            'block rounded-campo px-3 py-1 transition-colors hover:bg-realce',
+            caminho === '/conta' && 'bg-realce',
+          )}
+        >
+          <span className="block text-rotulo text-tinta">{nome}</span>
+          <span className="block text-micro text-tinta-fraca">{papel}</span>
+          <span className="block text-micro text-azul underline">Minha conta</span>
+        </Link>
         <div className="flex justify-between">
           <form action={aoAlternarTema}>
             <Botao type="submit" variante="discreto" className="px-3">
