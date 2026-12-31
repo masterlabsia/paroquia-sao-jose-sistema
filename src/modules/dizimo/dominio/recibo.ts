@@ -1,6 +1,6 @@
 import { nomeDaCompetencia } from './competencia'
 import type { DataIso } from './data'
-import { diferencas, FORMAS, ROTULO_FORMA, type Contado, type Forma } from './lote'
+import { diferencas, FORMAS, formaComQuantas, type Contado, type Forma } from './lote'
 import type { OrigemLote, SituacaoLote } from './mesa'
 
 // SDD 001, seção 6. O conteúdo é montado e guardado pelo banco: aqui só se lê.
@@ -21,6 +21,8 @@ export const lerEscolhaRecibo = (valor: unknown): EscolhaRecibo =>
 interface Totais extends Record<Forma, number> {
   total: number
   contribuicoes: number
+  /** Falta nos extratos emitidos antes do 0023. */
+  quantas?: Record<Forma, number>
 }
 
 export type ConteudoRecibo =
@@ -112,13 +114,16 @@ export interface LinhaExtrato {
   diferenca: number | null
 }
 
-export function linhasDoExtrato(totais: Record<Forma, number>, contado: Contado): LinhaExtrato[] {
+export function linhasDoExtrato(
+  totais: Record<Forma, number> & Pick<Totais, 'quantas'>,
+  contado: Contado,
+): LinhaExtrato[] {
   const difere = new Map<Forma, number>(
     diferencas(totais, contado).map((d) => [d.forma, d.diferenca]),
   )
   return FORMAS.map((forma) => ({
     forma,
-    rotulo: ROTULO_FORMA[forma],
+    rotulo: formaComQuantas(forma, totais.quantas?.[forma]),
     valor: totais[forma],
     diferenca: difere.get(forma) ?? null,
   }))

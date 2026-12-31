@@ -4,7 +4,7 @@ import { Aviso } from '@/componentes/aviso'
 import { Cartao } from '@/componentes/cartao'
 import { Valor } from '@/componentes/valor'
 
-import { FORMAS, fraseDeContribuicoes, ROTULO_FORMA } from '../../dominio/lote'
+import { FORMAS, formaComQuantas, fraseDeContribuicoes } from '../../dominio/lote'
 import { fraseDeAbertos, type TotaisDoPeriodo as Totais } from '../../dominio/periodo'
 
 export interface TotaisDoPeriodoProps {
@@ -14,7 +14,7 @@ export interface TotaisDoPeriodoProps {
 }
 
 export function TotaisDoPeriodo({
-  totais: { total, formas, contribuicoes, abertos },
+  totais: { total, formas, quantas, contribuicoes, abertos },
   children,
 }: TotaisDoPeriodoProps) {
   return (
@@ -23,13 +23,13 @@ export function TotaisDoPeriodo({
       <p className="mt-1 text-heroi text-tinta">
         <Valor>{total}</Valor>
       </p>
-      <dl className="mt-4 grid gap-x-8 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="mt-4 grid gap-x-8 sm:grid-cols-2">
         {FORMAS.map((forma) => (
           <div
             key={forma}
             className="flex items-baseline justify-between gap-4 border-t border-linha py-2 text-corpo"
           >
-            <dt className="text-tinta">{ROTULO_FORMA[forma]}</dt>
+            <dt className="text-tinta">{formaComQuantas(forma, quantas[forma])}</dt>
             <dd>
               <Valor>{formas[forma]}</Valor>
             </dd>
