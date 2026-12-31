@@ -587,6 +587,19 @@ describe('recibos', () => {
     expect(linhas.map((l) => l.diferenca)).toEqual([-5, null, null, null])
   })
 
+  it('DIZ-002-R01: a quantidade vem antes da forma, e o extrato antigo fica sem ela', () => {
+    const valores = { dinheiro: 50, debito: 0, credito: 200, pix: 10 }
+    const rotulos = (quantas?: typeof valores) =>
+      linhasDoExtrato({ ...valores, quantas }, {}).map((l) => l.rotulo)
+    expect(rotulos({ dinheiro: 2, debito: 0, credito: 10, pix: 1 })).toEqual([
+      '2x Dinheiro',
+      '0x Cartão de débito',
+      '10x Cartão de crédito',
+      '1x PIX',
+    ])
+    expect(rotulos()).toEqual(['Dinheiro', 'Cartão de débito', 'Cartão de crédito', 'PIX'])
+  })
+
   it('preferência adulterada no cookie volta ao padrão', () => {
     expect(lerPapel('a4')).toBe('a4')
     expect(lerPapel('x')).toBe('bobina')
@@ -692,24 +705,31 @@ describe('DIZ-002-R01 e R03: o total do período', () => {
     contribuicoes: 1,
     total: 0,
     formas: { dinheiro: 0, debito: 0, credito: 0, pix: 0 },
+    quantas: { dinheiro: 0, debito: 0, credito: 0, pix: 0 },
     ...dados,
   })
 
   it('soma os lotes por forma, sem erro de centavo', () => {
     expect(
       somarLotes([
-        lote({ total: 0.1, formas: { dinheiro: 0.1, debito: 0, credito: 0, pix: 0 } }),
+        lote({
+          total: 0.1,
+          formas: { dinheiro: 0.1, debito: 0, credito: 0, pix: 0 },
+          quantas: { dinheiro: 1, debito: 0, credito: 0, pix: 0 },
+        }),
         lote({
           situacao: 'aberto',
           contribuicoes: 3,
           total: 50.2,
           formas: { dinheiro: 0.2, debito: 0, credito: 0, pix: 50 },
+          quantas: { dinheiro: 2, debito: 0, credito: 0, pix: 1 },
         }),
         lote({ situacao: 'divergente', contribuicoes: 0 }),
       ]),
     ).toEqual({
       total: 50.3,
       formas: { dinheiro: 0.3, debito: 0, credito: 0, pix: 50 },
+      quantas: { dinheiro: 3, debito: 0, credito: 0, pix: 1 },
       contribuicoes: 4,
       abertos: 1,
     })
@@ -826,6 +846,7 @@ describe('DIZ-002-R05: o texto para o grupo', () => {
   const totais = {
     total: 300,
     formas: { dinheiro: 200, debito: 0, credito: 0, pix: 100 },
+    quantas: { dinheiro: 2, debito: 0, credito: 0, pix: 1 },
     contribuicoes: 3,
     abertos: 0,
   }
@@ -838,10 +859,10 @@ describe('DIZ-002-R05: o texto para o grupo', () => {
         'Missa de domingo, 9h',
         '03/01/2027',
         '',
-        'Dinheiro: R$ 200,00',
-        'Cartão de débito: R$ 0,00',
-        'Cartão de crédito: R$ 0,00',
-        'PIX: R$ 100,00',
+        '2x Dinheiro: R$ 200,00',
+        '0x Cartão de débito: R$ 0,00',
+        '0x Cartão de crédito: R$ 0,00',
+        '1x PIX: R$ 100,00',
         '',
         '3 contribuições',
         'Total: R$ 300,00',
@@ -889,10 +910,10 @@ describe('DIZ-002-R05: o texto para o grupo', () => {
         'Recebido na Secretaria',
         '05/01/2027',
         '',
-        'Dinheiro: R$ 50,00',
-        'Cartão de débito: R$ 0,00',
-        'Cartão de crédito: R$ 0,00',
-        'PIX: R$ 0,00',
+        '1x Dinheiro: R$ 50,00',
+        '0x Cartão de débito: R$ 0,00',
+        '0x Cartão de crédito: R$ 0,00',
+        '0x PIX: R$ 0,00',
         '',
         '1 contribuição',
         'Total: R$ 50,00',

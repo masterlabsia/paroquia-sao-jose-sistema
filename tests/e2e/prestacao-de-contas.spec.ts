@@ -74,9 +74,9 @@ test('DIZ-002-R01 e R03: o mês soma os lotes e avisa o que pode mudar', async (
   await paroco.goto(`${ROTA}?mes=2004-01`)
   await expect(paroco.getByRole('heading', { name: 'janeiro de 2004' })).toBeVisible()
   await expect(totais(paroco)).toContainText(/3 contribuições.*R\$\s500,00/)
-  await expect(totais(paroco)).toContainText(/Dinheiro\s*R\$\s200,00/)
-  await expect(totais(paroco)).toContainText(/Cartão de débito\s*R\$\s200,00/)
-  await expect(totais(paroco)).toContainText(/PIX\s*R\$\s100,00/)
+  await expect(totais(paroco)).toContainText(/1x Dinheiro\s*R\$\s200,00/)
+  await expect(totais(paroco)).toContainText(/1x Cartão de débito\s*R\$\s200,00/)
+  await expect(totais(paroco)).toContainText(/1x PIX\s*R\$\s100,00/)
   const aviso = paroco.getByText(/ainda aberto/)
   await expect(aviso).toHaveText('1 lote ainda aberto: os valores podem mudar.')
   await expect(paroco.getByRole('row', { name: /04\/01\/2004/ })).toContainText('Divergente')
@@ -237,7 +237,7 @@ test('DIZ-002-R05: copiar o extrato, do lote e do período', async ({ browser })
   await copiar.click()
   await expect(page.getByText('Extrato copiado', { exact: true })).toBeVisible()
   const formas =
-    'Dinheiro: R$ 200,00\nCartão de débito: R$ 0,00\nCartão de crédito: R$ 0,00\nPIX: R$ 100,00'
+    '1x Dinheiro: R$ 200,00\n0x Cartão de débito: R$ 0,00\n0x Cartão de crédito: R$ 0,00\n1x PIX: R$ 100,00'
   const fim = `${formas}\n\n2 contribuições\nTotal: R$ 300,00\n\n${aberto}`
   // O texto inteiro: não sobra lugar para nome, código, telefone nem equipe.
   expect(await colado()).toBe(`Dízimo\nMissa de domingo, 9h\n01/05/2005\n\n${fim}`)
@@ -294,8 +294,8 @@ test('DIZ-002-R04: imprimir o extrato do período', async ({ browser }) => {
   const folha = page.locator('[data-recibo]')
   await expect(folha).toContainText('27/06/2005 a 03/07/2005')
   await expect(folha).toContainText('1 lote')
-  await expect(folha).toContainText(/Dinheiro\s*R\$\s200,00/)
-  await expect(folha).toContainText(/PIX\s*R\$\s150,00/)
+  await expect(folha).toContainText(/1x Dinheiro\s*R\$\s200,00/)
+  await expect(folha).toContainText(/2x PIX\s*R\$\s150,00/)
   await expect(folha).toContainText('1 lote ainda aberto: os valores podem mudar.')
   await expect(folha).not.toContainText(PREFIXO)
   await page.getByRole('link', { name: 'Voltar para a prestação de contas' }).click()

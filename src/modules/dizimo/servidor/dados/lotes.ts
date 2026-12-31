@@ -30,6 +30,12 @@ export async function buscarResumos(periodo?: {
     contribuicoes: l.contribuicoes,
     total: l.total,
     formas: { dinheiro: l.dinheiro, debito: l.debito, credito: l.credito, pix: l.pix },
+    quantas: {
+      dinheiro: l.quantas_dinheiro,
+      debito: l.quantas_debito,
+      credito: l.quantas_credito,
+      pix: l.quantas_pix,
+    },
     semConferencia: l.sem_conferencia,
     emConferencia: l.em_conferencia,
     horario: hora(l.horario),

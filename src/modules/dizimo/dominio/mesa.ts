@@ -43,6 +43,8 @@ export interface ResumoLote extends Identidade {
   contribuicoes: number
   total: number
   formas: Record<Forma, number>
+  /** Quantas contribuições em cada forma. */
+  quantas: Record<Forma, number>
   emConferencia: boolean
   semConferencia: boolean
 }

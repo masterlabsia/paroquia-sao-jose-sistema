@@ -549,7 +549,10 @@ describe('0009: resumo dos lotes', () => {
       return (data as { id: string }[]).filter((l) => l.id === lote.id)
     }
     expect(await pedir('2001-01-01', '2001-12-31')).toMatchObject([
-      { contribuicoes: 4, total: 80.3, dinheiro: 0.3, debito: 30, credito: 0, pix: 50 },
+      {
+        ...{ contribuicoes: 4, total: 80.3, dinheiro: 0.3, debito: 30, credito: 0, pix: 50 },
+        ...{ quantas_dinheiro: 2, quantas_debito: 1, quantas_credito: 0, quantas_pix: 1 },
+      },
     ])
     expect(await pedir('2000-12-01', '2000-12-31')).toEqual([])
   })
@@ -676,7 +679,9 @@ describe('recibos', () => {
     const antes = await ler(primeiro, c.tesouraria)
     const depois = await ler(segundo, c.tesouraria)
     expect(antes.conteudo).toMatchObject({ total: 50, pix: 20, lotes: 1, lotes_abertos: 1 })
+    expect(antes.conteudo.quantas).toEqual({ dinheiro: 1, debito: 0, credito: 0, pix: 1 })
     expect(depois.conteudo).toMatchObject({ total: 30, pix: 0, contribuicoes: 1 })
+    expect(depois.conteudo.quantas).toEqual({ dinheiro: 1, debito: 0, credito: 0, pix: 0 })
     expect(depois.numero).toBeGreaterThan(antes.numero)
 
     const emitem = ['pastoral_dizimo', 'tesouraria', 'paroco', 'admin']

@@ -1,5 +1,11 @@
 import { formatarData } from './data'
-import { FORMAS, fraseDeContribuicoes, ROTULO_FORMA, totaisPorForma } from './lote'
+import {
+  FORMAS,
+  formaComQuantas,
+  fraseDeContribuicoes,
+  quantasPorForma,
+  totaisPorForma,
+} from './lote'
 import { nomeDoLote, quantasValem, type LoteComRegistros } from './mesa'
 import { fraseDeAbertos, nomeDoPeriodo, type Periodo, type TotaisDoPeriodo } from './periodo'
 
@@ -11,13 +17,13 @@ type EmReais = (valor: number) => string
  */
 export function textoDoExtrato(
   oQue: readonly string[],
-  { total, formas, contribuicoes, abertos }: TotaisDoPeriodo,
+  { total, formas, quantas, contribuicoes, abertos }: TotaisDoPeriodo,
   emReais: EmReais,
 ): string {
   return (
     [
       ['Dízimo', ...oQue],
-      FORMAS.map((forma) => `${ROTULO_FORMA[forma]}: ${emReais(formas[forma])}`),
+      FORMAS.map((forma) => `${formaComQuantas(forma, quantas[forma])}: ${emReais(formas[forma])}`),
       [fraseDeContribuicoes(contribuicoes), `Total: ${emReais(total)}`],
       ...(abertos > 0 ? [[`${fraseDeAbertos(abertos)}.`]] : []),
     ]
@@ -33,6 +39,7 @@ export function extratoDoLote({ lote, registros }: LoteComRegistros, emReais: Em
   const totais = {
     total,
     formas,
+    quantas: quantasPorForma(registros),
     contribuicoes: quantasValem(registros),
     abertos: lote.situacao === 'aberto' ? 1 : 0,
   }
