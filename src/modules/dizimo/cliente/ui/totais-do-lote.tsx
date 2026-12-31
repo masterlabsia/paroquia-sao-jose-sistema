@@ -5,8 +5,9 @@ import { dataHora } from '@/lib/hoje'
 import {
   diferencas,
   FORMAS,
+  formaComQuantas,
   fraseDeContribuicoes,
-  ROTULO_FORMA,
+  quantasPorForma,
   totaisPorForma,
 } from '../../dominio/lote'
 import { quantasValem, quemRegistrou, type LoteComRegistros } from '../../dominio/mesa'
@@ -20,6 +21,7 @@ export function TotaisDoLote({
   indicadoPor,
 }: LoteComRegistros & { indicadoPor: string | null }) {
   const totais = totaisPorForma(registros)
+  const quantas = quantasPorForma(registros)
   const contou = lote.emConferencia || lote.situacao !== 'aberto'
   const difere = new Map(
     contou ? diferencas(totais, lote.contado).map((d) => [d.forma, d.diferenca]) : [],
@@ -40,7 +42,7 @@ export function TotaisDoLote({
           return (
             <div key={forma} className={linha}>
               <dt className="text-tinta">
-                {ROTULO_FORMA[forma]}
+                {formaComQuantas(forma, quantas[forma])}
                 {contou && contado !== null && contado !== undefined ? (
                   <span className="block text-micro text-tinta-fraca">
                     Contado: <Valor>{contado}</Valor>

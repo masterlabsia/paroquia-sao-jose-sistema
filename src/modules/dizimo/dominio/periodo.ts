@@ -66,21 +66,23 @@ export const enderecoDoPeriodo = ({ tipo, inicio, fim }: Periodo) =>
 export interface TotaisDoPeriodo {
   total: number
   formas: Record<Forma, number>
+  quantas: Record<Forma, number>
   contribuicoes: number
   abertos: number
 }
 
 /** Cada lote já vem somado do banco, sem as estornadas (DIZ-002-R01). */
 export function somarLotes(
-  lotes: readonly Pick<ResumoLote, 'situacao' | 'contribuicoes' | 'total' | 'formas'>[],
+  lotes: readonly Pick<ResumoLote, 'situacao' | 'contribuicoes' | 'total' | 'formas' | 'quantas'>[],
 ): TotaisDoPeriodo {
   const somar = (valorDe: (lote: (typeof lotes)[number]) => number) =>
     lotes.reduce((soma, lote) => soma + emCentavos(valorDe(lote)), 0) / 100
+  const porForma = (calcular: (forma: Forma) => number) =>
+    Object.fromEntries(FORMAS.map((forma) => [forma, calcular(forma)])) as Record<Forma, number>
   return {
     total: somar((l) => l.total),
-    formas: Object.fromEntries(
-      FORMAS.map((forma) => [forma, somar((l) => l.formas[forma])]),
-    ) as Record<Forma, number>,
+    formas: porForma((forma) => somar((l) => l.formas[forma])),
+    quantas: porForma((forma) => lotes.reduce((soma, l) => soma + l.quantas[forma], 0)),
     contribuicoes: lotes.reduce((soma, l) => soma + l.contribuicoes, 0),
     abertos: lotes.filter((l) => l.situacao === 'aberto').length,
   }

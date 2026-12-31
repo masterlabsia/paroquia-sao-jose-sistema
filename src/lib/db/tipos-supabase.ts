@@ -974,6 +974,10 @@ export type Database = {
           id: string
           origem: Database['public']['Enums']['origem_lote']
           pix: number
+          quantas_credito: number
+          quantas_debito: number
+          quantas_dinheiro: number
+          quantas_pix: number
           sem_conferencia: boolean
           status: Database['public']['Enums']['status_lote']
           total: number

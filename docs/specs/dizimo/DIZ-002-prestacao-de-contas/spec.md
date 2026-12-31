@@ -32,6 +32,8 @@ A soma é sempre a dos **lotes com data no período**, sem as contribuições es
 
 Em `/dizimo/prestacao-de-contas` a pessoa escolhe **fim de semana** ou **mês** e anda para o anterior e o seguinte. A tela mostra o total, o total por forma, a quantidade de contribuições e a lista de lotes do período, cada um com total, situação e link.
 
+Antes de cada forma vem quantas contribuições entraram por ela, como em "10x PIX", inclusive "0x". As quatro somam a quantidade total, sem as estornadas. Quem paga três meses de uma vez conta três. Vale também para os totais do lote, o texto copiado (R05) e os extratos impressos do lote e do período (R04). Extrato emitido antes desta mudança fica sem a quantidade.
+
 Quem faz: Pastoral do Dízimo, Pároco, Tesouraria e Administração.
 Quem não pode: Secretaria, com ou sem a chave, porque não vê os lotes dos outros. Conselho Econômico, que tem o R06. Os demais papéis não entram no módulo.
 Sucesso: dado janeiro com um lote de R$ 300,00 e outro de R$ 200,00, quando o Pároco abre o mês, então vê R$ 500,00 e os dois lotes.
@@ -164,3 +166,4 @@ Nenhuma bloqueia a construção.
 | 30/12/2026 | Vini Peixoto, PO         | "Divergente" é a situação do lote quando fechou. Correção aprovada depois não a muda (R03)                                                               |
 | 30/12/2026 | Vini Peixoto, PO         | O aviso de lote no mesmo dia (R08) vale para os lotes que a pessoa enxerga. A Secretaria, com a chave ligada, não é avisada do lote que a Pastoral abriu |
 | 30/12/2026 | Vini Peixoto, PO         | Entrada do Dízimo redesenhada no Claude Design: o total ganha bloco próprio, com link "Ver prestação de contas" (R07)                                    |
+| 31/12/2026 | Vini Peixoto, PO         | Quantidade de contribuições antes de cada forma de pagamento, na tela e nos extratos (R01, R04 e R05)                                                    |
