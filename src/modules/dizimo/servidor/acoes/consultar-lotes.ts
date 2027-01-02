@@ -30,6 +30,7 @@ import { buscarDadosPix, buscarEstado, buscarIndicaveis, buscarResumos } from '.
 import { buscarExtratosEmitidos, buscarOriginal } from '../dados/recibos'
 import {
   DECIDEM_CORRECAO,
+  escreveCadastro,
   LEEM_CADASTRO,
   LEEM_LOTES,
   LEEM_TODOS_OS_LOTES,
@@ -54,6 +55,7 @@ export async function consultarInicio() {
   ])
   return {
     cadastro: LEEM_CADASTRO.some((papel) => papeis.includes(papel)),
+    completa: escreveCadastro(papeis),
     opera,
     // Quem lê todos os lotes tem a prestação de contas (DIZ-002-R06).
     conselho: papeis.includes('conselho_economico') && !acesso.leTodos,
