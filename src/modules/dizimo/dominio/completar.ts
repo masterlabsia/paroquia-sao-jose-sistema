@@ -1,5 +1,6 @@
 import type { Dizimista, ResultadoCadastro } from './cadastro'
 import type { CartaoAEntregar } from './cartao'
+import { paginar } from './paginacao'
 
 /** Na ordem em que se pergunta (DIZ-003-R04 e R06). */
 export const FALTAS = ['aniversario', 'telefone', 'responsavel', 'repetido'] as const
@@ -84,8 +85,6 @@ export interface ResultadoSugestao extends ResultadoCadastro {
   feito?: string
 }
 
-const POR_PAGINA = 50
-
 /** A contagem de cada falta é a da lista inteira, e não a do filtro. */
 export function listarACompletar<P extends DadosQueFaltam>(
   pessoas: readonly P[],
@@ -96,17 +95,13 @@ export function listarACompletar<P extends DadosQueFaltam>(
     FALTAS.map((qual) => [qual, comFalta.filter((p) => oQueFalta(p).includes(qual)).length]),
   ) as Record<Falta, number>
   const filtradas = falta ? comFalta.filter((p) => oQueFalta(p).includes(falta)) : comFalta
-  const paginas = Math.max(1, Math.ceil(filtradas.length / POR_PAGINA))
-  const pedida = Number(pagina)
-  // A lista encolhe enquanto a equipe trabalha: além do fim, vale a última página.
-  const atual = Number.isInteger(pedida) ? Math.min(Math.max(pedida, 1), paginas) : 1
+  const { itens, ...onde } = paginar(filtradas, pagina)
   return {
-    pessoas: filtradas.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA),
+    pessoas: itens,
     total: comFalta.length,
     achadas: filtradas.length,
     contagem,
-    pagina: atual,
-    paginas,
+    ...onde,
   }
 }
 

@@ -1104,3 +1104,60 @@ describe('DIZ-001-R04 e R05: aniversariantes do mês', () => {
     }
   })
 })
+
+describe('DIZ-003-R02: a última contribuição de cada um', () => {
+  const pedir = async (papel: PapelSistema, ids: string[]) => {
+    const { data, error } = await c[papel]
+      .rpc('ultima_contribuicao_dos_ativos')
+      .in('id', ids)
+      .order('codigo')
+    expect(error, papel).toBeNull()
+    return data as Record<string, unknown>[]
+  }
+
+  it('sem estornada nem inativo, e só para quem acompanha, com a chave nos dois estados', async () => {
+    const jose = await inscrever()
+    const nunca = await inscrever({ nome: nome('Nunca'), preferencia_contato: 'nenhum' })
+    const filho = await inscrever({ mirim: true, responsavel_dizimista_id: jose.id })
+    const inativo = await inscrever({ nome: nome('Inativo') })
+    await c.pastoral_dizimo.rpc('mudar_situacao_dizimista', {
+      p_id: inativo.id,
+      p_ativo: false,
+      p_motivo: 'Teste',
+    })
+    const ids = [jose.id, nunca.id, filho.id, inativo.id]
+    const acompanham = ['pastoral_dizimo', 'paroco', 'admin']
+    await chave(c.paroco, true)
+    try {
+      // No lote da própria Secretaria: nem o que ela registrou vira indicador.
+      const lote = await abrirLote('secretaria', c.secretaria)
+      const contribuir = async (competencia: string) => {
+        const { data, error } = await registrar(lote.id, jose.id, { competencia }, c.secretaria)
+        expect(error).toBeNull()
+        return data.id as string
+      }
+      await contribuir('2001-01-01')
+      await contribuir('2001-02-01')
+      const { error } = await c.pastoral_dizimo
+        .from('contribuicao')
+        .update({ motivo_estorno: 'valor digitado errado' })
+        .eq('id', await contribuir('2001-03-01'))
+      expect(error).toBeNull()
+
+      const linhas = await pedir('pastoral_dizimo', ids)
+      expect(linhas).toMatchObject([
+        { id: jose.id, ultima_competencia: '2001-02-01', inscrito_em: hojeNaParoquia() },
+        { id: nunca.id, ultima_competencia: null, preferencia_contato: 'nenhum' },
+        { id: filho.id, mirim: true, responsavel_nome: nome('José') },
+      ])
+      // R03: nada de valor, quantidade ou total de meses, nem na API.
+      expect(Object.keys(linhas[0]!).join()).not.toMatch(/valor|quant|total|meses/)
+      for (const papel of TODOS_OS_PAPEIS) {
+        expect(await pedir(papel, ids), papel).toHaveLength(acompanham.includes(papel) ? 3 : 0)
+      }
+    } finally {
+      await chave(c.paroco, false)
+    }
+    expect(await pedir('secretaria', ids)).toEqual([])
+  })
+})

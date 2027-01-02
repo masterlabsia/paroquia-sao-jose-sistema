@@ -37,6 +37,7 @@ import {
   LEEM_TODOS_OS_LOTES,
   OPERAM_LOTES,
   PASSAM_FECHAMENTO,
+  veContribuicao,
 } from '../papeis'
 
 // Leitura para RSC e rota, sem 'use server': com a diretiva viraria endpoint público.
@@ -57,6 +58,7 @@ export async function consultarInicio() {
   return {
     cadastro: LEEM_CADASTRO.some((papel) => papeis.includes(papel)),
     completa: escreveCadastro(papeis),
+    acompanha: veContribuicao(papeis),
     opera,
     // Quem lê todos os lotes tem a prestação de contas (DIZ-002-R06).
     conselho: papeis.includes('conselho_economico') && !acesso.leTodos,

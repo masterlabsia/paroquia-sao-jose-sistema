@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { precisaDeAcompanhamento } from './acompanhamento'
+import {
+  precisaDeAcompanhamento,
+  primeiraLista,
+  quemAcompanhar,
+  type PessoaAtiva,
+} from './acompanhamento'
 import {
   agruparAniversarios,
   anoDoCartao,
@@ -413,6 +418,45 @@ describe('acompanhamento pastoral', () => {
     expect(precisaDeAcompanhamento({ ...base, inscritoEm: '2027-02-10', competencias: [] })).toBe(
       false,
     )
+  })
+})
+
+describe('DIZ-003-R02 e R03: quem acompanhar', () => {
+  const pessoa = (nome: string, dados: Partial<PessoaAtiva> = {}): PessoaAtiva => ({
+    id: nome,
+    codigo: 1,
+    nome,
+    contato: { telefone: null, aviso: 'Sem telefone' },
+    observacaoContato: null,
+    inscritoEm: '2026-12-10',
+    ultima: null,
+    ...dados,
+  })
+  const nomes = (pessoas: PessoaAtiva[], hoje: string, inicio = '2027-01-01') =>
+    quemAcompanhar(pessoas, inicio, hoje).map((p) => p.nome)
+
+  it('José contribuiu só em janeiro: aparece em 1º de maio, e sai ao contribuir', () => {
+    const jose = pessoa('José', { ultima: '2027-01-01' })
+    expect(nomes([jose], '2027-04-30')).toEqual([])
+    expect(nomes([jose], '2027-05-01')).toEqual(['José'])
+    expect(nomes([{ ...jose, ultima: '2027-05-01' }], '2027-05-20')).toEqual([])
+  })
+
+  it('Lia, inscrita no meio de março, só conta a partir de abril', () => {
+    const lia = pessoa('Lia', { inscritoEm: '2027-03-10' })
+    expect(nomes([lia], '2027-06-01')).toEqual([])
+    expect(nomes([lia], '2027-07-01')).toEqual(['Lia'])
+  })
+
+  it('em ordem de nome, com acento no lugar, e não de quem está há mais tempo', () => {
+    const lista = [pessoa('Zélia'), pessoa('Álvaro', { ultima: '2027-01-01' }), pessoa('Bento')]
+    expect(nomes(lista, '2027-05-01')).toEqual(['Álvaro', 'Bento', 'Zélia'])
+  })
+
+  it('ninguém aparece antes de três meses completos do início', () => {
+    expect(primeiraLista('2027-01-01')).toBe('2027-04-01')
+    expect(nomes([pessoa('Ana')], '2027-03-31')).toEqual([])
+    expect(nomes([pessoa('Ana')], '2027-04-01')).toEqual(['Ana'])
   })
 })
 
