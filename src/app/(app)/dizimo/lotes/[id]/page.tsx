@@ -4,6 +4,7 @@ import { buscarDizimistas } from '@/modules/dizimo/servidor/acoes/buscar-dizimis
 import { consultarMesa } from '@/modules/dizimo/servidor/acoes/consultar-lotes'
 import { entregarCartao } from '@/modules/dizimo/servidor/acoes/entregar-cartao'
 import { emitirRecibo } from '@/modules/dizimo/servidor/acoes/emitir-recibo'
+import { completarNaMesa } from '@/modules/dizimo/servidor/acoes/gravar-dizimista'
 import {
   aprovarLote,
   corrigirContribuicao,
@@ -48,6 +49,7 @@ export default async function Pagina({ params, searchParams }: PageProps<'/dizim
           verHistorico: verHistoricoDoLote,
           emitirRecibo,
           entregarCartao,
+          completar: completarNaMesa,
         }}
       />
     </div>
