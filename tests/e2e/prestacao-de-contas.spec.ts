@@ -323,7 +323,8 @@ test('DIZ-002-R06: o Conselho vê o ano, mês a mês, sem lote nem nome', async 
   // Abrir a tela fica na auditoria, em nome de quem abriu.
   const conselho = await clienteDoPapel('conselho_economico')
   const { data: conta } = await conselho.auth.getUser()
-  const { data: registro } = await conselho
+  const auditoria = await clienteDoPapel('paroco')
+  const { data: registro } = await auditoria
     .from('audit_log')
     .select('ator_id, payload_diff')
     .eq('ator_origem', 'app:resumo-dizimo')

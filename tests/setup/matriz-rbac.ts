@@ -87,8 +87,8 @@ export const MODULOS_POR_PAPEL: Record<string, readonly PapelSistema[]> = {
  * `negativo.test.ts` — oito papéis, mais sem-papel, mais anônimo.
  */
 export const LEITURA_POR_TABELA: Record<string, readonly PapelSistema[]> = {
-  // PRD §6: Audit log é L para Pároco e Admin, "L total" para Conselho
-  // Econômico, X para todos os outros.
+  // Pároco e Admin leem tudo. O Conselho, só a lista aberta: o resto vem sem valor,
+  // por `auditoria_do_conselho()` (ADR 009). X para todos os outros.
   audit_log: ['paroco', 'conselho_economico', 'admin'],
   // Configuração institucional, sem dado pessoal: a casca precisa de nome e
   // logo em toda tela, para todo usuário autenticado.

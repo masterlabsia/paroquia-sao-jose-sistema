@@ -232,21 +232,74 @@ describe('quem vê o quê, com dado na tabela', () => {
     }
   })
 
-  it('o Conselho lê a auditoria sem identificar o fiel', async () => {
-    const { data } = await c.conselho_economico
-      .from('audit_log')
-      .select()
-      .in('entidade', ['pessoa', 'dizimista', 'contribuicao'])
-      .order('id', { ascending: false })
-      .limit(200)
-    expect(data!.length).toBeGreaterThan(0)
-    const texto = JSON.stringify(data)
-    expect(texto).not.toContain(PREFIXO_TESTE)
-    expect(texto).not.toContain('21988880000')
-    expect(texto.toLowerCase()).not.toContain('automatizado')
-    for (const linha of data!.filter((l) => l.entidade === 'dizimista')) {
-      expect(linha.payload_diff ?? {}).not.toHaveProperty('codigo')
+  describe('#51: a auditoria do Conselho', () => {
+    type Linha = { id: number; entidade: string; entidade_id: string; acao: string } & {
+      ator_id: string
+      campos: string[]
+      payload_diff: Record<string, unknown> | null
     }
+    const FECHADAS = [
+      ...['pessoa', 'dizimista', 'contribuicao', 'lote_lancamento', 'recibo', 'correcao_pedida'],
+      ...['lote_aprovacao', 'lote_indicacao', 'cartao_aniversario'],
+    ]
+    const ultimas = async (quem = c.conselho_economico, dados = {}) => {
+      const { data, error } = await quem.rpc('auditoria_do_conselho', { p_limite: 1000, ...dados })
+      expect(error).toBeNull()
+      return data as Linha[]
+    }
+
+    it('direto na tabela, nada do Dízimo, nem o antigo; o resto continua', async () => {
+      const ler = (quem: SupabaseClient, entidades: string[]) =>
+        quem.from('audit_log').select('id').in('entidade', entidades).limit(1)
+      expect((await ler(c.conselho_economico, FECHADAS)).data).toEqual([])
+      expect((await ler(c.conselho_economico, ['usuario_papel'])).data).toHaveLength(1)
+      expect((await ler(c.paroco, FECHADAS)).data).toHaveLength(1)
+      expect((await ler(c.admin, FECHADAS)).data).toHaveLength(1)
+    })
+
+    it('pela função: ação, autor e campos, sem valor nenhum', async () => {
+      const { data: feita } = await registrar(lote, dizimista, { valor: 73.19 })
+      await c.pastoral_dizimo
+        .from('contribuicao')
+        .update({ motivo_estorno: 'valor digitado errado' })
+        .eq('id', feita.id)
+      const linhas = await ultimas()
+      const dela = linhas.filter((l) => l.entidade_id === feita.id)
+      expect(dela.map((l) => [l.acao, l.ator_id])).toEqual([
+        ['update', feita.lancado_por],
+        ['insert', feita.lancado_por],
+      ])
+      expect(dela[0]!.campos).toContain('estornado_em')
+      expect(dela[1]!.campos).toContain('valor')
+
+      const fechadas = linhas.filter((l) => FECHADAS.includes(l.entidade))
+      expect(fechadas.length).toBeGreaterThan(0)
+      for (const linha of fechadas) expect(linha.payload_diff).toBeNull()
+      expect(JSON.stringify(dela)).not.toContain('73.19')
+      expect(JSON.stringify(dela)).not.toContain(lote)
+      expect(JSON.stringify(dela)).not.toContain(dizimista)
+
+      // O registro continua inteiro para quem apura.
+      const { data: doParoco } = await c.paroco
+        .from('audit_log')
+        .select('payload_diff')
+        .eq('entidade_id', feita.id)
+        .eq('acao', 'insert')
+        .single()
+      expect(doParoco!.payload_diff).toMatchObject({
+        valor: { depois: 73.19 },
+        lote_id: { depois: lote },
+      })
+    })
+
+    it('anda por página, e só o Conselho usa', async () => {
+      const [primeira, segunda] = await ultimas(c.conselho_economico, { p_limite: 2 })
+      const depois = await ultimas(c.conselho_economico, { p_antes: primeira!.id, p_limite: 1 })
+      expect(depois[0]!.id).toBe(segunda!.id)
+      for (const papel of TODOS_OS_PAPEIS.filter((p) => p !== 'conselho_economico')) {
+        expect(await ultimas(c[papel], { p_limite: 1 }), papel).toEqual([])
+      }
+    })
   })
 
   it('DIZ-002-R06: o Conselho soma pela data do lote, como o Pároco', async () => {
@@ -304,7 +357,7 @@ describe('quem vê o quê, com dado na tabela', () => {
     })
     expect(doParoco.map((l: { total: number }) => l.total)).toEqual([60.5])
 
-    const { data: registro } = await c.conselho_economico
+    const { data: registro } = await c.paroco
       .from('audit_log')
       .select('ator_id, acao, payload_diff')
       .eq('ator_origem', 'app:resumo-dizimo')
