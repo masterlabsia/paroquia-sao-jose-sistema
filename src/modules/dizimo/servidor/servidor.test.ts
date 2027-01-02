@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { lerBase, prepararImportacao } from './importacao'
-import { lerCadastro } from './leitura-cadastro'
+import { lerCadastro, lerCompletar } from './leitura-cadastro'
 
 const HOJE = '2027-01-03'
 
@@ -68,6 +68,75 @@ describe('M15: leitura do formulário', () => {
   it('M16: o aviso só é enviado quando marcado', () => {
     expect(dados({})).not.toHaveProperty('aviso_versao')
     expect(dados({ aviso: 'on' }).aviso_versao).toBe('1')
+  })
+})
+
+describe('DIZ-003-R05: completar só o que falta', () => {
+  type Pessoa = Parameters<typeof lerCompletar>[1]
+  const completar = (campos: Record<string, string>, pessoa: Partial<Pessoa> = {}) => {
+    const formulario = new FormData()
+    for (const [c, v] of Object.entries(campos)) formulario.set(c, v)
+    return lerCompletar(
+      formulario,
+      {
+        aniversario: null,
+        telefone: null,
+        mirim: false,
+        temResponsavel: false,
+        pendencias: [],
+        ...pessoa,
+      },
+      HOJE,
+    )
+  }
+  const errosDe = (...args: Parameters<typeof completar>) => {
+    const lido = completar(...args)
+    return 'erros' in lido ? Object.keys(lido.erros) : []
+  }
+  const doze = { nascimento_dia: '12', nascimento_mes: '1' }
+
+  it('grava só o que foi preenchido, e recusa data impossível', () => {
+    expect(completar({ ...doze, telefone: '' })).toEqual({
+      dados: { nascimento_dia: 12, nascimento_mes: 1 },
+      codigoResponsavel: null,
+      mantidos: [],
+    })
+    expect(errosDe({ nascimento_dia: '31', nascimento_mes: '2' })).toEqual(['nascimento_dia'])
+    expect(errosDe({ nascimento_dia: '12' })).toEqual(['nascimento_mes'])
+    expect(errosDe({ telefone: '123' })).toEqual(['telefone'])
+    expect(completar({})).toMatchObject({ dados: {}, mantidos: [] })
+  })
+
+  it('o que outra pessoa completou antes fica, e a tela sabe', () => {
+    const lido = completar(
+      { ...doze, telefone: '21 90000-0001' },
+      { aniversario: { dia: 3, mes: 5 } },
+    )
+    expect(lido).toMatchObject({ dados: { telefone: '21900000001' }, mantidos: ['aniversario'] })
+    expect(lido).not.toHaveProperty('dados.nascimento_dia')
+  })
+
+  it('telefone a conferir: marcar ou repetir o número confirma; outro número troca', () => {
+    const importado = { telefone: '21900000000', pendencias: ['ddd_presumido'] }
+    const confirma = { dados: { pendencias_resolvidas: expect.arrayContaining(['ddd_presumido']) } }
+    expect(completar({ telefone_certo: 'on' }, importado)).toMatchObject(confirma)
+    expect(completar({ telefone: '90000-0000' }, importado)).toMatchObject(confirma)
+    expect(completar({ telefone_certo: 'on', telefone: '11 90000-0000' }, importado)).toMatchObject(
+      { dados: { telefone: '11900000000' } },
+    )
+    expect(errosDe({ telefone_certo: 'on' })).toEqual(['telefone'])
+  })
+
+  it('responsável só para mirim, e o repetido só com a marca', () => {
+    expect(completar({ responsavel_nome: 'Ana' })).toMatchObject({ dados: {} })
+    expect(completar({ responsavel_codigo: '7' }, { mirim: true })).toMatchObject({
+      dados: {},
+      codigoResponsavel: 7,
+    })
+    expect(errosDe({ responsavel_codigo: 'x' }, { mirim: true })).toEqual(['responsavel_codigo'])
+    expect(completar({ nao_repetido: 'on' }, { pendencias: ['possivel_repetido'] })).toMatchObject({
+      dados: { pendencias_resolvidas: ['possivel_repetido'] },
+    })
   })
 })
 
