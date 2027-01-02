@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache'
 
 import { exigirPapel } from '@/lib/auth/guards'
+import { hojeNaParoquia } from '@/lib/hoje'
 import { criarClienteServidor } from '@/lib/supabase/server'
+import { mesesAoRedor } from '@/modules/dizimo/dominio/competencia'
 
 import {
   LIMITE_CABECALHO,
@@ -86,6 +88,28 @@ export async function mudarChaveDaSecretaria(ligada: boolean): Promise<Resultado
     .select('id')
   if (error || data.length === 0) {
     console.error('mudar-chave-secretaria:', error?.code)
+    return FALHOU
+  }
+  revalidatePath('/', 'layout')
+  return {}
+}
+
+/** DIZ-003-R01. Muda a conta de quem aparece no acompanhamento. */
+export async function salvarInicioDoUso(mes: string): Promise<ResultadoParoquia> {
+  await exigirPapel('paroco', 'admin')
+  const paroquia = await buscarParoquia()
+  if (!paroquia) return FALHOU
+  if (!mesesAoRedor(hojeNaParoquia(), paroquia.inicioDoUso).includes(mes)) {
+    return { erro: 'Escolha o mês.' }
+  }
+  const supabase = await criarClienteServidor()
+  const { data, error } = await supabase
+    .from('paroquia')
+    .update({ dizimo_inicio_do_uso: mes })
+    .eq('id', paroquia.id)
+    .select('id')
+  if (error || data.length === 0) {
+    console.error('salvar-inicio-do-uso:', error?.code)
     return FALHOU
   }
   revalidatePath('/', 'layout')

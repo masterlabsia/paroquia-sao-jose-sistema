@@ -7,7 +7,9 @@ export async function buscarParoquia() {
   const supabase = await criarClienteServidor()
   const { data, error } = await supabase
     .from('paroquia')
-    .select('id, contato, secretaria_registra_dizimo, recibo_cabecalho, recibo_mensagem')
+    .select(
+      'id, contato, secretaria_registra_dizimo, recibo_cabecalho, recibo_mensagem, dizimo_inicio_do_uso',
+    )
     .limit(1)
     .maybeSingle()
   if (error) throw new Error(`Não foi possível carregar a paróquia: ${error.message}`)
@@ -18,5 +20,6 @@ export async function buscarParoquia() {
     secretariaRegistra: data.secretaria_registra_dizimo,
     reciboCabecalho: data.recibo_cabecalho ?? '',
     reciboMensagem: data.recibo_mensagem ?? '',
+    inicioDoUso: data.dizimo_inicio_do_uso,
   }
 }

@@ -482,6 +482,7 @@ export type Database = {
           cnpj: string | null
           contato: Json | null
           diocese: string | null
+          dizimo_inicio_do_uso: string | null
           endereco: Json | null
           id: string
           logo_url: string | null
@@ -494,6 +495,7 @@ export type Database = {
           cnpj?: string | null
           contato?: Json | null
           diocese?: string | null
+          dizimo_inicio_do_uso?: string | null
           endereco?: Json | null
           id?: string
           logo_url?: string | null
@@ -506,6 +508,7 @@ export type Database = {
           cnpj?: string | null
           contato?: Json | null
           diocese?: string | null
+          dizimo_inicio_do_uso?: string | null
           endereco?: Json | null
           id?: string
           logo_url?: string | null

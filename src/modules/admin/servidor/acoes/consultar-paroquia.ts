@@ -3,6 +3,8 @@ import 'server-only'
 import { notFound } from 'next/navigation'
 
 import { exigirPapel } from '@/lib/auth/guards'
+import { hojeNaParoquia } from '@/lib/hoje'
+import { mesesAoRedor } from '@/modules/dizimo/dominio/competencia'
 
 import type { DadosDaParoquia } from '../../dominio/paroquia'
 import { buscarParoquia } from '../dados/paroquia'
@@ -11,6 +13,7 @@ import { buscarParoquia } from '../dados/paroquia'
 export async function consultarParoquia(): Promise<{
   dados: DadosDaParoquia
   decide: boolean
+  meses: string[]
 }> {
   const papeis = await exigirPapel('paroco', 'admin')
   const paroquia = await buscarParoquia()
@@ -23,7 +26,9 @@ export async function consultarParoquia(): Promise<{
       secretariaRegistra: paroquia.secretariaRegistra,
       reciboCabecalho: paroquia.reciboCabecalho,
       reciboMensagem: paroquia.reciboMensagem,
+      inicioDoUso: paroquia.inicioDoUso,
     },
+    meses: mesesAoRedor(hojeNaParoquia(), paroquia.inicioDoUso),
     // A chave da Secretaria é só do pároco, e o banco recusa os demais.
     decide: papeis.includes('paroco'),
   }

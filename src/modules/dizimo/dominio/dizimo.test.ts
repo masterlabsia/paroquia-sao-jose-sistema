@@ -19,7 +19,7 @@ import {
   naoRetirados,
   podeAssinar,
 } from './cartao'
-import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
+import { competenciaDe, lerMes, mesesAoRedor, nomeDaCompetencia, somarMeses } from './competencia'
 import {
   enderecoDeCompletar,
   enderecoDoProximo,
@@ -1034,5 +1034,14 @@ describe('DIZ-002-R05: o texto para o grupo', () => {
   it('com lote aberto, diz que pode mudar', () => {
     const texto = textoDoExtrato(['janeiro de 2027'], { ...totais, abertos: 2 }, emReais)
     expect(texto.endsWith('\n\n2 lotes ainda abertos: os valores podem mudar.')).toBe(true)
+  })
+})
+
+describe('meses que uma lista oferece', () => {
+  it('um ano para cada lado, e o gravado entra mesmo fora da faixa', () => {
+    const meses = mesesAoRedor('2027-01-15')
+    expect([meses.length, meses[0], meses.at(-1)]).toEqual([25, '2026-01-01', '2028-01-01'])
+    expect(mesesAoRedor('2027-01-15', '2026-05-01')).toEqual(meses)
+    expect(mesesAoRedor('2027-01-15', '2025-12-01')).toEqual(['2025-12-01', ...meses])
   })
 })

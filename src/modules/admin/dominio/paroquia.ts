@@ -7,6 +7,8 @@ export interface DadosDaParoquia {
   reciboCabecalho: string
   /** No fim do recibo: um versículo, por exemplo. */
   reciboMensagem: string
+  /** O mês em que o Dízimo passou a ser registrado aqui, no dia 1 (DIZ-003-R01). */
+  inicioDoUso: string | null
 }
 
 export interface ResultadoParoquia {
