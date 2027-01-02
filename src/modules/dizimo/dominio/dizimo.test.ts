@@ -22,10 +22,12 @@ import {
 import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
 import {
   enderecoDeCompletar,
+  enderecoDoProximo,
   fraseDoQueFalta,
   lerFalta,
   listarACompletar,
   oQueFalta,
+  proximoACompletar,
   type DadosQueFaltam,
 } from './completar'
 import { contatoDe } from './contato'
@@ -468,6 +470,28 @@ describe('DIZ-003-R04: o que falta no cadastro', () => {
     const semTelefone = listarACompletar(lista, { falta: 'telefone', pagina: '1' })
     expect(semTelefone).toMatchObject({ total: 61, achadas: 1, paginas: 1 })
     expect(listarACompletar(lista, { falta: 'repetido', pagina: '1' }).pessoas).toEqual([])
+  })
+
+  it('DIZ-003-R05: o próximo segue a lista e o filtro, mesmo se a pessoa já saiu dela', () => {
+    const com = (id: string, dados: Partial<DadosQueFaltam> = {}) => ({
+      ...pessoa(dados),
+      id,
+      codigo: 1,
+      nome: id,
+    })
+    const lista = [
+      com('a', { aniversario: null }),
+      com('b'),
+      com('c', { telefone: null }),
+      com('d', { aniversario: null }),
+    ]
+    expect(proximoACompletar(lista, 'a', null)).toBe('c')
+    expect(proximoACompletar(lista, 'a', 'aniversario')).toBe('d')
+    expect(proximoACompletar(lista, 'b', null)).toBe('c')
+    expect(proximoACompletar(lista, 'd', null)).toBeNull()
+    expect(proximoACompletar(lista, 'x', null)).toBeNull()
+    expect(enderecoDoProximo('c', 'telefone')).toBe('/dizimo/completar/c?falta=telefone')
+    expect(enderecoDoProximo(null, null)).toBe('/dizimo/completar?fim=1')
   })
 
   it('o endereço guarda o filtro e a página', () => {

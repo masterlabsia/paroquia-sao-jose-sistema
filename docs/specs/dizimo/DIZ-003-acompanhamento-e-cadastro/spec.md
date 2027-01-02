@@ -116,7 +116,7 @@ Falha: dado um usuário da Secretaria, quando ele abre `/dizimo`, então vê "Co
 - **A regra do acompanhamento já existe e está testada:** `precisaDeAcompanhamento`, em `src/modules/dizimo/dominio/acompanhamento.ts`. O banco devolve, por dizimista ativo, a data de inscrição e a última competência não estornada, e a regra decide. A API corta em mil linhas: a leitura é paginada.
 - **A função do banco confere o papel**, e não só a RLS. Com a chave ligada, a Secretaria lê as contribuições dos próprios lotes, e isso não pode virar indicador. É o mesmo cuidado da `0011`.
 - **Migration, com revisão dedicada, só para o acompanhamento:** a coluna do mês de início em `paroquia` e a função do R02. A lista a completar não precisa: o banco entrega os ativos, de mil em mil, e a regra do que falta fica em `dominio/completar.ts`, a mesma que a mesa usa (R06).
-- **Gravar usa `atualizar_dizimista`**, que já aceita só os campos alterados. Por isso o R05 não apaga o que outra pessoa preencheu.
+- **Gravar usa `atualizar_dizimista`**, que já aceita só os campos alterados. Por isso o R05 não apaga o que outra pessoa preencheu: a action relê o cadastro, grava só o que ainda falta e avisa o que ficou de fora.
 - **As pendências da importação já existem** na coluna `pendencias`, com "já conferi" na ficha.
 - **Interface** pela skill `design-paroquia`. A busca por nome continua fora do endereço.
 

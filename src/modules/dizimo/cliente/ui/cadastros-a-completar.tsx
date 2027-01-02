@@ -1,3 +1,4 @@
+import { Aviso } from '@/componentes/aviso'
 import { Botao } from '@/componentes/botao'
 import { CampoSelecao } from '@/componentes/campo'
 import { Cartao } from '@/componentes/cartao'
@@ -18,6 +19,8 @@ export interface CadastrosACompletarProps {
   contagem: Record<Falta, number>
   pagina: number
   paginas: number
+  /** Veio de "Salvar e ir ao próximo" ou "Pular" no último cadastro. */
+  chegouAoFim: boolean
 }
 
 const quantos = (n: number) => (n === 1 ? '1 cadastro' : `${n} cadastros`)
@@ -30,6 +33,7 @@ export function CadastrosACompletar({
   contagem,
   pagina,
   paginas,
+  chegouAoFim,
 }: CadastrosACompletarProps) {
   if (total === 0) {
     return (
@@ -40,6 +44,11 @@ export function CadastrosACompletar({
   }
   return (
     <div className="flex flex-col gap-5">
+      {chegouAoFim ? (
+        <Aviso tom="certo" role="status">
+          Você chegou ao fim da lista. Quem foi pulado ou ainda tem algo a completar continua aqui.
+        </Aviso>
+      ) : null}
       <form
         // Sem `key`, trocar de filtro pelo link manteria a escolha antiga no campo.
         key={falta}
@@ -97,7 +106,7 @@ export function CadastrosACompletar({
                     <Capsula>{String(codigo)}</Capsula>
                   </td>
                   <th scope="row" className="px-4 pb-2 font-normal">
-                    <LinkDaLinha href={`/dizimo/dizimistas/${id}`}>{nome}</LinkDaLinha>
+                    <LinkDaLinha href={enderecoDeCompletar({ falta, id })}>{nome}</LinkDaLinha>
                     <span className="block text-micro text-tinta-fraca md:hidden">{frase}</span>
                   </th>
                   <td className="px-4 py-3 text-corpo max-md:hidden">{frase}</td>

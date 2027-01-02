@@ -11,12 +11,18 @@ const MOTIVO: Record<Parecido['motivo'], string> = {
 }
 
 /** Avisa e não bloqueia: nome repete, e família divide telefone. */
-export function Parecidos({ itens }: { itens: Parecido[] }) {
+export function Parecidos({
+  itens,
+  titulo = 'Confira se a pessoa já está inscrita:',
+}: {
+  itens: Parecido[]
+  titulo?: string
+}) {
   return (
     <div aria-live="polite">
       {itens.length > 0 ? (
         <Aviso tom="atencao">
-          <p className="font-medium">Confira se a pessoa já está inscrita:</p>
+          <p className="font-medium">{titulo}</p>
           <ul className="mt-1">
             {itens.map((item) => (
               <li key={item.id}>
