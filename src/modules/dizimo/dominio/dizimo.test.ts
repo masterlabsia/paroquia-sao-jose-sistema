@@ -20,6 +20,14 @@ import {
   podeAssinar,
 } from './cartao'
 import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
+import {
+  enderecoDeCompletar,
+  fraseDoQueFalta,
+  lerFalta,
+  listarACompletar,
+  oQueFalta,
+  type DadosQueFaltam,
+} from './completar'
 import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
 import { diferencas, formaPelaSigla, totaisPorForma } from './lote'
@@ -401,6 +409,73 @@ describe('acompanhamento pastoral', () => {
   it('inscrito há pouco não aparece', () => {
     expect(precisaDeAcompanhamento({ ...base, inscritoEm: '2027-02-10', competencias: [] })).toBe(
       false,
+    )
+  })
+})
+
+describe('DIZ-003-R04: o que falta no cadastro', () => {
+  const pessoa = (dados: Partial<DadosQueFaltam> = {}): DadosQueFaltam => ({
+    aniversario: { dia: 12, mes: 1 },
+    telefone: '21900000000',
+    mirim: false,
+    temResponsavel: false,
+    pendencias: [],
+    ...dados,
+  })
+
+  it.each<[string, Partial<DadosQueFaltam>, string[], string]>([
+    ['sem aniversário', { aniversario: null }, ['aniversario'], 'Falta o aniversário.'],
+    ['sem telefone', { telefone: null }, ['telefone'], 'Falta o telefone.'],
+    [
+      'telefone com DDD presumido',
+      { pendencias: ['ddd_presumido'] },
+      ['telefone'],
+      'Telefone a conferir.',
+    ],
+    ['mirim sem responsável', { mirim: true }, ['responsavel'], 'Falta o responsável.'],
+    [
+      'repetido, e sem aniversário',
+      { aniversario: null, pendencias: ['possivel_repetido'] },
+      ['aniversario', 'repetido'],
+      'Falta o aniversário. Possível cadastro repetido.',
+    ],
+  ])('%s', (_, dados, faltas, frase) => {
+    expect(oQueFalta(pessoa(dados))).toEqual(faltas)
+    expect(fraseDoQueFalta(pessoa(dados))).toBe(frase)
+  })
+
+  it('completo, ou mirim com responsável, não falta nada', () => {
+    expect(oQueFalta(pessoa())).toEqual([])
+    expect(oQueFalta(pessoa({ mirim: true, temResponsavel: true }))).toEqual([])
+  })
+
+  it('filtra, conta e pagina; além do fim, vale a última página', () => {
+    const lista = [
+      ...Array.from({ length: 60 }, () => pessoa({ aniversario: null })),
+      pessoa({ telefone: null }),
+      pessoa(),
+    ]
+    const todos = listarACompletar(lista, { falta: null, pagina: undefined })
+    expect(todos).toMatchObject({ total: 61, achadas: 61, pagina: 1, paginas: 2 })
+    expect(todos.contagem).toEqual({ aniversario: 60, telefone: 1, responsavel: 0, repetido: 0 })
+    expect(todos.pessoas).toHaveLength(50)
+    const fim = listarACompletar(lista, { falta: null, pagina: '9' })
+    expect(fim.pagina).toBe(2)
+    expect(fim.pessoas).toHaveLength(11)
+    for (const pagina of ['-1', '0', 'x', '1.5', ['2', '3']]) {
+      expect(listarACompletar(lista, { falta: null, pagina }).pagina).toBe(1)
+    }
+    const semTelefone = listarACompletar(lista, { falta: 'telefone', pagina: '1' })
+    expect(semTelefone).toMatchObject({ total: 61, achadas: 1, paginas: 1 })
+    expect(listarACompletar(lista, { falta: 'repetido', pagina: '1' }).pessoas).toEqual([])
+  })
+
+  it('o endereço guarda o filtro e a página', () => {
+    expect(lerFalta('telefone')).toBe('telefone')
+    expect(lerFalta('email')).toBeNull()
+    expect(enderecoDeCompletar({ falta: null })).toBe('/dizimo/completar')
+    expect(enderecoDeCompletar({ falta: 'telefone', pagina: 2 })).toBe(
+      '/dizimo/completar?falta=telefone&pagina=2',
     )
   })
 })

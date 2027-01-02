@@ -4,14 +4,16 @@ export interface AbasDoDizimoProps {
   cadastro: boolean
   lotes: boolean
   prestacao: boolean
+  completar: boolean
 }
 
 /** As telas que a pessoa alcança. No celular viram botões, sem a tela atual. */
-export function AbasDoDizimo({ cadastro, lotes, prestacao }: AbasDoDizimoProps) {
+export function AbasDoDizimo({ cadastro, lotes, prestacao, completar }: AbasDoDizimoProps) {
   const telas = [
     cadastro && { href: '/dizimo/dizimistas', nome: 'Dizimistas' },
     lotes && { href: '/dizimo/lotes', nome: 'Lotes' },
     prestacao && { href: '/dizimo/prestacao-de-contas', nome: 'Prestação de contas' },
+    completar && { href: '/dizimo/completar', nome: 'Completar cadastro' },
   ].filter((tela) => tela !== false)
   if (telas.length === 0) return null
   return (
