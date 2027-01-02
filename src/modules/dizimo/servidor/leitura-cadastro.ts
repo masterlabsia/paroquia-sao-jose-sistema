@@ -12,6 +12,13 @@ import {
   type Endereco,
   type ErrosCadastro,
 } from '../dominio/cadastro'
+import {
+  DO_TELEFONE,
+  FALTAS,
+  oQueFalta,
+  type CadastroACompletar,
+  type Falta,
+} from '../dominio/completar'
 import { dataExiste, lerDataBr, montar } from '../dominio/data'
 
 /** O que `inscrever_dizimista` e `atualizar_dizimista` recebem. */
@@ -22,9 +29,7 @@ export type LeituraCadastro =
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
-/** Lê e valida o formulário. O banco repete o essencial; aqui a mensagem é por campo. */
-export function lerCadastro(formulario: FormData, hoje: string): LeituraCadastro {
-  const erros: ErrosCadastro = {}
+function leitor(formulario: FormData) {
   const texto = (campo: string) => {
     const valor = formulario.get(campo)
     return typeof valor === 'string' ? valor.trim() : ''
@@ -33,6 +38,33 @@ export function lerCadastro(formulario: FormData, hoje: string): LeituraCadastro
     const valor = texto(campo)
     return valor === '' ? null : /^\d{1,9}$/.test(valor) ? Number(valor) : NaN
   }
+  return { texto, inteiro }
+}
+
+function errosDoNascimento(
+  dia: number | null,
+  mes: number | null,
+  ano: number | null,
+  hoje: string,
+): ErrosCadastro {
+  if (dia === null && mes === null && ano === null) return {}
+  if (dia === null) return { nascimento_dia: 'Falta o dia.' }
+  if (mes === null) return { nascimento_mes: 'Falta o mês.' }
+  // Sem ano, vale um bissexto: 29/02 existe.
+  if (!dataExiste(ano ?? 2000, mes, dia)) return { nascimento_dia: 'Esta data não existe.' }
+  if (ano !== null && (ano < 1900 || montar(ano, mes, dia) > hoje)) {
+    return { nascimento_ano: 'Confira o ano, com 4 números.' }
+  }
+  return {}
+}
+
+const TELEFONE_INVALIDO = 'Confira o número. Exemplo: 21 98888-0000.'
+const CODIGO_INVALIDO = 'O código só tem números.'
+
+/** Lê e valida o formulário. O banco repete o essencial; aqui a mensagem é por campo. */
+export function lerCadastro(formulario: FormData, hoje: string): LeituraCadastro {
+  const erros: ErrosCadastro = {}
+  const { texto, inteiro } = leitor(formulario)
 
   for (const [campo, limite] of Object.entries(LIMITES)) {
     if (texto(campo).length > limite) {
@@ -46,11 +78,11 @@ export function lerCadastro(formulario: FormData, hoje: string): LeituraCadastro
   const telefone = lerTelefone(texto('telefone'))
   if (telefone.situacao === 'sem_telefone') erros.telefone = 'Informe um telefone.'
   if (telefone.situacao === 'telefone_invalido') {
-    erros.telefone = 'Confira o número. Exemplo: 21 98888-0000.'
+    erros.telefone = TELEFONE_INVALIDO
   }
   const secundario = lerTelefone(texto('telefone_secundario'))
   if (secundario.situacao === 'telefone_invalido') {
-    erros.telefone_secundario = 'Confira o número. Exemplo: 21 98888-0000.'
+    erros.telefone_secundario = TELEFONE_INVALIDO
   }
 
   const email = texto('email')
@@ -79,15 +111,7 @@ export function lerCadastro(formulario: FormData, hoje: string): LeituraCadastro
     inteiro('nascimento_mes'),
     inteiro('nascimento_ano'),
   ]
-  if (dia !== null || mes !== null || ano !== null) {
-    if (dia === null) erros.nascimento_dia = 'Falta o dia.'
-    else if (mes === null) erros.nascimento_mes = 'Falta o mês.'
-    // Sem ano, vale um bissexto: 29/02 existe.
-    else if (!dataExiste(ano ?? 2000, mes, dia)) erros.nascimento_dia = 'Esta data não existe.'
-    else if (ano !== null && (ano < 1900 || montar(ano, mes, dia) > hoje)) {
-      erros.nascimento_ano = 'Confira o ano, com 4 números.'
-    }
-  }
+  Object.assign(erros, errosDoNascimento(dia, mes, ano, hoje))
 
   const textoCasamento = texto('casamento_em')
   const casamento = textoCasamento ? lerDataBr(textoCasamento) : null
@@ -110,7 +134,7 @@ export function lerCadastro(formulario: FormData, hoje: string): LeituraCadastro
 
   const mirim = formulario.get('mirim') === 'on'
   const codigoResponsavel = mirim ? inteiro('responsavel_codigo') : null
-  if (Number.isNaN(codigoResponsavel)) erros.responsavel_codigo = 'O código só tem números.'
+  if (Number.isNaN(codigoResponsavel)) erros.responsavel_codigo = CODIGO_INVALIDO
 
   if (Object.keys(erros).length > 0) return { erros }
 
@@ -139,4 +163,73 @@ export function lerCadastro(formulario: FormData, hoje: string): LeituraCadastro
   if (formulario.get('aviso') === 'on') dados.aviso_versao = AVISO_PRIVACIDADE.versao
 
   return { dados, codigoResponsavel }
+}
+
+export type LeituraCompletar =
+  | { erros: ErrosCadastro }
+  | {
+      dados: Record<string, string | number | string[] | null>
+      codigoResponsavel: number | null
+      /** Preenchido aqui, mas outra pessoa da equipe completou antes: fica o dela. */
+      mantidos: Falta[]
+    }
+
+/**
+ * Só o que foi preenchido e ainda falta (DIZ-003-R05). `pessoa` é o cadastro lido
+ * agora, e não o que a tela mostrava: por isso não apaga o que outra pessoa gravou.
+ */
+export function lerCompletar(
+  formulario: FormData,
+  pessoa: Pick<
+    CadastroACompletar,
+    'aniversario' | 'telefone' | 'mirim' | 'temResponsavel' | 'pendencias'
+  >,
+  hoje: string,
+): LeituraCompletar {
+  const { texto, inteiro } = leitor(formulario)
+  const marcado = (campo: string) => formulario.get(campo) === 'on'
+  const preenchidas: Record<Falta, boolean> = {
+    aniversario: texto('nascimento_dia') !== '' || texto('nascimento_mes') !== '',
+    telefone: texto('telefone') !== '' || marcado('telefone_certo'),
+    responsavel: texto('responsavel_nome') !== '' || texto('responsavel_codigo') !== '',
+    repetido: marcado('nao_repetido'),
+  }
+  const faltas = oQueFalta(pessoa)
+  const vale = (falta: Falta) => preenchidas[falta] && faltas.includes(falta)
+
+  const erros: ErrosCadastro = {}
+  const dados: Record<string, string | number | string[] | null> = {}
+  const resolvidas: string[] = []
+  let codigoResponsavel: number | null = null
+
+  if (vale('aniversario')) {
+    const [dia, mes] = [inteiro('nascimento_dia'), inteiro('nascimento_mes')]
+    Object.assign(erros, errosDoNascimento(dia, mes, null, hoje))
+    Object.assign(dados, { nascimento_dia: dia, nascimento_mes: mes })
+  }
+  if (vale('telefone')) {
+    const { situacao, telefone } = lerTelefone(texto('telefone'))
+    if (situacao === 'telefone_invalido') erros.telefone = TELEFONE_INVALIDO
+    else if (telefone && telefone !== pessoa.telefone) dados.telefone = telefone
+    // O banco só tira o aviso quando o número muda: o mesmo número é "já conferi".
+    else if (pessoa.telefone) resolvidas.push(...DO_TELEFONE)
+    else erros.telefone = 'Informe um telefone.'
+  }
+  if (vale('responsavel')) {
+    const nome = texto('responsavel_nome')
+    const limite = LIMITES.responsavel_nome!
+    if (nome.length > limite) erros.responsavel_nome = `Use no máximo ${limite} letras.`
+    else if (nome) dados.responsavel_nome = nome
+    codigoResponsavel = inteiro('responsavel_codigo')
+    if (Number.isNaN(codigoResponsavel)) erros.responsavel_codigo = CODIGO_INVALIDO
+  }
+  if (vale('repetido')) resolvidas.push('possivel_repetido')
+  if (resolvidas.length > 0) dados.pendencias_resolvidas = resolvidas
+
+  if (Object.keys(erros).length > 0) return { erros }
+  return {
+    dados,
+    codigoResponsavel,
+    mantidos: FALTAS.filter((falta) => preenchidas[falta] && !faltas.includes(falta)),
+  }
 }

@@ -96,6 +96,7 @@ Sucesso: dado um lote de janeiro de 2027 com uma contribuição de competência 
 Sucesso: dado que o Conselho abriu o resumo, quando se consulta a auditoria, então a consulta está registrada com o nome de quem abriu.
 Falha: dado um mês com 3 contribuintes, quando o Conselho abre o ano, então vê o total e "menos de 5", e não o número 3.
 Falha: dado um usuário do Conselho, quando ele consulta lotes ou contribuições direto pela API, então a resposta volta vazia.
+Falha: dada uma contribuição registrada, quando o Conselho lê a auditoria, então vê a ação, a data, o autor e os campos que mudaram, sem valor, forma, lote nem dizimista ([ADR 009](../../../adr/009-auditoria-do-conselho-sem-valores.md)).
 Falha: dado um mês sem lote, quando o Conselho abre o ano, então o mês não aparece como zero, e sim como "sem lotes".
 
 ### DIZ-002-R07: Total do mês na entrada do Dízimo
@@ -167,3 +168,4 @@ Nenhuma bloqueia a construção.
 | 30/12/2026 | Vini Peixoto, PO         | O aviso de lote no mesmo dia (R08) vale para os lotes que a pessoa enxerga. A Secretaria, com a chave ligada, não é avisada do lote que a Pastoral abriu |
 | 30/12/2026 | Vini Peixoto, PO         | Entrada do Dízimo redesenhada no Claude Design: o total ganha bloco próprio, com link "Ver prestação de contas" (R07)                                    |
 | 31/12/2026 | Vini Peixoto, PO         | Quantidade de contribuições antes de cada forma de pagamento, na tela e nos extratos (R01, R04 e R05)                                                    |
+| 31/12/2026 | Vini Peixoto, PO         | O Conselho lê a auditoria do Dízimo sem os valores, e o registro continua inteiro para o Pároco e a Administração (R06, #51)                             |

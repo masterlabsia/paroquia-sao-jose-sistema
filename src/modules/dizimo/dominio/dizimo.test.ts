@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { precisaDeAcompanhamento } from './acompanhamento'
+import {
+  precisaDeAcompanhamento,
+  primeiraLista,
+  quemAcompanhar,
+  type PessoaAtiva,
+} from './acompanhamento'
 import {
   agruparAniversarios,
   anoDoCartao,
@@ -19,7 +24,18 @@ import {
   naoRetirados,
   podeAssinar,
 } from './cartao'
-import { competenciaDe, lerMes, nomeDaCompetencia, somarMeses } from './competencia'
+import { competenciaDe, lerMes, mesesAoRedor, nomeDaCompetencia, somarMeses } from './competencia'
+import {
+  enderecoDeCompletar,
+  enderecoDoProximo,
+  fraseDoQueFalta,
+  lerFalta,
+  listarACompletar,
+  oQueFalta,
+  proximoACompletar,
+  sugestaoDaMesa,
+  type DadosQueFaltam,
+} from './completar'
 import { contatoDe } from './contato'
 import { porExtenso } from './extenso'
 import { diferencas, formaPelaSigla, totaisPorForma } from './lote'
@@ -401,6 +417,144 @@ describe('acompanhamento pastoral', () => {
   it('inscrito há pouco não aparece', () => {
     expect(precisaDeAcompanhamento({ ...base, inscritoEm: '2027-02-10', competencias: [] })).toBe(
       false,
+    )
+  })
+})
+
+describe('DIZ-003-R02 e R03: quem acompanhar', () => {
+  const pessoa = (nome: string, dados: Partial<PessoaAtiva> = {}): PessoaAtiva => ({
+    id: nome,
+    codigo: 1,
+    nome,
+    contato: { telefone: null, aviso: 'Sem telefone' },
+    observacaoContato: null,
+    inscritoEm: '2026-12-10',
+    ultima: null,
+    ...dados,
+  })
+  const nomes = (pessoas: PessoaAtiva[], hoje: string, inicio = '2027-01-01') =>
+    quemAcompanhar(pessoas, inicio, hoje).map((p) => p.nome)
+
+  it('José contribuiu só em janeiro: aparece em 1º de maio, e sai ao contribuir', () => {
+    const jose = pessoa('José', { ultima: '2027-01-01' })
+    expect(nomes([jose], '2027-04-30')).toEqual([])
+    expect(nomes([jose], '2027-05-01')).toEqual(['José'])
+    expect(nomes([{ ...jose, ultima: '2027-05-01' }], '2027-05-20')).toEqual([])
+  })
+
+  it('Lia, inscrita no meio de março, só conta a partir de abril', () => {
+    const lia = pessoa('Lia', { inscritoEm: '2027-03-10' })
+    expect(nomes([lia], '2027-06-01')).toEqual([])
+    expect(nomes([lia], '2027-07-01')).toEqual(['Lia'])
+  })
+
+  it('em ordem de nome, com acento no lugar, e não de quem está há mais tempo', () => {
+    const lista = [pessoa('Zélia'), pessoa('Álvaro', { ultima: '2027-01-01' }), pessoa('Bento')]
+    expect(nomes(lista, '2027-05-01')).toEqual(['Álvaro', 'Bento', 'Zélia'])
+  })
+
+  it('ninguém aparece antes de três meses completos do início', () => {
+    expect(primeiraLista('2027-01-01')).toBe('2027-04-01')
+    expect(nomes([pessoa('Ana')], '2027-03-31')).toEqual([])
+    expect(nomes([pessoa('Ana')], '2027-04-01')).toEqual(['Ana'])
+  })
+})
+
+describe('DIZ-003-R04: o que falta no cadastro', () => {
+  const pessoa = (dados: Partial<DadosQueFaltam> = {}): DadosQueFaltam => ({
+    aniversario: { dia: 12, mes: 1 },
+    telefone: '21900000000',
+    mirim: false,
+    temResponsavel: false,
+    pendencias: [],
+    ...dados,
+  })
+
+  it.each<[string, Partial<DadosQueFaltam>, string[], string]>([
+    ['sem aniversário', { aniversario: null }, ['aniversario'], 'Falta o aniversário.'],
+    ['sem telefone', { telefone: null }, ['telefone'], 'Falta o telefone.'],
+    [
+      'telefone com DDD presumido',
+      { pendencias: ['ddd_presumido'] },
+      ['telefone'],
+      'Telefone a conferir.',
+    ],
+    ['mirim sem responsável', { mirim: true }, ['responsavel'], 'Falta o responsável.'],
+    [
+      'repetido, e sem aniversário',
+      { aniversario: null, pendencias: ['possivel_repetido'] },
+      ['aniversario', 'repetido'],
+      'Falta o aniversário. Possível cadastro repetido.',
+    ],
+  ])('%s', (_, dados, faltas, frase) => {
+    expect(oQueFalta(pessoa(dados))).toEqual(faltas)
+    expect(fraseDoQueFalta(pessoa(dados))).toBe(frase)
+  })
+
+  it('completo, ou mirim com responsável, não falta nada', () => {
+    expect(oQueFalta(pessoa())).toEqual([])
+    expect(oQueFalta(pessoa({ mirim: true, temResponsavel: true }))).toEqual([])
+  })
+
+  it('filtra, conta e pagina; além do fim, vale a última página', () => {
+    const lista = [
+      ...Array.from({ length: 60 }, () => pessoa({ aniversario: null })),
+      pessoa({ telefone: null }),
+      pessoa(),
+    ]
+    const todos = listarACompletar(lista, { falta: null, pagina: undefined })
+    expect(todos).toMatchObject({ total: 61, achadas: 61, pagina: 1, paginas: 2 })
+    expect(todos.contagem).toEqual({ aniversario: 60, telefone: 1, responsavel: 0, repetido: 0 })
+    expect(todos.pessoas).toHaveLength(50)
+    const fim = listarACompletar(lista, { falta: null, pagina: '9' })
+    expect(fim.pagina).toBe(2)
+    expect(fim.pessoas).toHaveLength(11)
+    for (const pagina of ['-1', '0', 'x', '1.5', ['2', '3']]) {
+      expect(listarACompletar(lista, { falta: null, pagina }).pagina).toBe(1)
+    }
+    const semTelefone = listarACompletar(lista, { falta: 'telefone', pagina: '1' })
+    expect(semTelefone).toMatchObject({ total: 61, achadas: 1, paginas: 1 })
+    expect(listarACompletar(lista, { falta: 'repetido', pagina: '1' }).pessoas).toEqual([])
+  })
+
+  it('DIZ-003-R06: uma sugestão só, na ordem, e nunca o repetido', () => {
+    const tudo = { aniversario: null, telefone: null, mirim: true }
+    expect(sugestaoDaMesa(pessoa(tudo))).toEqual({ falta: 'aniversario', telefone: null })
+    expect(sugestaoDaMesa(pessoa({ telefone: null, mirim: true }))?.falta).toBe('telefone')
+    expect(sugestaoDaMesa(pessoa({ mirim: true }))?.falta).toBe('responsavel')
+    const importado = pessoa({ pendencias: ['ddd_presumido'] })
+    expect(sugestaoDaMesa(importado)).toEqual({ falta: 'telefone', telefone: importado.telefone })
+    expect(sugestaoDaMesa(pessoa({ pendencias: ['possivel_repetido'] }))).toBeNull()
+  })
+
+  it('DIZ-003-R05: o próximo segue a lista e o filtro, mesmo se a pessoa já saiu dela', () => {
+    const com = (id: string, dados: Partial<DadosQueFaltam> = {}) => ({
+      ...pessoa(dados),
+      id,
+      codigo: 1,
+      nome: id,
+    })
+    const lista = [
+      com('a', { aniversario: null }),
+      com('b'),
+      com('c', { telefone: null }),
+      com('d', { aniversario: null }),
+    ]
+    expect(proximoACompletar(lista, 'a', null)).toBe('c')
+    expect(proximoACompletar(lista, 'a', 'aniversario')).toBe('d')
+    expect(proximoACompletar(lista, 'b', null)).toBe('c')
+    expect(proximoACompletar(lista, 'd', null)).toBeNull()
+    expect(proximoACompletar(lista, 'x', null)).toBeNull()
+    expect(enderecoDoProximo('c', 'telefone')).toBe('/dizimo/completar/c?falta=telefone')
+    expect(enderecoDoProximo(null, null)).toBe('/dizimo/completar?fim=1')
+  })
+
+  it('o endereço guarda o filtro e a página', () => {
+    expect(lerFalta('telefone')).toBe('telefone')
+    expect(lerFalta('email')).toBeNull()
+    expect(enderecoDeCompletar({ falta: null })).toBe('/dizimo/completar')
+    expect(enderecoDeCompletar({ falta: 'telefone', pagina: 2 })).toBe(
+      '/dizimo/completar?falta=telefone&pagina=2',
     )
   })
 })
@@ -924,5 +1078,14 @@ describe('DIZ-002-R05: o texto para o grupo', () => {
   it('com lote aberto, diz que pode mudar', () => {
     const texto = textoDoExtrato(['janeiro de 2027'], { ...totais, abertos: 2 }, emReais)
     expect(texto.endsWith('\n\n2 lotes ainda abertos: os valores podem mudar.')).toBe(true)
+  })
+})
+
+describe('meses que uma lista oferece', () => {
+  it('um ano para cada lado, e o gravado entra mesmo fora da faixa', () => {
+    const meses = mesesAoRedor('2027-01-15')
+    expect([meses.length, meses[0], meses.at(-1)]).toEqual([25, '2026-01-01', '2028-01-01'])
+    expect(mesesAoRedor('2027-01-15', '2026-05-01')).toEqual(meses)
+    expect(mesesAoRedor('2027-01-15', '2025-12-01')).toEqual(['2025-12-01', ...meses])
   })
 })

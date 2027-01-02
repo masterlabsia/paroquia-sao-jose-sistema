@@ -54,7 +54,7 @@ test('DIZ-001-R08, R09 e R11: assinar, avisar, entregar e desfazer em dois compu
   const erros: string[] = []
   let consultas = 0
   for (const page of [mesa1, mesa2]) {
-    page.on('request', (r) => void (r.url().endsWith('/cartao') && consultas++))
+    page.on('request', (r) => void (r.url().endsWith('/aviso') && consultas++))
     page.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
   }
   const lote = await abrirLote(mesa1, '2002-04-07', '9h')
@@ -63,7 +63,7 @@ test('DIZ-001-R08, R09 e R11: assinar, avisar, entregar e desfazer em dois compu
 
   /** Escolhe Rosa e devolve o que a mesa recebeu ao conferir o cartão. */
   const escolherRosa = async (page: Page) => {
-    const conferiu = page.waitForResponse(`**/dizimo/dizimistas/${rosa}/cartao`)
+    const conferiu = page.waitForResponse(`**/dizimo/dizimistas/${rosa}/aviso`)
     await escolher(page, 'Rosa')
     return (await conferiu).json()
   }

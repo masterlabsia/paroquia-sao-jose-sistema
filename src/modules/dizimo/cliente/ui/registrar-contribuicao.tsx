@@ -21,11 +21,13 @@ import {
   type ResultadoMesa,
 } from '../../dominio/mesa'
 import { COOKIE_RECIBO, lerEscolhaRecibo, type EscolhaRecibo } from '../../dominio/recibo'
+import { AvisoNaMesa } from './aviso-na-mesa'
 import { BuscaDizimista, type BuscarDizimistas } from './busca-dizimista'
 import { CamposContribuicao, enviarComEnter } from './campos-contribuicao'
-import { CartaoNaMesa, type EntregarCartao } from './cartao-na-mesa'
+import type { EntregarCartao } from './cartao-na-mesa'
 import { contextoDoItem } from './contexto-item'
 import { guardarPreferencia } from './preferencia'
+import type { CompletarNaMesa } from './sugestao-na-mesa'
 
 export interface RegistrarContribuicaoProps {
   lote: Lote
@@ -36,6 +38,7 @@ export interface RegistrarContribuicaoProps {
   aoRegistrar: (pedido: PedidoRegistro) => Promise<ResultadoMesa>
   aoConcluir: () => void
   aoEntregarCartao: EntregarCartao
+  aoCompletar: CompletarNaMesa
   /** M06: começa como na última vez, neste computador. */
   escolhaRecibo: EscolhaRecibo
   aoPedirRecibo: (envio: string, cupom: boolean) => void
@@ -60,6 +63,7 @@ export function RegistrarContribuicao({
   aoRegistrar,
   aoConcluir,
   aoEntregarCartao,
+  aoCompletar,
   escolhaRecibo,
   aoPedirRecibo,
 }: RegistrarContribuicaoProps) {
@@ -189,10 +193,11 @@ export function RegistrarContribuicao({
               Trocar pessoa
             </Botao>
           </div>
-          <CartaoNaMesa
+          <AvisoNaMesa
             key={pessoa.id}
             dizimista={pessoa.id}
-            aoEntregar={aoEntregarCartao}
+            aoEntregarCartao={aoEntregarCartao}
+            aoCompletar={aoCompletar}
             aoTerminar={focarValor}
           />
 

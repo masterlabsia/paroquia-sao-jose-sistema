@@ -115,8 +115,8 @@ Falha: dado um usuário da Secretaria, quando ele abre `/dizimo`, então vê "Co
 - **Tudo pelo caminho A.** Nenhuma consulta nova em `lib/db/admin`.
 - **A regra do acompanhamento já existe e está testada:** `precisaDeAcompanhamento`, em `src/modules/dizimo/dominio/acompanhamento.ts`. O banco devolve, por dizimista ativo, a data de inscrição e a última competência não estornada, e a regra decide. A API corta em mil linhas: a leitura é paginada.
 - **A função do banco confere o papel**, e não só a RLS. Com a chave ligada, a Secretaria lê as contribuições dos próprios lotes, e isso não pode virar indicador. É o mesmo cuidado da `0011`.
-- **Uma migration, com revisão dedicada:** a coluna do mês de início em `paroquia`, a função do acompanhamento e a da lista a completar.
-- **Gravar usa `atualizar_dizimista`**, que já aceita só os campos alterados. Por isso o R05 não apaga o que outra pessoa preencheu.
+- **Migration, com revisão dedicada, só para o acompanhamento:** a coluna do mês de início em `paroquia` e a função do R02. A lista a completar não precisa: o banco entrega os ativos, de mil em mil, e a regra do que falta fica em `dominio/completar.ts`, a mesma que a mesa usa (R06).
+- **Gravar usa `atualizar_dizimista`**, que já aceita só os campos alterados. Por isso o R05 não apaga o que outra pessoa preencheu: a action relê o cadastro, grava só o que ainda falta e avisa o que ficou de fora.
 - **As pendências da importação já existem** na coluna `pendencias`, com "já conferi" na ficha.
 - **Interface** pela skill `design-paroquia`. A busca por nome continua fora do endereço.
 
@@ -143,9 +143,10 @@ As pendências P6 (base legal) e P7 (encarregado de dados) do PRD não impedem c
 
 ## Aprovação e histórico
 
-| Data       | Quem                   | Mudança ou decisão                                                  |
-| ---------- | ---------------------- | ------------------------------------------------------------------- |
-| 30/12/2026 | Claude, a pedido do PO | Primeira versão, em rascunho                                        |
-| 30/12/2026 | Vini Peixoto, PO       | A lista de acompanhamento mostra o mês da última contribuição (R02) |
-| 30/12/2026 | Vini Peixoto, PO       | Só as quatro faltas do R04 contam em "Completar cadastro"           |
-| 30/12/2026 | Vini Peixoto, PO       | SPEC aprovada                                                       |
+| Data       | Quem                         | Mudança ou decisão                                                            |
+| ---------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| 30/12/2026 | Claude, a pedido do PO       | Primeira versão, em rascunho                                                  |
+| 30/12/2026 | Vini Peixoto, PO             | A lista de acompanhamento mostra o mês da última contribuição (R02)           |
+| 30/12/2026 | Vini Peixoto, PO             | Só as quatro faltas do R04 contam em "Completar cadastro"                     |
+| 30/12/2026 | Vini Peixoto, PO             | SPEC aprovada                                                                 |
+| 31/12/2026 | Claude, na construção do R04 | A regra do que falta fica só em `dominio/`, sem migration (decisões técnicas) |

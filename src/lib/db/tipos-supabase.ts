@@ -482,6 +482,7 @@ export type Database = {
           cnpj: string | null
           contato: Json | null
           diocese: string | null
+          dizimo_inicio_do_uso: string | null
           endereco: Json | null
           id: string
           logo_url: string | null
@@ -494,6 +495,7 @@ export type Database = {
           cnpj?: string | null
           contato?: Json | null
           diocese?: string | null
+          dizimo_inicio_do_uso?: string | null
           endereco?: Json | null
           id?: string
           logo_url?: string | null
@@ -506,6 +508,7 @@ export type Database = {
           cnpj?: string | null
           contato?: Json | null
           diocese?: string | null
+          dizimo_inicio_do_uso?: string | null
           endereco?: Json | null
           id?: string
           logo_url?: string | null
@@ -774,6 +777,27 @@ export type Database = {
         }
         Returns: number
       }
+      auditoria_aberta_ao_conselho: {
+        Args: { p_entidade: string }
+        Returns: boolean
+      }
+      auditoria_do_conselho: {
+        Args: { p_antes?: number; p_limite?: number }
+        Returns: {
+          acao: string
+          ator_id: string
+          ator_origem: string
+          ator_papel: Database['public']['Enums']['papel_sistema']
+          campos: string[]
+          entidade: string
+          entidade_id: string
+          id: number
+          ip: unknown
+          ocorrido_em: string
+          payload_diff: Json
+          user_agent: string
+        }[]
+      }
       bootstrap_fundadores: {
         Args: { p_email_admin: string; p_email_paroco: string }
         Returns: {
@@ -993,6 +1017,21 @@ export type Database = {
         Returns: boolean
       }
       totais_dos_lotes: { Args: { p_lotes: string[] }; Returns: Json }
+      ultima_contribuicao_dos_ativos: {
+        Args: never
+        Returns: {
+          codigo: number
+          id: string
+          inscrito_em: string
+          mirim: boolean
+          nome: string
+          observacao_contato: string
+          preferencia_contato: string
+          responsavel_nome: string
+          telefone: string
+          ultima_competencia: string
+        }[]
+      }
       usuarios_do_sistema: {
         Args: never
         Returns: {

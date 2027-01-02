@@ -31,6 +31,41 @@ export async function prepararCartao(
   }
 }
 
+/** Como se a pessoa estivesse inscrita desde aquele dia. */
+export async function inscritoDesde(dizimista: string, dia: string) {
+  const sql = conectarComoDono()
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.origem', 'teste:inscricao', true)`
+      await tx`update public.dizimista set criado_em = ${`${dia}T12:00:00-03:00`}
+                 where id = ${dizimista}`
+    })
+  } finally {
+    await sql.end()
+  }
+}
+
+/** Como a importação deixa: avisos a conferir e, às vezes, sem telefone. */
+export async function deixarComoImportado(
+  dizimista: string,
+  pendencias: string[],
+  semTelefone = false,
+) {
+  const sql = conectarComoDono()
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.origem', 'teste:importado', true)`
+      await tx`update public.dizimista set pendencias = ${pendencias} where id = ${dizimista}`
+      if (semTelefone) {
+        await tx`update public.pessoa set telefone = null
+                   where id = (select pessoa_id from public.dizimista where id = ${dizimista})`
+      }
+    })
+  } finally {
+    await sql.end()
+  }
+}
+
 /** Com contribuição ou recibo, a FK recusa: para esses, `limparDizimo`. */
 export async function apagarLotesVazios(lotes: string[]) {
   const sql = conectarComoDono()

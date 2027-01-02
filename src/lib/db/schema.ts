@@ -794,6 +794,7 @@ export const paroquia = pgTable(
     secretariaRegistraDizimo: boolean('secretaria_registra_dizimo').default(false).notNull(),
     reciboCabecalho: text('recibo_cabecalho'),
     reciboMensagem: text('recibo_mensagem'),
+    dizimoInicioDoUso: date('dizimo_inicio_do_uso'),
   },
   (table) => [
     pgPolicy('paroquia_atualizacao', {
@@ -806,6 +807,10 @@ export const paroquia = pgTable(
     pgPolicy('paroquia_escrita', { as: 'permissive', for: 'insert', to: ['authenticated'] }),
     pgPolicy('paroquia_leitura', { as: 'permissive', for: 'select', to: ['authenticated'] }),
     pgPolicy('paroquia_leitura_app_admin', { as: 'permissive', for: 'select', to: ['app_admin'] }),
+    check(
+      'paroquia_inicio_do_uso_valido',
+      sql`(EXTRACT(day FROM dizimo_inicio_do_uso) = (1)::numeric) AND (dizimo_inicio_do_uso >= '2020-01-01'::date)`,
+    ),
     check('paroquia_recibo_cabecalho_check', sql`length(recibo_cabecalho) <= 200`),
     check('paroquia_recibo_mensagem_check', sql`length(recibo_mensagem) <= 300`),
   ],

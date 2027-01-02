@@ -15,8 +15,19 @@ import { consultarResumoDoConselho } from '@/modules/dizimo/servidor/acoes/consu
 import { MODULOS } from '@/modules/registro'
 
 export default async function Pagina({ searchParams }: PageProps<'/dizimo'>) {
-  const { cadastro, opera, conselho, pastoral, leTodos, abertos, semLote, hoje, mes } =
-    await consultarInicio()
+  const {
+    cadastro,
+    completa,
+    acompanha,
+    opera,
+    conselho,
+    pastoral,
+    leTodos,
+    abertos,
+    semLote,
+    hoje,
+    mes,
+  } = await consultarInicio()
   const resumo = conselho ? await consultarResumoDoConselho((await searchParams).ano) : null
   const aniversarios = cadastro ? await consultarAniversariosDoPainel() : null
   const modulo = MODULOS.find((m) => m.id === 'dizimo')!
@@ -40,7 +51,13 @@ export default async function Pagina({ searchParams }: PageProps<'/dizimo'>) {
             descricao={descricao}
             acao={opera ? <LinkBotao href="/dizimo/lotes/novo">Abrir lote</LinkBotao> : null}
           />
-          <AbasDoDizimo cadastro={cadastro} lotes={abertos !== null} prestacao={leTodos} />
+          <AbasDoDizimo
+            cadastro={cadastro}
+            lotes={abertos !== null}
+            prestacao={leTodos}
+            acompanhamento={acompanha}
+            completar={completa}
+          />
         </div>
         {resumo ? <ResumoDoConselho {...resumo} /> : null}
         {abertos ? (

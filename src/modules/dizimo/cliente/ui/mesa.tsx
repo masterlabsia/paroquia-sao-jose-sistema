@@ -50,6 +50,7 @@ import { IndicarPessoa } from './indicar-pessoa'
 import { MudarHorario } from './mudar-horario'
 import { RecibosDoLote, type RecibosDoLoteProps } from './recibos-do-lote'
 import { RegistrarContribuicao } from './registrar-contribuicao'
+import type { CompletarNaMesa } from './sugestao-na-mesa'
 import { RegistrosDoLote } from './registros-do-lote'
 import { TotaisDoLote } from './totais-do-lote'
 import { useRecibo } from './use-recibo'
@@ -84,6 +85,7 @@ export interface MesaProps {
     verHistorico: (id: string) => Promise<EventoHistorico[]>
     emitirRecibo: (pedido: PedidoRecibo) => Promise<ResultadoRecibo>
     entregarCartao: EntregarCartao
+    completar: CompletarNaMesa
   }
 }
 
@@ -271,6 +273,7 @@ export function Mesa({
               aoBuscar={acoes.buscar}
               aoRegistrar={acoes.registrar}
               aoEntregarCartao={acoes.entregarCartao}
+              aoCompletar={acoes.completar}
               escolhaRecibo={escolhaRecibo}
               aoPedirRecibo={emitirDevolucao}
               aoConcluir={() => void atualizar()}
