@@ -1017,6 +1017,21 @@ export type Database = {
         Returns: boolean
       }
       totais_dos_lotes: { Args: { p_lotes: string[] }; Returns: Json }
+      ultima_contribuicao_dos_ativos: {
+        Args: never
+        Returns: {
+          codigo: number
+          id: string
+          inscrito_em: string
+          mirim: boolean
+          nome: string
+          observacao_contato: string
+          preferencia_contato: string
+          responsavel_nome: string
+          telefone: string
+          ultima_competencia: string
+        }[]
+      }
       usuarios_do_sistema: {
         Args: never
         Returns: {

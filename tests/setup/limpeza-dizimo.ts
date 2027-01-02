@@ -31,6 +31,20 @@ export async function prepararCartao(
   }
 }
 
+/** Como se a pessoa estivesse inscrita desde aquele dia. */
+export async function inscritoDesde(dizimista: string, dia: string) {
+  const sql = conectarComoDono()
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.origem', 'teste:inscricao', true)`
+      await tx`update public.dizimista set criado_em = ${`${dia}T12:00:00-03:00`}
+                 where id = ${dizimista}`
+    })
+  } finally {
+    await sql.end()
+  }
+}
+
 /** Como a importação deixa: avisos a conferir e, às vezes, sem telefone. */
 export async function deixarComoImportado(
   dizimista: string,

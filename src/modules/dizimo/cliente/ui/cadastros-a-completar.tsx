@@ -8,6 +8,7 @@ import { Capsula } from '@/componentes/pilula'
 
 import { enderecoDeCompletar, FALTAS, ROTULO_FALTA, type Falta } from '../../dominio/completar'
 import { LinkDaLinha } from './link-da-linha'
+import { Paginas } from './paginas'
 
 export interface CadastrosACompletarProps {
   falta: Falta | null
@@ -114,35 +115,12 @@ export function CadastrosACompletar({
               ))}
             </tbody>
           </table>
-          <nav
-            aria-label="Páginas"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-linha-forte px-4 py-3"
-          >
-            <p className="text-micro text-tinta-fraca">
-              {quantos(achadas)}
-              {paginas > 1 ? `, página ${pagina} de ${paginas}` : null}
-            </p>
-            {paginas > 1 ? (
-              <span className="flex flex-wrap gap-3">
-                {pagina > 1 ? (
-                  <LinkBotao
-                    variante="secundario"
-                    href={enderecoDeCompletar({ falta, pagina: pagina - 1 })}
-                  >
-                    Página anterior
-                  </LinkBotao>
-                ) : null}
-                {pagina < paginas ? (
-                  <LinkBotao
-                    variante="secundario"
-                    href={enderecoDeCompletar({ falta, pagina: pagina + 1 })}
-                  >
-                    Página seguinte
-                  </LinkBotao>
-                ) : null}
-              </span>
-            ) : null}
-          </nav>
+          <Paginas
+            quantos={quantos(achadas)}
+            pagina={pagina}
+            paginas={paginas}
+            endereco={(outra) => enderecoDeCompletar({ falta, pagina: outra })}
+          />
         </Cartao>
       )}
     </div>

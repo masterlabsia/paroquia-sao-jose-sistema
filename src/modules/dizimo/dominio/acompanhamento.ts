@@ -1,4 +1,5 @@
 import { competenciaDe, somarMeses } from './competencia'
+import type { Contato } from './contato'
 import type { DataIso } from './data'
 
 const MESES_SEM_CONTRIBUIR = 3
@@ -25,3 +26,36 @@ export function precisaDeAcompanhamento(entrada: {
   if (contaDesde > primeira) return false
   return !competencias.some((c) => c >= primeira)
 }
+
+export interface PessoaAtiva {
+  id: string
+  codigo: number
+  nome: string
+  contato: Contato
+  observacaoContato: string | null
+  inscritoEm: DataIso
+  /** A competência mais recente que vale. `null`: nenhuma. */
+  ultima: DataIso | null
+}
+
+/** O mês em que alguém pode aparecer pela primeira vez. Antes, a lista é sempre vazia. */
+export const primeiraLista = (inicioDoUso: DataIso): DataIso =>
+  somarMeses(inicioDoUso, MESES_SEM_CONTRIBUIR)
+
+/** Em ordem de nome, e nunca de quem está há mais tempo: é cuidado (DIZ-003-R03). */
+export const quemAcompanhar = (
+  pessoas: readonly PessoaAtiva[],
+  inicioDoUso: DataIso,
+  hoje: DataIso,
+): PessoaAtiva[] =>
+  pessoas
+    .filter(({ inscritoEm, ultima }) =>
+      precisaDeAcompanhamento({
+        // Basta a mais recente: se ela não alcança os três meses, nenhuma alcança.
+        competencias: ultima ? [ultima] : [],
+        inscritoEm,
+        inicioDoUso,
+        hoje,
+      }),
+    )
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.codigo - b.codigo)
