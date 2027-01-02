@@ -10,7 +10,7 @@ import { hojeNaParoquia, horaNaParoquia } from '@/lib/hoje'
 import { ehUuid } from '@/lib/uuid'
 
 import { lerAbertura } from '../../dominio/abertura'
-import type { CartaoAEntregar } from '../../dominio/cartao'
+import { sugestaoDaMesa, type AvisoDaMesa } from '../../dominio/completar'
 import { competenciaDe, lerMes } from '../../dominio/competencia'
 import { somarDias, type DataIso } from '../../dominio/data'
 import type { EstadoDoLote } from '../../dominio/mesa'
@@ -25,6 +25,7 @@ import {
 import { COOKIE_PAPEL, COOKIE_RECIBO, lerEscolhaRecibo, lerPapel } from '../../dominio/recibo'
 import { acessoAosLotes, exigirLeituraDeLotes, exigirOperacaoDeLotes } from '../acesso-lotes'
 import { buscarCartaoAEntregar } from '../dados/cartoes'
+import { buscarAtivo } from '../dados/completar'
 import { buscarDizimista } from '../dados/dizimistas'
 import { buscarDadosPix, buscarEstado, buscarIndicaveis, buscarResumos } from '../dados/lotes'
 import { buscarExtratosEmitidos, buscarOriginal } from '../dados/recibos'
@@ -177,10 +178,16 @@ export async function consultarEstado(id: string): Promise<EstadoDoLote> {
   return estado
 }
 
-/** DIZ-001-R08: o aviso ao escolher a pessoa. Só para quem opera a mesa. */
-export async function consultarCartao(dizimista: string): Promise<CartaoAEntregar | null> {
+/** DIZ-001-R08 e DIZ-003-R06: o aviso ao escolher a pessoa. Só para quem opera a mesa. */
+export async function consultarAvisoDaMesa(dizimista: string): Promise<AvisoDaMesa> {
   const papeis = await exigirPapel(...OPERAM_LOTES)
   await exigirOperacaoDeLotes(papeis)
   if (!ehUuid(dizimista)) notFound()
-  return buscarCartaoAEntregar(dizimista)
+  const [cartao, pessoa] = await Promise.all([
+    buscarCartaoAEntregar(dizimista),
+    buscarAtivo(dizimista),
+  ])
+  if (cartao) return { cartao }
+  const sugestao = pessoa && sugestaoDaMesa(pessoa)
+  return sugestao && { sugestao }
 }

@@ -8,6 +8,36 @@ import type { CadastroACompletar } from '../../dominio/completar'
 
 const PAGINA = 1000
 
+const consultaDeAtivos = (supabase: Awaited<ReturnType<typeof criarClienteServidor>>) =>
+  supabase
+    .from('pessoa')
+    .select(
+      'nome, telefone, nascimento_dia, nascimento_mes, dizimista!inner' +
+        '(id, codigo, mirim, responsavel_nome, responsavel_dizimista_id, pendencias)',
+    )
+    .eq('dizimista.status', 'ativo')
+
+const paraCadastro = ({ dizimista: d, ...p }: Linha): CadastroACompletar => ({
+  id: d.id,
+  codigo: d.codigo,
+  nome: p.nome,
+  telefone: p.telefone,
+  // O banco exige o dia e o mês juntos.
+  aniversario: p.nascimento_dia ? { dia: p.nascimento_dia, mes: p.nascimento_mes! } : null,
+  mirim: d.mirim,
+  temResponsavel: d.responsavel_nome !== null || d.responsavel_dizimista_id !== null,
+  pendencias: d.pendencias,
+})
+
+/** `null`: não existe ou está inativo. */
+export async function buscarAtivo(id: string): Promise<CadastroACompletar | null> {
+  const { data, error } = await consultaDeAtivos(await criarClienteServidor())
+    .eq('dizimista.id', id)
+    .overrideTypes<Linha[], { merge: false }>()
+  if (error) throw new Error(`Não foi possível carregar o cadastro: ${error.message}`)
+  return data[0] ? paraCadastro(data[0]) : null
+}
+
 /**
  * Todos os ativos, em ordem de nome. Quem diz o que falta é `dominio/completar`, a
  * mesma regra da mesa: no banco ela existiria duas vezes.
@@ -15,13 +45,7 @@ const PAGINA = 1000
 export async function buscarAtivos(): Promise<CadastroACompletar[]> {
   const supabase = await criarClienteServidor()
   const pagina = (inicio: number) =>
-    supabase
-      .from('pessoa')
-      .select(
-        'nome, telefone, nascimento_dia, nascimento_mes, dizimista!inner' +
-          '(id, codigo, mirim, responsavel_nome, responsavel_dizimista_id, pendencias)',
-      )
-      .eq('dizimista.status', 'ativo')
+    consultaDeAtivos(supabase)
       .order('nome_busca')
       .order('id')
       .range(inicio, inicio + PAGINA - 1)
@@ -34,17 +58,7 @@ export async function buscarAtivos(): Promise<CadastroACompletar[]> {
     todas.push(...data)
     if (data.length < PAGINA) break
   }
-  return todas.map(({ dizimista: d, ...p }) => ({
-    id: d.id,
-    codigo: d.codigo,
-    nome: p.nome,
-    telefone: p.telefone,
-    // O banco exige o dia e o mês juntos.
-    aniversario: p.nascimento_dia ? { dia: p.nascimento_dia, mes: p.nascimento_mes! } : null,
-    mirim: d.mirim,
-    temResponsavel: d.responsavel_nome !== null || d.responsavel_dizimista_id !== null,
-    pendencias: d.pendencias,
-  }))
+  return todas.map(paraCadastro)
 }
 
 interface Linha {

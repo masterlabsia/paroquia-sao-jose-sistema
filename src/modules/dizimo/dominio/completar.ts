@@ -1,4 +1,5 @@
 import type { Dizimista, ResultadoCadastro } from './cadastro'
+import type { CartaoAEntregar } from './cartao'
 
 /** Na ordem em que se pergunta (DIZ-003-R04 e R06). */
 export const FALTAS = ['aniversario', 'telefone', 'responsavel', 'repetido'] as const
@@ -60,6 +61,27 @@ export const lerFalta = (valor: unknown): Falta | null =>
 export interface ResultadoCompletar extends ResultadoCadastro {
   /** Não gravado, porque outra pessoa da equipe completou antes. */
   mantidos?: Falta[]
+}
+
+/** O que a mesa pergunta (DIZ-003-R06). O repetido não: precisa de calma. */
+export interface SugestaoDaMesa {
+  falta: Exclude<Falta, 'repetido'>
+  /** O número a conferir. `null`: não há número. */
+  telefone: string | null
+}
+
+/** Uma só, a primeira na ordem de `FALTAS`. */
+export function sugestaoDaMesa(pessoa: DadosQueFaltam): SugestaoDaMesa | null {
+  const falta = oQueFalta(pessoa).find((qual) => qual !== 'repetido')
+  return falta ? { falta, telefone: falta === 'telefone' ? pessoa.telefone : null } : null
+}
+
+/** Um aviso por vez ao escolher a pessoa. O cartão vem antes (DIZ-001-R08). */
+export type AvisoDaMesa = { cartao: CartaoAEntregar } | { sugestao: SugestaoDaMesa } | null
+
+export interface ResultadoSugestao extends ResultadoCadastro {
+  /** O que dizer quando deu certo. */
+  feito?: string
 }
 
 const POR_PAGINA = 50

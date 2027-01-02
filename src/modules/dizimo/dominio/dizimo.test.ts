@@ -28,6 +28,7 @@ import {
   listarACompletar,
   oQueFalta,
   proximoACompletar,
+  sugestaoDaMesa,
   type DadosQueFaltam,
 } from './completar'
 import { contatoDe } from './contato'
@@ -470,6 +471,16 @@ describe('DIZ-003-R04: o que falta no cadastro', () => {
     const semTelefone = listarACompletar(lista, { falta: 'telefone', pagina: '1' })
     expect(semTelefone).toMatchObject({ total: 61, achadas: 1, paginas: 1 })
     expect(listarACompletar(lista, { falta: 'repetido', pagina: '1' }).pessoas).toEqual([])
+  })
+
+  it('DIZ-003-R06: uma sugestão só, na ordem, e nunca o repetido', () => {
+    const tudo = { aniversario: null, telefone: null, mirim: true }
+    expect(sugestaoDaMesa(pessoa(tudo))).toEqual({ falta: 'aniversario', telefone: null })
+    expect(sugestaoDaMesa(pessoa({ telefone: null, mirim: true }))?.falta).toBe('telefone')
+    expect(sugestaoDaMesa(pessoa({ mirim: true }))?.falta).toBe('responsavel')
+    const importado = pessoa({ pendencias: ['ddd_presumido'] })
+    expect(sugestaoDaMesa(importado)).toEqual({ falta: 'telefone', telefone: importado.telefone })
+    expect(sugestaoDaMesa(pessoa({ pendencias: ['possivel_repetido'] }))).toBeNull()
   })
 
   it('DIZ-003-R05: o próximo segue a lista e o filtro, mesmo se a pessoa já saiu dela', () => {
