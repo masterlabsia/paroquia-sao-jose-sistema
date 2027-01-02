@@ -34,3 +34,12 @@ export const nomeDoMes = (data: DataIso) => MESES[mesDe(data) - 1]!
 
 export const nomeDaCompetencia = (competencia: DataIso) =>
   `${MESES[mesDe(competencia) - 1]} de ${anoDe(competencia)}`
+
+/**
+ * Os meses que uma lista oferece: de um ano antes de `base` a um ano depois. O já
+ * gravado entra, mesmo fora da faixa: senão, abrir a tela o trocaria.
+ */
+export function mesesAoRedor(base: DataIso, gravado: DataIso | null = null): DataIso[] {
+  const meses = Array.from({ length: 25 }, (_, i) => somarMeses(competenciaDe(base), i - 12))
+  return !gravado || meses.includes(gravado) ? meses : [gravado, ...meses].sort()
+}

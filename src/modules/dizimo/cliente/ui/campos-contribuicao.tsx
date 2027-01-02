@@ -4,7 +4,7 @@ import type { KeyboardEvent } from 'react'
 
 import { Campo, CampoSelecao } from '@/componentes/campo'
 
-import { nomeDaCompetencia, somarMeses } from '../../dominio/competencia'
+import { mesesAoRedor, nomeDaCompetencia } from '../../dominio/competencia'
 import { FORMAS, ROTULO_FORMA, SIGLA_FORMA, type Forma } from '../../dominio/lote'
 import type { ResultadoMesa } from '../../dominio/mesa'
 
@@ -47,8 +47,7 @@ export function CamposContribuicao({
 }: CamposContribuicaoProps) {
   const mudar = (campo: keyof DadosContribuicao) => (evento: { target: { value: string } }) =>
     aoMudar({ ...dados, [campo]: evento.target.value })
-  const meses = Array.from({ length: 25 }, (_, i) => somarMeses(mesBase, i - 12))
-  if (!meses.includes(dados.competencia)) meses.unshift(dados.competencia)
+  const meses = mesesAoRedor(mesBase, dados.competencia)
 
   return (
     <>

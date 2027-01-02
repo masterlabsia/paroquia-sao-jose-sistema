@@ -4,8 +4,9 @@ import { useState, useTransition } from 'react'
 
 import { Aviso } from '@/componentes/aviso'
 import { Botao } from '@/componentes/botao'
-import { Campo } from '@/componentes/campo'
+import { Campo, CampoSelecao } from '@/componentes/campo'
 import { Cartao } from '@/componentes/cartao'
+import { nomeDaCompetencia } from '@/modules/dizimo/dominio/competencia'
 
 import {
   LIMITE_CABECALHO,
@@ -20,9 +21,12 @@ export interface DadosParoquiaProps {
   dados: DadosDaParoquia
   /** Só o pároco muda a chave da Secretaria. */
   decide: boolean
+  /** Os que se pode escolher como início do uso. */
+  meses: string[]
   aoSalvarPix: (chaves: string[], whatsapp: string) => Promise<ResultadoParoquia>
   aoMudarChave: (ligada: boolean) => Promise<ResultadoParoquia>
   aoSalvarRecibo: (cabecalho: string, mensagem: string) => Promise<ResultadoParoquia>
+  aoSalvarInicio: (mes: string) => Promise<ResultadoParoquia>
 }
 
 function useSalvar() {
@@ -47,13 +51,16 @@ function useSalvar() {
 export function DadosParoquia({
   dados,
   decide,
+  meses,
   aoSalvarPix,
   aoMudarChave,
   aoSalvarRecibo,
+  aoSalvarInicio,
 }: DadosParoquiaProps) {
   const recibo = useSalvar()
   const pix = useSalvar()
   const chave = useSalvar()
+  const inicio = useSalvar()
   const ligada = dados.secretariaRegistra
 
   return (
@@ -177,6 +184,46 @@ export function DadosParoquia({
             {ligada ? 'Voltar o registro para a Pastoral' : 'Permitir que a Secretaria registre'}
           </Botao>
         ) : null}
+      </Cartao>
+
+      <Cartao>
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(evento) => {
+            evento.preventDefault()
+            const mes = String(new FormData(evento.currentTarget).get('inicio') ?? '')
+            inicio.salvar(() => aoSalvarInicio(mes))
+          }}
+        >
+          <div>
+            <h2 className="text-subtitulo text-tinta">Início do uso no Dízimo</h2>
+            <p className="mt-1 text-apoio text-tinta-fraca">
+              O primeiro mês em que as contribuições passaram a ser registradas aqui. O
+              acompanhamento de quem parou de contribuir só conta a partir dele.
+            </p>
+          </div>
+          <CampoSelecao
+            rotulo="Mês de início"
+            name="inicio"
+            ajuda={
+              dados.inicioDoUso
+                ? undefined
+                : 'Ainda não informado. Sem este mês, o acompanhamento não mostra ninguém.'
+            }
+            vazio={dados.inicioDoUso ? null : 'Escolha'}
+            opcoes={meses.map((mes) => ({ valor: mes, texto: nomeDaCompetencia(mes) }))}
+            defaultValue={dados.inicioDoUso ?? ''}
+          />
+          {inicio.aviso}
+          <Botao
+            type="submit"
+            variante="secundario"
+            disabled={inicio.pendente}
+            className="self-start"
+          >
+            {inicio.pendente ? 'Salvando…' : 'Salvar mês de início'}
+          </Botao>
+        </form>
       </Cartao>
     </div>
   )
